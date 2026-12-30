@@ -1,0 +1,25 @@
+name: mmorpg
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: game
+      POSTGRES_DB: game
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env and set DB_PASSWORD}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U game]
+      interval: 3s
+      retries: 20
+  server:
+    build: {context: .., dockerfile: server/Dockerfile}
+    restart: unless-stopped
+    depends_on: {db: {condition: service_healthy}}
+    environment:
+      DATABASE_URL: postgres://game:${DB_PASSWORD}@db:5432/game
+    # Loopback by default. Set BIND_ADDR=0.0.0.0 to accept other PCs.
+    ports: ["${BIND_ADDR:-127.0.0.1}:7777:7777"]
+    stop_grace_period: 20s
+volumes:
+  db:

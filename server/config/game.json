@@ -1,0 +1,21 @@
+{
+  "tick_ms": 50,
+  "autosave_seconds": 30,
+  "session_hours": 72,
+  "max_characters": 4,
+  "start_map": "twin_city",
+  "appearances": 4,
+  "limits": {
+    "messages_per_second": 20,
+    "message_burst": 40,
+    "auth_per_minute": 12,
+    "auth_burst": 8,
+    "max_connections": 500
+  },
+  "classes": {
+    "warrior": {"hp": 180, "mp": 40, "move_speed": 4.0},
+    "archer": {"hp": 120, "mp": 60, "move_speed": 4.4},
+    "mage": {"hp": 90, "mp": 140, "move_speed": 4.0},
+    "assassin": {"hp": 110, "mp": 70, "move_speed": 4.6}
+  }
+}

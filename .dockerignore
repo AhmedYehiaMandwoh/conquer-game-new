@@ -1,0 +1,6 @@
+.git
+builds
+client
+docs
+tools
+**/.env

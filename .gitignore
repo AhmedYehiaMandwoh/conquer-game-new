@@ -1,0 +1,7 @@
+/builds/*
+!/builds/.gitkeep
+.env
+client/.godot/
+client/export_credentials.cfg
+__pycache__/
+*.log

@@ -1,0 +1,49 @@
+name: build
+on:
+  push: {branches: [main], tags: ["v*"]}
+  pull_request:
+permissions: {contents: read}
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: test}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready" --health-interval 3s --health-retries 20
+    defaults: {run: {working-directory: server}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: server/go.mod, cache-dependency-path: server/go.sum}
+      - run: test -z "$(gofmt -l .)" && go vet ./...
+      - run: go test -race -count=1 ./...
+        env: {TEST_DATABASE_URL: "postgres://postgres:test@localhost:5432/postgres"}
+
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Godot toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: deployment/godot
+          tags: mmorpg-godot:4.8
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Export Windows build
+        run: docker run --rm -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/build_windows.sh release
+      - name: Two real clients against a real server
+        run: |
+          echo "DB_PASSWORD=$(openssl rand -hex 16)" > deployment/.env
+          docker compose -f deployment/docker-compose.yml up -d --build --wait
+          docker run --rm --network mmorpg_default -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/e2e/two_clients.sh ws://server:7777/ws /work/builds/e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: e2e-evidence, path: builds/e2e, if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        with: {name: TwinRealms-windows, path: builds/windows}

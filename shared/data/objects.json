@@ -1,0 +1,17 @@
+{
+  "hall_main": {"footprint": [6, 6]},
+  "hall_slate": {"footprint": [5, 5]},
+  "hall_jade": {"footprint": [5, 5]},
+  "pond": {"footprint": [6, 6]},
+  "portal": {"footprint": [2, 2]},
+  "stall_amber": {"footprint": [2, 1]},
+  "stall_blue": {"footprint": [2, 1]},
+  "stone_lantern": {"footprint": [1, 1]},
+  "barrel": {"footprint": [1, 1]},
+  "crate": {"footprint": [1, 1]},
+  "tree_green": {"footprint": [1, 1]},
+  "tree_blossom": {"footprint": [1, 1]},
+  "wall_x": {"footprint": [2, 1]},
+  "wall_y": {"footprint": [1, 2]},
+  "rail_x": {"footprint": [0, 0]}
+}

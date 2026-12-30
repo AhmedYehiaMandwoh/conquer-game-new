@@ -1,0 +1,368 @@
+package network
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"twinrealms/server/internal/auth"
+	"twinrealms/server/internal/database"
+	"twinrealms/server/internal/protocol"
+	"twinrealms/server/internal/world"
+)
+
+const (
+	dbTimeout   = 5 * time.Second
+	idleTimeout = 45 * time.Second // clients ping every 10 s
+)
+
+type session struct {
+	srv    *Server
+	conn   *websocket.Conn
+	ip     string
+	ctx    context.Context
+	cancel context.CancelFunc
+	out    chan []byte
+	done   chan struct{} // closed after the character is saved
+	rate   bucket
+	once   sync.Once
+
+	// touched only by the reader goroutine
+	greeted   bool
+	account   int64
+	token     string
+	character int64
+	zone      *world.Zone
+}
+
+// Send queues a frame. A client too slow to drain its queue is dropped.
+func (s *session) Send(kind string, payload any) {
+	b, err := protocol.Encode(kind, payload)
+	if err != nil {
+		slog.Error("encode", "type", kind, "err", err)
+		return
+	}
+	select {
+	case s.out <- b:
+	case <-s.ctx.Done():
+	default:
+		slog.Warn("client too slow, dropping", "ip", s.ip)
+		s.cancel()
+	}
+}
+
+func (s *session) fail(code, msg string) { s.Send("error", protocol.Error{Code: code, Message: msg}) }
+
+// kick tells the client why and closes shortly after, so the notice gets out.
+func (s *session) kick(code, msg string) {
+	s.once.Do(func() {
+		s.Send("kicked", protocol.Error{Code: code, Message: msg})
+		time.AfterFunc(200*time.Millisecond, s.cancel)
+	})
+}
+
+func (s *session) run() {
+	defer close(s.done)
+	go s.write()
+	s.read()
+	s.cancel()
+	s.leave()
+	if s.account != 0 {
+		s.srv.release(s)
+	}
+	s.conn.Close(websocket.StatusNormalClosure, "")
+}
+
+func (s *session) write() {
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case b := <-s.out:
+			ctx, cancel := context.WithTimeout(s.ctx, 10*time.Second)
+			err := s.conn.Write(ctx, websocket.MessageText, b)
+			cancel()
+			if err != nil {
+				s.cancel()
+				return
+			}
+		}
+	}
+}
+
+func (s *session) read() {
+	for {
+		ctx, cancel := context.WithTimeout(s.ctx, idleTimeout)
+		_, b, err := s.conn.Read(ctx)
+		cancel()
+		if err != nil {
+			return
+		}
+		l := s.srv.cfg.Limits
+		if !s.rate.allow(time.Now(), l.MessagesPerSecond, l.MessageBurst) {
+			slog.Warn("message flood", "ip", s.ip, "account", s.account)
+			s.conn.Close(websocket.StatusPolicyViolation, "too many messages")
+			return
+		}
+		var m protocol.Envelope
+		if json.Unmarshal(b, &m) != nil {
+			s.fail("bad_message", "Malformed message.")
+			continue
+		}
+		s.handle(m)
+	}
+}
+
+func decode[T any](s *session, m protocol.Envelope) (v T, ok bool) {
+	if json.Unmarshal(m.Data, &v) != nil {
+		s.fail("bad_message", "Malformed message.")
+		return v, false
+	}
+	return v, true
+}
+
+func (s *session) handle(m protocol.Envelope) {
+	if !s.greeted {
+		h, ok := decode[protocol.Hello](s, m)
+		if !ok {
+			return
+		}
+		if m.Type != "hello" || h.Version != protocol.Version {
+			s.fail("version", "Please update your game client.")
+			return
+		}
+		s.greeted = true
+		s.Send("welcome", map[string]int{"version": protocol.Version})
+		return
+	}
+	switch m.Type {
+	case "ping":
+		s.Send("pong", m.Data)
+		return
+	case "register", "login", "resume":
+		if s.account != 0 {
+			s.fail("state", "Already signed in.")
+			return
+		}
+		s.authenticate(m)
+		return
+	}
+	if s.account == 0 {
+		s.fail("unauthorized", "Please sign in first.")
+		return
+	}
+	switch m.Type {
+	case "char_create":
+		s.createCharacter(m)
+	case "enter":
+		s.enter(m)
+	case "leave_world":
+		s.leave()
+		s.sendCharacters()
+	case "logout":
+		ctx, cancel := context.WithTimeout(s.ctx, dbTimeout)
+		defer cancel()
+		if err := s.srv.db.EndSession(ctx, auth.HashToken(s.token)); err != nil {
+			slog.Error("end session", "err", err)
+		}
+		s.kick("logout", "Signed out.")
+	case "move":
+		if s.zone == nil {
+			s.fail("state", "Not in the world.")
+			return
+		}
+		if r, ok := decode[protocol.MoveRequest](s, m); ok {
+			s.zone.Move(s.character, world.Vec{X: r.X, Y: r.Y})
+		}
+	default:
+		s.fail("unknown", "Unknown message type.")
+	}
+}
+
+func (s *session) internal(what string, err error) {
+	slog.Error(what, "account", s.account, "err", err)
+	s.fail("internal", "Server error. Please try again.")
+}
+
+func (s *session) authenticate(m protocol.Envelope) {
+	if !s.srv.auth.allow(s.ip) {
+		s.fail("rate_limited", "Too many attempts. Please wait a moment.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, 15*time.Second)
+	defer cancel()
+	db := s.srv.db
+	var acc database.Account
+	var err error
+	token := ""
+	if m.Type == "resume" {
+		r, ok := decode[protocol.Resume](s, m)
+		if !ok {
+			return
+		}
+		token = r.Token
+		acc, err = db.AccountBySession(ctx, auth.HashToken(token))
+		if errors.Is(err, database.ErrNotFound) {
+			s.fail("session_expired", "Your session expired. Please sign in again.")
+			return
+		}
+	} else {
+		c, ok := decode[protocol.Credentials](s, m)
+		if !ok {
+			return
+		}
+		if m.Type == "register" {
+			if err := auth.ValidateCredentials(c.Username, c.Password); err != nil {
+				s.fail("invalid", err.Error())
+				return
+			}
+			acc.ID, err = db.CreateAccount(ctx, c.Username, auth.HashPassword(c.Password))
+			if errors.Is(err, database.ErrTaken) {
+				s.fail("taken", "That username is already taken.")
+				return
+			}
+		} else {
+			acc, err = db.AccountByName(ctx, c.Username)
+			if err == nil || errors.Is(err, database.ErrNotFound) {
+				if len(c.Password) > 72 || !auth.VerifyPassword(c.Password, acc.PasswordHash) {
+					slog.Info("failed login", "ip", s.ip)
+					s.fail("credentials", "Wrong username or password.")
+					return
+				}
+			}
+		}
+	}
+	if err != nil {
+		s.internal("authenticate", err)
+		return
+	}
+	if acc.Banned {
+		s.fail("banned", "This account is suspended.")
+		return
+	}
+	if err := s.srv.claim(acc.ID, s); err != nil {
+		return
+	}
+	s.account = acc.ID // from here run() releases the claim
+	if m.Type != "resume" {
+		token = auth.NewToken()
+		ttl := time.Duration(s.srv.cfg.SessionHours) * time.Hour
+		if err := db.StartSession(ctx, acc.ID, auth.HashToken(token), ttl); err != nil {
+			s.internal("start session", err)
+			s.cancel()
+			return
+		}
+	}
+	s.token = token
+	slog.Info("signed in", "account", acc.ID, "how", m.Type)
+	s.sendCharacters()
+}
+
+func public(c database.Character) protocol.Character {
+	return protocol.Character{ID: c.ID, Name: c.Name, Class: c.Class, Appearance: c.Appearance, Level: c.Level}
+}
+
+func (s *session) sendCharacters() {
+	ctx, cancel := context.WithTimeout(s.ctx, dbTimeout)
+	defer cancel()
+	list, err := s.srv.db.Characters(ctx, s.account)
+	if err != nil {
+		s.internal("list characters", err)
+		return
+	}
+	msg := protocol.AuthOK{Token: s.token, Characters: []protocol.Character{}}
+	for _, c := range list {
+		msg.Characters = append(msg.Characters, public(c))
+	}
+	s.Send("auth_ok", msg)
+}
+
+func (s *session) createCharacter(m protocol.Envelope) {
+	r, ok := decode[protocol.CreateCharacter](s, m)
+	if !ok {
+		return
+	}
+	if err := auth.ValidateCharacterName(r.Name); err != nil {
+		s.fail("invalid", err.Error())
+		return
+	}
+	cfg := s.srv.cfg
+	if _, ok := cfg.Classes[r.Class]; !ok || r.Appearance < 0 || r.Appearance >= cfg.Appearances {
+		s.fail("invalid", "Unknown class or appearance.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, dbTimeout)
+	defer cancel()
+	spawn := s.srv.zones[cfg.StartMap].Map.Spawn
+	err := s.srv.db.CreateCharacter(ctx, s.account, database.Character{Name: r.Name, Class: r.Class,
+		Appearance: r.Appearance, MapID: cfg.StartMap, X: spawn.X, Y: spawn.Y}, cfg.MaxCharacters)
+	switch {
+	case errors.Is(err, database.ErrTaken):
+		s.fail("taken", "That character name is already taken.")
+	case errors.Is(err, database.ErrLimit):
+		s.fail("limit", "You have no free character slots.")
+	case err != nil:
+		s.internal("create character", err)
+	default:
+		s.sendCharacters()
+	}
+}
+
+func (s *session) enter(m protocol.Envelope) {
+	r, ok := decode[protocol.Enter](s, m)
+	if !ok {
+		return
+	}
+	if s.zone != nil {
+		s.fail("state", "Already in the world.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(s.ctx, dbTimeout)
+	defer cancel()
+	c, err := s.srv.db.Character(ctx, s.account, r.CharacterID)
+	if errors.Is(err, database.ErrNotFound) {
+		s.fail("not_found", "Character not found.")
+		return
+	} else if err != nil {
+		s.internal("load character", err)
+		return
+	}
+	cfg := s.srv.cfg
+	class, ok := cfg.Classes[c.Class]
+	if !ok {
+		s.internal("load character", errors.New("class missing from config: "+c.Class))
+		return
+	}
+	z := s.srv.zones[c.MapID]
+	if z == nil { // the map was removed from the data
+		z = s.srv.zones[cfg.StartMap]
+		c.X, c.Y = z.Map.Spawn.X, z.Map.Spawn.Y
+	}
+	p := &world.Player{Info: public(c), Pos: world.Vec{X: c.X, Y: c.Y}, Speed: class.MoveSpeed, HP: class.HP, MP: class.MP, Out: s}
+	if z.Join(p) {
+		s.zone, s.character = z, c.ID
+		slog.Info("entered world", "character", c.ID, "map", z.Map.ID)
+	}
+}
+
+func (s *session) leave() {
+	if s.zone == nil {
+		return
+	}
+	pos, ok := s.zone.Leave(s.character)
+	s.zone = nil
+	if !ok {
+		return
+	}
+	// not s.ctx: the connection is usually gone by now
+	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
+	defer cancel()
+	if err := s.srv.db.SavePosition(ctx, pos.CharacterID, pos.MapID, pos.Pos.X, pos.Pos.Y, pos.At); err != nil {
+		slog.Error("save position", "character", pos.CharacterID, "err", err)
+	}
+}
