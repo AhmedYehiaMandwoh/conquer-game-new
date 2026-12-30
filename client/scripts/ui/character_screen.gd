@@ -7,7 +7,7 @@ signal created(name: String, kind: String, appearance: int)
 signal signed_out
 
 const ABOUT := {
-	"warrior": "Heavy armour, sword and shield. High health.",
+	"warrior": "Heavy armour, with a glaive or a longsword.",
 	"archer": "Quick on their feet and deadly from afar.",
 	"mage": "Commands powerful magic. Fragile, with deep mana.",
 	"assassin": "Twin blades and the fastest stride in the realm.",
@@ -39,21 +39,20 @@ func show_status(text: String) -> void:
 func _rebuild() -> void:
 	for c in get_children():
 		c.queue_free()
-	_body = UiSkin.dialog(self, 420)
+	_body = UiSkin.dialog(self, 860)
 	var title := UiSkin.label("Create a character" if _creating else "Choose a character", 18, Color("ffd97a"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_body.add_child(title)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 28)
 	_body.add_child(row)
 	var stage := Panel.new()
-	stage.custom_minimum_size = Vector2(150, 190)
+	stage.custom_minimum_size = Vector2(400, 470)
 	row.add_child(stage)
 	_preview = AnimatedSprite2D.new()
 	_preview.centered = false
-	_preview.offset = -Sprites.anchor()
-	_preview.position = Vector2(75, 166)
-	_preview.scale = Vector2(2, 2)
+	_preview.position = Vector2(200, 400)
+	_preview.scale = Vector2(1.7, 1.7)
 	stage.add_child(_preview)
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -90,20 +89,29 @@ func _build_form(side: VBoxContainer) -> void:
 	grid.columns = 2
 	side.add_child(grid)
 	var about := UiSkin.label("", 11)
-	for k in Sprites.CLASSES:
+	for k: String in ABOUT:
 		var b := UiSkin.button(k.capitalize(), func() -> void:
 			_kind = k
 			about.text = ABOUT[k]
 			_refresh())
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if k not in Sprites.CLASSES:
+			b.disabled = true
+			b.tooltip_text = "Coming soon"
 		grid.add_child(b)
 	about.text = ABOUT[_kind]
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.custom_minimum_size = Vector2(200, 34)
+	about.custom_minimum_size = Vector2(360, 60)
 	side.add_child(about)
-	side.add_child(UiSkin.button("Change appearance", func() -> void:
-		_look = (_look + 1) % 4
-		_refresh()))
+	var looks := HBoxContainer.new()
+	looks.add_theme_constant_override("separation", 10)
+	side.add_child(looks)
+	for i in 2:
+		var b := UiSkin.button(["Man", "Woman"][i], func() -> void:
+			_look = i
+			_refresh())
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		looks.add_child(b)
 	var field := LineEdit.new()
 	field.placeholder_text = "Character name"
 	field.max_length = 16
@@ -117,7 +125,9 @@ func _build_form(side: VBoxContainer) -> void:
 
 func _refresh() -> void:
 	var c: Dictionary = {"class": _kind, "appearance": _look} if _creating else _list[_selected]
-	_preview.sprite_frames = Sprites.character(c["class"], int(c.appearance))
+	var model := Sprites.model(c["class"], int(c.appearance))
+	_preview.sprite_frames = Sprites.character(model)
+	_preview.offset = -Sprites.anchor(model)
 	_preview.play("idle_0")
 
 
@@ -126,4 +136,6 @@ func _process(delta: float) -> void:
 	if _preview and _preview.sprite_frames:
 		var name_ := "idle_%d" % (int(_spin / 1.2) % 8)
 		if _preview.animation != name_:
+			var at := _preview.frame
 			_preview.play(name_)
+			_preview.frame = at

@@ -8,10 +8,76 @@ import (
 	"os"
 )
 
+type Attributes struct {
+	Strength int `json:"strength"`
+	Agility  int `json:"agility"`
+	Vitality int `json:"vitality"`
+	Spirit   int `json:"spirit"`
+}
+
+// Ref returns the named attribute, or nil if there is no such attribute.
+func (a *Attributes) Ref(name string) *int {
+	switch name {
+	case "strength":
+		return &a.Strength
+	case "agility":
+		return &a.Agility
+	case "vitality":
+		return &a.Vitality
+	case "spirit":
+		return &a.Spirit
+	}
+	return nil
+}
+
 type Class struct {
+	HP         int        `json:"hp"`
+	MP         int        `json:"mp"`
+	MoveSpeed  float64    `json:"move_speed"`
+	Attack     float64    `json:"attack"`
+	Defense    float64    `json:"defense"`
+	Range      float64    `json:"range"`
+	AttackMS   int        `json:"attack_ms"`
+	Power      string     `json:"power"` // attribute that drives damage
+	Attributes Attributes `json:"attributes"`
+	LevelHP    int        `json:"level_hp"`
+	LevelMP    int        `json:"level_mp"`
+}
+
+type Combat struct {
+	HPPerVitality      float64 `json:"hp_per_vitality"`
+	MPPerSpirit        float64 `json:"mp_per_spirit"`
+	AttackPerPower     float64 `json:"attack_per_power"`
+	DefensePerVitality float64 `json:"defense_per_vitality"`
+	DefensePerAgility  float64 `json:"defense_per_agility"`
+	CritPerAgility     float64 `json:"crit_per_agility"`
+	CritMax            float64 `json:"crit_max"`
+	CritMultiplier     float64 `json:"crit_multiplier"`
+	Spread             float64 `json:"spread"`
+	PointsPerLevel     int     `json:"points_per_level"`
+	LevelAttack        float64 `json:"level_attack"`
+	XPBase             float64 `json:"xp_base"`
+	XPPower            float64 `json:"xp_power"`
+	MaxLevel           int     `json:"max_level"`
+	RegenDelay         float64 `json:"regen_delay_s"`
+	RegenPercent       float64 `json:"regen_percent"`
+	ReviveDelay        float64 `json:"revive_delay_s"`
+	Corpse             float64 `json:"corpse_s"`
+}
+
+type Monster struct {
+	Name      string  `json:"name"`
+	Level     int     `json:"level"`
 	HP        int     `json:"hp"`
-	MP        int     `json:"mp"`
+	Attack    float64 `json:"attack"`
+	Defense   float64 `json:"defense"`
 	MoveSpeed float64 `json:"move_speed"`
+	Range     float64 `json:"range"`
+	AttackMS  int     `json:"attack_ms"`
+	Sight     float64 `json:"sight"` // attacks players this close; 0 only fights back
+	Leash     float64 `json:"leash"` // gives up this far from home
+	XP        int     `json:"xp"`
+	Respawn   float64 `json:"respawn_s"`
 }
 
 type Limits struct {
@@ -31,6 +97,9 @@ type Game struct {
 	Appearances     int              `json:"appearances"`
 	Limits          Limits           `json:"limits"`
 	Classes         map[string]Class `json:"classes"`
+
+	Combat   Combat             `json:"combat"`
+	Monsters map[string]Monster `json:"monsters"`
 }
 
 func Load(path string) (*Game, error) {
@@ -55,9 +124,17 @@ func (g *Game) validate() error {
 		return errors.New("game config: invalid limits")
 	}
 	for name, c := range g.Classes {
-		if c.HP <= 0 || c.MP < 0 || c.MoveSpeed <= 0 {
+		if c.HP <= 0 || c.MP < 0 || c.MoveSpeed <= 0 || c.Attack <= 0 || c.Range <= 0 || c.AttackMS <= 0 || c.Attributes.Ref(c.Power) == nil {
 			return fmt.Errorf("game config: class %q is invalid", name)
 		}
+	}
+	for name, m := range g.Monsters {
+		if m.Name == "" || m.Level < 1 || m.HP <= 0 || m.Attack <= 0 || m.MoveSpeed <= 0 || m.Range <= 0 || m.AttackMS <= 0 || m.Leash <= 0 || m.Respawn <= 0 {
+			return fmt.Errorf("game config: monster %q is invalid", name)
+		}
+	}
+	if c := g.Combat; c.CritMultiplier < 1 || c.Spread < 0 || c.Spread >= 1 || c.XPBase <= 0 || c.XPPower < 1 || c.MaxLevel < 1 || c.PointsPerLevel < 0 {
+		return errors.New("game config: invalid combat values")
 	}
 	return nil
 }

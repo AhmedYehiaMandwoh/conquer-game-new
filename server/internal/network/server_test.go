@@ -30,7 +30,7 @@ func start(t *testing.T, tune func(*config.Game)) (string, *database.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.Limits.AuthBurst = 1000
+	cfg.Limits.AuthBurst, cfg.TickMS, cfg.AutosaveSeconds = 1000, 20, 3600
 	if tune != nil {
 		tune(cfg)
 	}
@@ -46,7 +46,9 @@ func start(t *testing.T, tune func(*config.Game)) (string, *database.DB) {
 	zoneCtx, stopZones := context.WithCancel(context.Background())
 	zones := map[string]*world.Zone{}
 	for id, m := range maps {
-		zones[id] = world.NewZone(m, 20*time.Millisecond, time.Hour, func([]world.Position) {})
+		if zones[id], err = world.NewZone(m, cfg, func([]world.Snapshot) {}); err != nil {
+			t.Fatal(err)
+		}
 		go zones[id].Run(zoneCtx)
 	}
 	srv, err := New(ctx, cfg, db, zones)
@@ -141,6 +143,15 @@ func (h *hero) self() protocol.Entity {
 	return protocol.Entity{}
 }
 
+func (h *hero) players() (n int) {
+	for _, e := range h.enter.Entities {
+		if e.Monster == "" {
+			n++
+		}
+	}
+	return
+}
+
 func join(t *testing.T, url, class string) *hero {
 	t.Helper()
 	h := &hero{client: dial(t, url), user: unique("u")}
@@ -161,15 +172,17 @@ func TestTwoPlayersSeeEachOtherMove(t *testing.T) {
 	b := join(t, url, "mage")
 	var seen protocol.Entity
 	a.want("spawn", &seen)
-	if seen.ID != b.id || seen.Class != "mage" || len(b.enter.Entities) != 2 {
+	if seen.ID != b.id || seen.Class != "mage" || b.players() != 2 {
 		t.Fatalf("players do not see each other: %+v", seen)
 	}
 	at := a.self()
 	a.send("move", protocol.MoveRequest{X: at.X + 3, Y: at.Y})
 	var mv protocol.Move
-	b.want("move", &mv)
+	for mv.ID != a.id { // monsters wander too
+		b.want("move", &mv)
+	}
 	last := mv.Path[len(mv.Path)-1]
-	if mv.ID != a.id || mv.Speed != 4 || math.Abs(last[0]-at.X-3) > .01 {
+	if mv.ID != a.id || mv.Speed != 5 || math.Abs(last[0]-at.X-3) > .01 {
 		t.Fatalf("wrong movement broadcast: %+v", mv)
 	}
 	a.c.CloseNow()
@@ -193,7 +206,7 @@ func TestPositionSurvivesReconnect(t *testing.T) {
 	a.want("kicked", nil)
 	b.send("enter", protocol.Enter{CharacterID: a.id})
 	b.want("world_enter", &b.enter)
-	if got := b.self(); math.Abs(got.X-at.X-1) > .01 || len(b.enter.Entities) != 1 {
+	if got := b.self(); math.Abs(got.X-at.X-1) > .01 || b.players() != 1 {
 		t.Fatalf("position lost: %+v, was at %.2f", got, at.X)
 	}
 }
@@ -237,10 +250,48 @@ func TestStaleSaveIsIgnored(t *testing.T) {
 	a := join(t, url, "mage")
 	ctx, now := context.Background(), time.Now()
 	acc, _ := db.AccountByName(ctx, a.user)
-	db.SavePosition(ctx, a.id, "twin_city", 5, 5, now)
-	db.SavePosition(ctx, a.id, "twin_city", 9, 9, now.Add(-time.Second))
-	if c, err := db.Character(ctx, acc.ID, a.id); err != nil || c.X != 5 {
+	c := database.Character{ID: a.id, MapID: "twin_city", X: 5, Y: 5, Level: 3, XP: 7}
+	db.SaveCharacter(ctx, c, now)
+	c.X, c.Level = 9, 1
+	db.SaveCharacter(ctx, c, now.Add(-time.Second))
+	if c, err := db.Character(ctx, acc.ID, a.id); err != nil || c.X != 5 || c.Level != 3 || c.XP != 7 {
 		t.Fatalf("stale save won: %+v %v", c, err)
+	}
+}
+
+func TestProgressSurvivesRelogin(t *testing.T) {
+	url, _ := start(t, func(c *config.Game) {
+		m := c.Monsters["reed_bandit"]
+		m.HP, m.XP = 1, 75 // one hit, one level
+		c.Monsters["reed_bandit"] = m
+		k := c.Classes["warrior"]
+		k.MoveSpeed = 60
+		c.Classes["warrior"] = k
+	})
+	a := join(t, url, "warrior")
+	for _, e := range a.enter.Entities {
+		if e.Monster == "reed_bandit" {
+			a.send("attack", protocol.AttackRequest{ID: e.ID})
+			break
+		}
+	}
+	a.want("level_up", nil)
+	a.send("spend", protocol.SpendRequest{Attribute: "vitality"})
+	var st protocol.Stats
+	for st.Points != 3 {
+		a.want("stats", &st)
+	}
+	a.send("leave_world", nil)
+	var list protocol.AuthOK
+	a.want("auth_ok", &list)
+	if list.Characters[0].Level != 2 {
+		t.Fatalf("level was not stored: %+v", list.Characters)
+	}
+	a.send("enter", protocol.Enter{CharacterID: a.id})
+	a.want("world_enter", &a.enter)
+	got := a.enter.Stats
+	if got.Level != 2 || got.XP != 5 || got.Points != 3 || got.MaxHP != st.MaxHP || a.enter.Entities == nil {
+		t.Fatalf("progress lost: %+v, had %+v", got, st)
 	}
 }
 

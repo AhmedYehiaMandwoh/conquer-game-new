@@ -50,11 +50,11 @@ func run() error {
 	// zones outlive the sessions so final positions can still be read
 	zoneCtx, stopZones := context.WithCancel(context.Background())
 	defer stopZones()
-	save := func(all []world.Position) {
+	save := func(all []world.Snapshot) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		for _, p := range all {
-			if err := db.SavePosition(ctx, p.CharacterID, p.MapID, p.Pos.X, p.Pos.Y, p.At); err != nil {
+			if err := network.SaveSnapshot(ctx, db, p); err != nil {
 				slog.Error("autosave", "err", err)
 				return
 			}
@@ -62,7 +62,10 @@ func run() error {
 	}
 	zones := map[string]*world.Zone{}
 	for id, m := range maps {
-		z := world.NewZone(m, time.Duration(cfg.TickMS)*time.Millisecond, time.Duration(cfg.AutosaveSeconds)*time.Second, save)
+		z, err := world.NewZone(m, cfg, save)
+		if err != nil {
+			return err
+		}
 		zones[id] = z
 		go z.Run(zoneCtx)
 	}

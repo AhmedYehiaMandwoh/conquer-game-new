@@ -1,0 +1,167 @@
+package world
+
+import (
+	"math"
+	"math/rand/v2"
+	"time"
+
+	"twinrealms/server/internal/config"
+	"twinrealms/server/internal/protocol"
+)
+
+// unit is anything that walks and fights.
+type unit struct {
+	Info    protocol.Character
+	Monster string
+	Pos     Vec
+	Speed   float64 // tiles per second, always set by the server
+	HP, MP  int
+	MaxHP   int
+	MaxMP   int
+
+	attack, defense, crit, reach float64
+	interval                     time.Duration
+
+	path     []Vec
+	target   int64 // unit being fought, 0 for none
+	repathAt time.Time
+	swingAt  time.Time // earliest next swing
+	foughtAt time.Time
+	regenAt  time.Time
+	diedAt   time.Time
+}
+
+func (u *unit) alive() bool { return u.HP > 0 }
+
+func (u *unit) entity() protocol.Entity {
+	e := protocol.Entity{Character: u.Info, Monster: u.Monster, HP: u.HP, MaxHP: u.MaxHP, X: u.Pos.X, Y: u.Pos.Y, Speed: u.Speed}
+	if len(u.path) > 0 {
+		e.Path = u.wire()
+	}
+	return e
+}
+
+func (u *unit) wire() []protocol.Point {
+	out := []protocol.Point{{u.Pos.X, u.Pos.Y}}
+	for _, v := range u.path {
+		out = append(out, protocol.Point{v.X, v.Y})
+	}
+	return out
+}
+
+func (u *unit) advance(dt float64) {
+	left := u.Speed * dt
+	for left > 0 && len(u.path) > 0 {
+		next := u.path[0]
+		d := u.Pos.dist(next)
+		if d <= left {
+			u.Pos, u.path, left = next, u.path[1:], left-d
+			continue
+		}
+		u.Pos.X += (next.X - u.Pos.X) / d * left
+		u.Pos.Y += (next.Y - u.Pos.Y) / d * left
+		left = 0
+	}
+}
+
+func (u *unit) health() protocol.Health {
+	return protocol.Health{ID: u.Info.ID, HP: u.HP, MaxHP: u.MaxHP, Level: u.Info.Level}
+}
+
+// hit rolls the damage u deals to v. It is always at least 1.
+func (u *unit) hit(v *unit, c *config.Combat) (damage int, crit bool) {
+	d := u.attack * u.attack / (u.attack + v.defense)
+	d *= 1 + c.Spread*(2*rand.Float64()-1)
+	if crit = rand.Float64() < u.crit; crit {
+		d *= c.CritMultiplier
+	}
+	return max(1, int(math.Round(d))), crit
+}
+
+// Player is one connected character. Fill the exported fields, then Join a zone.
+type Player struct {
+	unit
+	Class  config.Class
+	Spent  config.Attributes // points the player distributed
+	Points int
+	XP     int
+	Out    Sender
+}
+
+// NewPlayer restores a character. hp or mp below zero means full.
+func NewPlayer(info protocol.Character, pos Vec, class config.Class, out Sender, hp, mp int) *Player {
+	return &Player{unit: unit{Info: info, Pos: pos, Speed: class.MoveSpeed, HP: hp, MP: mp}, Class: class, Out: out}
+}
+
+func (p *Player) total() config.Attributes {
+	a, s := p.Class.Attributes, p.Spent
+	return config.Attributes{Strength: a.Strength + s.Strength, Agility: a.Agility + s.Agility, Vitality: a.Vitality + s.Vitality, Spirit: a.Spirit + s.Spirit}
+}
+
+// derive recomputes everything that follows from class, level and attributes.
+func (p *Player) derive(c *config.Combat) {
+	a, k := p.total(), p.Class
+	up := float64(p.Info.Level - 1)
+	p.MaxHP = k.HP + int(float64(a.Vitality)*c.HPPerVitality+up*float64(k.LevelHP))
+	p.MaxMP = k.MP + int(float64(a.Spirit)*c.MPPerSpirit+up*float64(k.LevelMP))
+	p.attack = k.Attack + float64(*a.Ref(k.Power))*c.AttackPerPower + up*c.LevelAttack
+	p.defense = k.Defense + float64(a.Vitality)*c.DefensePerVitality + float64(a.Agility)*c.DefensePerAgility
+	p.crit = min(c.CritMax, float64(a.Agility)*c.CritPerAgility)
+	p.reach, p.interval = k.Range, time.Duration(k.AttackMS)*time.Millisecond
+	if p.HP < 0 || p.HP > p.MaxHP {
+		p.HP = p.MaxHP
+	}
+	if p.MP < 0 || p.MP > p.MaxMP {
+		p.MP = p.MaxMP
+	}
+}
+
+// NextXP is the experience needed to leave a level; 0 at the maximum level.
+func NextXP(c *config.Combat, level int) int {
+	if level >= c.MaxLevel {
+		return 0
+	}
+	return int(c.XPBase * math.Pow(float64(level), c.XPPower))
+}
+
+func (p *Player) stats(c *config.Combat) protocol.Stats {
+	return protocol.Stats{Level: p.Info.Level, XP: p.XP, NextXP: NextXP(c, p.Info.Level), HP: p.HP, MaxHP: p.MaxHP, MP: p.MP, MaxMP: p.MaxMP,
+		Attack: int(p.attack), Defense: int(p.defense), Crit: p.crit, Points: p.Points, Attributes: p.total()}
+}
+
+// gain adds experience and reports whether the player levelled up.
+func (p *Player) gain(xp int, c *config.Combat) (up bool) {
+	if NextXP(c, p.Info.Level) == 0 {
+		return false
+	}
+	p.XP += xp
+	for {
+		need := NextXP(c, p.Info.Level)
+		if need == 0 {
+			p.XP = 0
+			break
+		}
+		if p.XP < need {
+			break
+		}
+		p.XP -= need
+		p.Info.Level++
+		p.Points += c.PointsPerLevel
+		up = true
+	}
+	if up {
+		p.derive(c)
+		p.HP, p.MP = p.MaxHP, p.MaxMP
+	}
+	return up
+}
+
+type monster struct {
+	unit
+	kind   config.Monster
+	area   Spawn
+	home   Vec
+	hurtBy map[int64]int // damage taken from each player
+	wander time.Time
+	going  bool // walking back home, ignores everyone
+}

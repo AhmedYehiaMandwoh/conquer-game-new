@@ -4,7 +4,7 @@
   "session_hours": 72,
   "max_characters": 4,
   "start_map": "twin_city",
-  "appearances": 4,
+  "appearances": 2,
   "limits": {
     "messages_per_second": 20,
     "message_burst": 40,
@@ -13,9 +13,82 @@
     "max_connections": 500
   },
   "classes": {
-    "warrior": {"hp": 180, "mp": 40, "move_speed": 4.0},
-    "archer": {"hp": 120, "mp": 60, "move_speed": 4.4},
-    "mage": {"hp": 90, "mp": 140, "move_speed": 4.0},
-    "assassin": {"hp": 110, "mp": 70, "move_speed": 4.6}
+    "warrior": {
+      "hp": 120,
+      "mp": 30,
+      "move_speed": 5.0,
+      "attack": 14,
+      "defense": 10,
+      "range": 1.9,
+      "attack_ms": 900,
+      "power": "strength",
+      "attributes": {"strength": 12, "agility": 6, "vitality": 12, "spirit": 2},
+      "level_hp": 14,
+      "level_mp": 3
+    },
+    "archer": {
+      "hp": 90,
+      "mp": 40,
+      "move_speed": 5.4,
+      "attack": 12,
+      "defense": 6,
+      "range": 7.0,
+      "attack_ms": 1000,
+      "power": "agility",
+      "attributes": {"strength": 6, "agility": 14, "vitality": 8, "spirit": 4},
+      "level_hp": 9,
+      "level_mp": 4
+    },
+    "mage": {
+      "hp": 70,
+      "mp": 100,
+      "move_speed": 5.0,
+      "attack": 15,
+      "defense": 4,
+      "range": 6.5,
+      "attack_ms": 1200,
+      "power": "spirit",
+      "attributes": {"strength": 3, "agility": 6, "vitality": 7, "spirit": 16},
+      "level_hp": 7,
+      "level_mp": 10
+    },
+    "assassin": {
+      "hp": 90,
+      "mp": 50,
+      "move_speed": 5.6,
+      "attack": 12,
+      "defense": 6,
+      "range": 1.7,
+      "attack_ms": 650,
+      "power": "agility",
+      "attributes": {"strength": 8, "agility": 14, "vitality": 8, "spirit": 2},
+      "level_hp": 10,
+      "level_mp": 5
+    }
+  },
+  "combat": {
+    "hp_per_vitality": 6,
+    "mp_per_spirit": 4,
+    "attack_per_power": 1.6,
+    "defense_per_vitality": 0.6,
+    "defense_per_agility": 0.4,
+    "crit_per_agility": 0.005,
+    "crit_max": 0.4,
+    "crit_multiplier": 1.7,
+    "spread": 0.15,
+    "points_per_level": 4,
+    "level_attack": 2,
+    "xp_base": 70,
+    "xp_power": 1.6,
+    "max_level": 60,
+    "regen_delay_s": 5,
+    "regen_percent": 4,
+    "revive_delay_s": 3,
+    "corpse_s": 4
+  },
+  "monsters": {
+    "reed_bandit": {"name": "Reed Bandit", "level": 1, "hp": 70, "attack": 12, "defense": 4, "move_speed": 3.4, "range": 1.7, "attack_ms": 1400, "sight": 0, "leash": 14, "xp": 22, "respawn_s": 12},
+    "moss_ogre": {"name": "Moss Ogre", "level": 4, "hp": 220, "attack": 26, "defense": 12, "move_speed": 3.0, "range": 2.2, "attack_ms": 1900, "sight": 5, "leash": 15, "xp": 75, "respawn_s": 20},
+    "ashen_captain": {"name": "Ashen Captain", "level": 8, "hp": 620, "attack": 44, "defense": 24, "move_speed": 4.2, "range": 2.0, "attack_ms": 1200, "sight": 7, "leash": 18, "xp": 320, "respawn_s": 60}
   }
 }

@@ -2,10 +2,12 @@ package world
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"math"
 	"time"
 
+	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/protocol"
 )
 
@@ -14,74 +16,53 @@ type Sender interface {
 	Send(kind string, payload any)
 }
 
-type Player struct {
-	Info   protocol.Character
-	Pos    Vec
-	Speed  float64 // tiles per second, always set by the server
-	HP, MP int
-	Out    Sender
-
-	path []Vec
-}
-
-func (p *Player) entity() protocol.Entity {
-	e := protocol.Entity{Character: p.Info, X: p.Pos.X, Y: p.Pos.Y, Speed: p.Speed}
-	if len(p.path) > 0 {
-		e.Path = p.wire()
-	}
-	return e
-}
-
-func (p *Player) wire() []protocol.Point {
-	out := []protocol.Point{{p.Pos.X, p.Pos.Y}}
-	for _, v := range p.path {
-		out = append(out, protocol.Point{v.X, v.Y})
-	}
-	return out
-}
-
-func (p *Player) advance(dt float64) {
-	left := p.Speed * dt
-	for left > 0 && len(p.path) > 0 {
-		next := p.path[0]
-		d := p.Pos.dist(next)
-		if d <= left {
-			p.Pos, p.path, left = next, p.path[1:], left-d
-			continue
-		}
-		p.Pos.X += (next.X - p.Pos.X) / d * left
-		p.Pos.Y += (next.Y - p.Pos.Y) / d * left
-		left = 0
-	}
-}
-
-// Position is a snapshot for persistence.
-type Position struct {
+// Snapshot is what gets persisted about a character.
+type Snapshot struct {
 	CharacterID int64
 	MapID       string
 	Pos         Vec
+	Level, XP   int
+	Points      int
+	Spent       config.Attributes
+	HP, MP      int
 	At          time.Time
 }
 
-// Zone runs one map. Only its goroutine touches players.
-type Zone struct {
-	Map     *Map
-	tick    time.Duration
-	save    time.Duration
-	onSave  func([]Position)
-	inbox   chan func()
-	stopped chan struct{}
-	players map[int64]*Player
+func (z *Zone) snapshot(p *Player) Snapshot {
+	s := Snapshot{p.Info.ID, z.Map.ID, p.Pos, p.Info.Level, p.XP, p.Points, p.Spent, p.HP, p.MP, time.Now()}
+	if !p.alive() { // leaving while fallen counts as reviving
+		s.Pos, s.HP, s.MP = z.Map.Spawn, p.MaxHP, p.MaxMP
+	}
+	return s
 }
 
-func NewZone(m *Map, tick, save time.Duration, onSave func([]Position)) *Zone {
-	return &Zone{Map: m, tick: tick, save: save, onSave: onSave,
-		inbox: make(chan func(), 256), stopped: make(chan struct{}), players: map[int64]*Player{}}
+// Zone runs one map. Only its goroutine touches players and monsters.
+type Zone struct {
+	Map      *Map
+	game     *config.Game
+	onSave   func([]Snapshot)
+	inbox    chan func()
+	stopped  chan struct{}
+	players  map[int64]*Player
+	monsters map[int64]*monster
+	lastID   int64 // monsters use negative ids
+}
+
+func NewZone(m *Map, game *config.Game, onSave func([]Snapshot)) (*Zone, error) {
+	for _, s := range m.spawns {
+		if _, ok := game.Monsters[s.Monster]; !ok || s.Count <= 0 || !m.Walkable(s.X, s.Y) {
+			return nil, fmt.Errorf("map %s: bad monster spawn %+v", m.ID, s)
+		}
+	}
+	z := &Zone{Map: m, game: game, onSave: onSave, inbox: make(chan func(), 256), stopped: make(chan struct{}),
+		players: map[int64]*Player{}, monsters: map[int64]*monster{}}
+	z.populate()
+	return z, nil
 }
 
 func (z *Zone) Run(ctx context.Context) {
 	defer close(z.stopped)
-	tick, save := time.NewTicker(z.tick), time.NewTicker(z.save)
+	tick, save := time.NewTicker(time.Duration(z.game.TickMS)*time.Millisecond), time.NewTicker(time.Duration(z.game.AutosaveSeconds)*time.Second)
 	defer tick.Stop()
 	defer save.Stop()
 	last := time.Now()
@@ -98,9 +79,9 @@ func (z *Zone) Run(ctx context.Context) {
 			if len(z.players) == 0 {
 				continue
 			}
-			var all []Position
-			for id, p := range z.players {
-				all = append(all, Position{id, z.Map.ID, p.Pos, time.Now()})
+			var all []Snapshot
+			for _, p := range z.players {
+				all = append(all, z.snapshot(p))
 			}
 			go z.onSave(all)
 		}
@@ -115,8 +96,14 @@ func (z *Zone) step(last *time.Time) {
 	if dt > 1 {
 		slog.Warn("zone fell behind", "map", z.Map.ID, "seconds", dt)
 	}
+	for _, m := range z.monsters {
+		m.advance(dt)
+		z.think(m, now)
+	}
 	for _, p := range z.players {
 		p.advance(dt)
+		z.fight(&p.unit, now)
+		z.regenerate(p, now)
 	}
 }
 
@@ -151,8 +138,14 @@ func (z *Zone) Join(p *Player) bool {
 			p.Pos = z.Map.Spawn
 		}
 		id := p.Info.ID
+		p.derive(&z.game.Combat)
 		z.players[id] = p
-		msg := protocol.WorldEnter{SelfID: id, HP: p.HP, MP: p.MP, Map: z.Map}
+		msg := protocol.WorldEnter{SelfID: id, Stats: p.stats(&z.game.Combat), Map: z.Map}
+		for _, m := range z.monsters {
+			if m.alive() {
+				msg.Entities = append(msg.Entities, m.entity())
+			}
+		}
 		for _, o := range z.players {
 			msg.Entities = append(msg.Entities, o.entity())
 		}
@@ -161,15 +154,15 @@ func (z *Zone) Join(p *Player) bool {
 	})
 }
 
-// Leave removes a player and returns the final position.
-func (z *Zone) Leave(id int64) (pos Position, ok bool) {
+// Leave removes a player and returns the final state.
+func (z *Zone) Leave(id int64) (s Snapshot, ok bool) {
 	z.do(func() {
 		p := z.players[id]
 		if p == nil {
 			return
 		}
 		delete(z.players, id)
-		pos, ok = Position{id, z.Map.ID, p.Pos, time.Now()}, true
+		s, ok = z.snapshot(p), true
 		z.broadcast(id, "despawn", protocol.Despawn{ID: id})
 	})
 	return
@@ -185,15 +178,11 @@ func (z *Zone) Move(id int64, to Vec) {
 	to.Y = min(max(to.Y, 0), float64(z.Map.Height)-.01)
 	z.do(func() {
 		p := z.players[id]
-		if p == nil {
+		if p == nil || !p.alive() {
 			return
 		}
-		route := z.Map.FindPath(p.Pos, to)
-		if route == nil && len(p.path) == 0 {
-			return
-		}
-		p.path = route
-		z.broadcast(0, "move", protocol.Move{ID: id, Speed: p.Speed, Path: p.wire()})
+		p.target = 0
+		z.walk(&p.unit, to)
 	})
 }
 

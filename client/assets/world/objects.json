@@ -1,196 +1,222 @@
 {
  "hall_main": {
   "anchor": [
-   207,
-   212
+   819,
+   907
   ],
-  "glow": [
-   [
-    -165,
-    -59,
-    30,
-    "ff6a30"
-   ],
-   [
-    139,
-    -59,
-    30,
-    "ff6a30"
-   ],
-   [
-    -41,
-    3,
-    30,
-    "ff6a30"
-   ],
-   [
-    15,
-    3,
-    30,
-    "ff6a30"
-   ]
+  "footprint": [
+   12,
+   12
   ]
  },
- "hall_slate": {
+ "hall_slate_s": {
   "anchor": [
-   177,
-   175
+   608,
+   729
   ],
-  "glow": [
-   [
-    -138,
-    -44,
-    30,
-    "ff6a30"
-   ],
-   [
-    109,
-    -48,
-    30,
-    "ff6a30"
-   ],
-   [
-    -45,
-    3,
-    30,
-    "ff6a30"
-   ],
-   [
-    8,
-    2,
-    30,
-    "ff6a30"
-   ]
+  "footprint": [
+   10,
+   10
   ]
  },
- "hall_jade": {
+ "hall_jade_s": {
   "anchor": [
-   148,
-   175
+   608,
+   729
   ],
-  "glow": [
-   [
-    -109,
-    -48,
-    30,
-    "ff6a30"
-   ],
-   [
-    138,
-    -44,
-    30,
-    "ff6a30"
-   ],
-   [
-    -8,
-    2,
-    30,
-    "ff6a30"
-   ],
-   [
-    45,
-    3,
-    30,
-    "ff6a30"
-   ]
+  "footprint": [
+   10,
+   10
+  ]
+ },
+ "hall_slate_e": {
+  "anchor": [
+   685,
+   729
+  ],
+  "footprint": [
+   10,
+   10
+  ]
+ },
+ "hall_jade_e": {
+  "anchor": [
+   685,
+   729
+  ],
+  "footprint": [
+   10,
+   10
   ]
  },
  "pond": {
   "anchor": [
-   157,
-   139
+   590,
+   570
   ],
-  "glow": []
+  "footprint": [
+   10,
+   10
+  ]
  },
  "portal": {
   "anchor": [
-   57,
-   79
+   178,
+   303
   ],
-  "glow": [
-   [
-    0,
-    -42,
-    72,
-    "3fb8e0"
-   ]
+  "footprint": [
+   4,
+   4
   ]
  },
  "stall_amber": {
   "anchor": [
-   58,
-   90
+   233,
+   342
   ],
-  "glow": []
+  "footprint": [
+   4,
+   3
+  ]
  },
  "stall_blue": {
   "anchor": [
-   58,
-   90
+   233,
+   342
   ],
-  "glow": []
+  "footprint": [
+   4,
+   3
+  ]
+ },
+ "stall_red": {
+  "anchor": [
+   233,
+   342
+  ],
+  "footprint": [
+   4,
+   3
+  ]
  },
  "stone_lantern": {
   "anchor": [
-   16,
-   53
+   41,
+   172
   ],
-  "glow": [
-   [
-    0,
-    -38,
-    40,
-    "ffb050"
-   ]
+  "footprint": [
+   1,
+   1
   ]
  },
  "barrel": {
   "anchor": [
-   12,
-   26
+   37,
+   89
   ],
-  "glow": []
+  "footprint": [
+   1,
+   1
+  ]
  },
  "crate": {
   "anchor": [
-   16,
-   20
+   50,
+   78
   ],
-  "glow": []
+  "footprint": [
+   1,
+   1
+  ]
  },
  "tree_green": {
   "anchor": [
-   36,
-   88
+   176,
+   489
   ],
-  "glow": []
+  "footprint": [
+   1,
+   1
+  ]
+ },
+ "tree_green2": {
+  "anchor": [
+   177,
+   502
+  ],
+  "footprint": [
+   1,
+   1
+  ]
  },
  "tree_blossom": {
   "anchor": [
-   37,
-   88
+   177,
+   425
   ],
-  "glow": []
+  "footprint": [
+   1,
+   1
+  ]
+ },
+ "tree_blossom2": {
+  "anchor": [
+   281,
+   517
+  ],
+  "footprint": [
+   1,
+   1
+  ]
+ },
+ "bush": {
+  "anchor": [
+   49,
+   51
+  ],
+  "footprint": [
+   1,
+   1
+  ]
+ },
+ "bush_flowers": {
+  "anchor": [
+   54,
+   59
+  ],
+  "footprint": [
+   1,
+   1
+  ]
  },
  "wall_x": {
   "anchor": [
-   51,
-   113
+   197,
+   454
   ],
-  "glow": []
+  "footprint": [
+   4,
+   2
+  ]
  },
  "wall_y": {
   "anchor": [
-   48,
-   113
+   197,
+   453
   ],
-  "glow": []
+  "footprint": [
+   2,
+   4
+  ]
  },
- "rail_x": {
+ "bridge_rail": {
   "anchor": [
-   39,
-   41
+   180,
+   168
   ],
-  "glow": []
+  "footprint": [
+   6,
+   1
+  ]
  }
 }

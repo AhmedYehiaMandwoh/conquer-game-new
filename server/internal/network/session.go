@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 
 	"twinrealms/server/internal/auth"
+	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/database"
 	"twinrealms/server/internal/protocol"
 	"twinrealms/server/internal/world"
@@ -171,16 +172,34 @@ func (s *session) handle(m protocol.Envelope) {
 			slog.Error("end session", "err", err)
 		}
 		s.kick("logout", "Signed out.")
-	case "move":
+	case "move", "attack", "revive", "spend":
 		if s.zone == nil {
 			s.fail("state", "Not in the world.")
 			return
 		}
+		s.play(m)
+	default:
+		s.fail("unknown", "Unknown message type.")
+	}
+}
+
+// play forwards in-world requests; the zone decides whether they are possible.
+func (s *session) play(m protocol.Envelope) {
+	switch m.Type {
+	case "move":
 		if r, ok := decode[protocol.MoveRequest](s, m); ok {
 			s.zone.Move(s.character, world.Vec{X: r.X, Y: r.Y})
 		}
-	default:
-		s.fail("unknown", "Unknown message type.")
+	case "attack":
+		if r, ok := decode[protocol.AttackRequest](s, m); ok {
+			s.zone.Attack(s.character, r.ID)
+		}
+	case "spend":
+		if r, ok := decode[protocol.SpendRequest](s, m); ok {
+			s.zone.Spend(s.character, r.Attribute)
+		}
+	case "revive":
+		s.zone.Revive(s.character)
 	}
 }
 
@@ -343,7 +362,9 @@ func (s *session) enter(m protocol.Envelope) {
 		z = s.srv.zones[cfg.StartMap]
 		c.X, c.Y = z.Map.Spawn.X, z.Map.Spawn.Y
 	}
-	p := &world.Player{Info: public(c), Pos: world.Vec{X: c.X, Y: c.Y}, Speed: class.MoveSpeed, HP: class.HP, MP: class.MP, Out: s}
+	p := world.NewPlayer(public(c), world.Vec{X: c.X, Y: c.Y}, class, s, c.HP, c.MP)
+	p.XP, p.Points = c.XP, c.Points
+	p.Spent = config.Attributes{Strength: c.Strength, Agility: c.Agility, Vitality: c.Vitality, Spirit: c.Spirit}
 	if z.Join(p) {
 		s.zone, s.character = z, c.ID
 		slog.Info("entered world", "character", c.ID, "map", z.Map.ID)
@@ -354,7 +375,7 @@ func (s *session) leave() {
 	if s.zone == nil {
 		return
 	}
-	pos, ok := s.zone.Leave(s.character)
+	snap, ok := s.zone.Leave(s.character)
 	s.zone = nil
 	if !ok {
 		return
@@ -362,7 +383,13 @@ func (s *session) leave() {
 	// not s.ctx: the connection is usually gone by now
 	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
 	defer cancel()
-	if err := s.srv.db.SavePosition(ctx, pos.CharacterID, pos.MapID, pos.Pos.X, pos.Pos.Y, pos.At); err != nil {
-		slog.Error("save position", "character", pos.CharacterID, "err", err)
+	if err := SaveSnapshot(ctx, s.srv.db, snap); err != nil {
+		slog.Error("save character", "character", snap.CharacterID, "err", err)
 	}
+}
+
+// SaveSnapshot persists what a zone reported about a character.
+func SaveSnapshot(ctx context.Context, db *database.DB, s world.Snapshot) error {
+	return db.SaveCharacter(ctx, database.Character{ID: s.CharacterID, MapID: s.MapID, X: s.Pos.X, Y: s.Pos.Y, Level: s.Level, XP: s.XP, Points: s.Points,
+		Strength: s.Spent.Strength, Agility: s.Spent.Agility, Vitality: s.Spent.Vitality, Spirit: s.Spent.Spirit, HP: s.HP, MP: s.MP}, s.At)
 }

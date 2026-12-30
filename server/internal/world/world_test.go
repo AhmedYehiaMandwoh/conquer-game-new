@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/protocol"
 )
 
@@ -45,12 +46,12 @@ func TestPathsStayOnWalkableGround(t *testing.T) {
 
 func TestPathGoesAroundPond(t *testing.T) {
 	m := shipped(t)
-	path := m.FindPath(Vec{17.5, 21.5}, Vec{24.5, 21.5})
-	if len(path) < 2 || path[len(path)-1] != (Vec{24.5, 21.5}) {
+	path := m.FindPath(Vec{25.5, 32.5}, Vec{37.5, 32.5})
+	if len(path) < 2 || path[len(path)-1] != (Vec{37.5, 32.5}) {
 		t.Fatalf("expected a detour ending at the goal, got %v", path)
 	}
 	// clicking the pond itself walks to its edge
-	if p := m.FindPath(Vec{17.5, 21.5}, Vec{21, 21}); len(p) == 0 || !m.Walkable(p[len(p)-1].X, p[len(p)-1].Y) {
+	if p := m.FindPath(Vec{25.5, 32.5}, Vec{31, 32}); len(p) == 0 || !m.Walkable(p[len(p)-1].X, p[len(p)-1].Y) {
 		t.Fatalf("blocked goal should lead to the nearest open tile, got %v", p)
 	}
 }
@@ -66,29 +67,213 @@ func (r *recorder) Send(kind string, _ any) {
 	r.mu.Unlock()
 }
 
-func TestZoneMovementIsAuthoritative(t *testing.T) {
-	m := shipped(t)
+// testZone runs the shipped map with real balance values, optionally changed.
+func testZone(t *testing.T, tune func(*config.Game)) *Zone {
+	t.Helper()
+	cfg, err := config.Load("../../config/game.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.TickMS, cfg.AutosaveSeconds = 20, 3600
+	if tune != nil {
+		tune(cfg)
+	}
+	z, err := NewZone(shipped(t), cfg, func([]Snapshot) {})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	z := NewZone(m, 20*time.Millisecond, time.Hour, func([]Position) {})
 	go z.Run(ctx)
+	t.Cleanup(func() { cancel(); <-z.stopped })
+	return z
+}
+
+func hero(z *Zone, id int64, class string, at Vec) (*Player, *recorder) {
 	out := &recorder{}
+	p := NewPlayer(protocol.Character{ID: id, Level: 1}, at, z.game.Classes[class], out, -1, -1)
+	z.Join(p)
+	return p, out
+}
+
+func (r *recorder) count(kind string) (n int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, k := range r.seen {
+		if k == kind {
+			n++
+		}
+	}
+	return
+}
+
+func until(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for end := time.Now().Add(8 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatalf("timed out waiting: %s", what)
+}
+
+// nearest returns a monster of a kind and an open tile a few steps from it.
+func nearest(z *Zone, kind string) (id int64, at Vec) {
+	z.do(func() {
+		for _, m := range z.monsters {
+			if m.Monster != kind || !m.alive() {
+				continue
+			}
+			for range 200 {
+				if p := around(m.Pos, 3); z.Map.Walkable(p.X, p.Y) {
+					id, at = m.Info.ID, p
+					return
+				}
+			}
+		}
+	})
+	return
+}
+
+func TestKillingGivesExperienceAndMonsterReturns(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		m := c.Monsters["reed_bandit"]
+		m.HP, m.XP, m.Respawn = 40, 100, .5
+		c.Monsters["reed_bandit"] = m
+		c.Combat.Corpse = .2
+	})
+	id, at := nearest(z, "reed_bandit")
+	p, out := hero(z, 1, "warrior", at)
+	z.Attack(1, id)
+	until(t, "a level", func() bool { return out.count("level_up") > 0 })
+	z.do(func() {
+		if p.Info.Level != 2 || p.XP != 30 || p.Points != z.game.Combat.PointsPerLevel || p.HP != p.MaxHP {
+			t.Errorf("wrong reward: level %d xp %d points %d", p.Info.Level, p.XP, p.Points)
+		}
+	})
+	until(t, "corpse removal and respawn", func() bool { return out.count("despawn") > 0 && out.count("spawn") > 0 })
+	attack := p.attack
+	z.Spend(1, "strength")
+	z.Spend(1, "luck") // unknown attributes cost nothing
+	z.do(func() {
+		if p.attack <= attack || p.Points != z.game.Combat.PointsPerLevel-1 {
+			t.Errorf("spending a point had no effect: attack %.1f, points %d", p.attack, p.Points)
+		}
+	})
+}
+
+func TestDeathAndRevive(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		m := c.Monsters["ashen_captain"]
+		m.Attack = 5000
+		c.Monsters["ashen_captain"] = m
+		c.Combat.ReviveDelay = .3
+	})
+	_, at := nearest(z, "ashen_captain")
+	p, out := hero(z, 1, "mage", at) // standing in sight is enough to be attacked
+	until(t, "death", func() bool { return out.count("die") > 0 })
+	var spot Vec
+	z.do(func() { spot = p.Pos })
+	z.Move(1, z.Map.Spawn)
+	z.Revive(1) // too early
+	z.do(func() {
+		if p.alive() || len(p.path) > 0 || p.Pos != spot {
+			t.Error("a fallen player acted")
+		}
+		if s := z.snapshot(p); s.HP != p.MaxHP || s.Pos != z.Map.Spawn {
+			t.Error("a fallen player must be stored as revived")
+		}
+	})
+	time.Sleep(350 * time.Millisecond)
+	z.Revive(1)
+	z.do(func() {
+		if p.HP != p.MaxHP || p.Pos != z.Map.Spawn {
+			t.Errorf("not revived: %d hp at %v", p.HP, p.Pos)
+		}
+	})
+}
+
+func TestCombatRules(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		m := c.Monsters["reed_bandit"]
+		m.HP, m.MoveSpeed = 100000, .001
+		c.Monsters["reed_bandit"] = m
+	})
+	id, at := nearest(z, "reed_bandit")
+	p, out := hero(z, 1, "warrior", at)
+	hero(z, 2, "warrior", at)
+	z.Attack(1, 2) // other players are not targets
+	z.do(func() {
+		if p.target != 0 {
+			t.Error("a player could target another player")
+		}
+	})
+	z.Attack(1, id)
+	until(t, "the first swing", func() bool { return out.count("attack") > 0 })
+	before, start := out.count("attack"), time.Now()
+	for time.Since(start) < 2*time.Second { // spamming must not raise the attack rate
+		z.Attack(1, id)
+		time.Sleep(5 * time.Millisecond)
+	}
+	var mine int
+	z.do(func() { mine = z.monsters[id].hurtBy[1] })
+	swings := out.count("attack") - before // the bandit strikes back too, at its own pace
+	if limit := int(2000/900) + 1 + int(2000/1400) + 1; swings > limit || mine == 0 {
+		t.Fatalf("%d swings in two seconds, limit %d, damage %d", swings, limit, mine)
+	}
+	z.Move(1, z.Map.Spawn) // walking away ends the fight
+	z.do(func() {
+		if p.target != 0 || len(p.path) == 0 {
+			t.Error("moving should cancel the attack")
+		}
+	})
+}
+
+func TestMonsterGivesUpFarFromHome(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		m := c.Monsters["reed_bandit"]
+		m.HP, m.Leash, m.MoveSpeed = 100000, 2, 8
+		c.Monsters["reed_bandit"] = m
+	})
+	id, at := nearest(z, "reed_bandit")
+	_, out := hero(z, 1, "warrior", at)
+	z.Attack(1, id)
+	until(t, "a hit", func() bool { return out.count("attack") > 0 })
+	z.Move(1, z.Map.Spawn)
+	until(t, "the monster to go home healed", func() (ok bool) {
+		z.do(func() { m := z.monsters[id]; ok = m.HP == m.MaxHP && m.target == 0 && m.Pos.dist(m.home) < .1 })
+		return
+	})
+}
+
+func TestZoneMovementIsAuthoritative(t *testing.T) {
+	z := testZone(t, nil)
+	m, speed := z.Map, z.game.Classes["warrior"].MoveSpeed
 	// a saved position inside a building falls back to the spawn point
-	z.Join(&Player{Info: protocol.Character{ID: 1}, Pos: Vec{21, 21}, Speed: 4, Out: out})
+	hero(z, 1, "warrior", Vec{14, 14})
 	start := time.Now()
 	for range 200 { // spamming requests must not make anyone faster
-		z.Move(1, Vec{m.Spawn.X + 8, m.Spawn.Y})
+		z.Move(1, Vec{m.Spawn.X - 8, m.Spawn.Y - 1})
 	}
 	z.Move(1, Vec{math.NaN(), 0})
 	time.Sleep(300 * time.Millisecond)
 	pos, ok := z.Leave(1)
-	d, limit := pos.Pos.dist(m.Spawn), 4*time.Since(start).Seconds()+.01
+	d, limit := pos.Pos.dist(m.Spawn), speed*time.Since(start).Seconds()+.01
 	if !ok || d < .6 || d > limit {
 		t.Fatalf("moved %.2f tiles, want between 0.6 and %.2f", d, limit)
 	}
+}
+
+func TestStoppedZoneRefusesPlayers(t *testing.T) {
+	cfg, _ := config.Load("../../config/game.json")
+	z, err := NewZone(shipped(t), cfg, func([]Snapshot) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go z.Run(ctx)
 	cancel()
 	<-z.stopped
-	if z.Join(&Player{Info: protocol.Character{ID: 2}, Out: out}) {
+	if z.Join(NewPlayer(protocol.Character{ID: 2}, Vec{}, cfg.Classes["mage"], &recorder{}, -1, -1)) {
 		t.Fatal("a stopped zone accepted a player")
 	}
 }

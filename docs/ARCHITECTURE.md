@@ -10,7 +10,8 @@ One Go process (authentication + world), one PostgreSQL, one Godot client. No mi
 | Networking | `server/internal/network` |
 | Database + migrations | `server/internal/database` |
 | Shared data and protocol | `shared/` |
-| Art generator | `tools/art` |
+| Characters: models, motion, rendering | `tools/characters` |
+| City: models, ground, textures | `tools/environment` |
 | Build and deployment | `deployment/`, `tools/build_windows.sh`, `.github/workflows` |
 
 ## Decisions
@@ -20,7 +21,10 @@ One Go process (authentication + world), one PostgreSQL, one Godot client. No mi
 - **Maps are data**: the server sends the map file on entry. A map that reuses existing tiles and objects needs no client rebuild. Object footprints for collision live in `shared/data/objects.json`.
 - **One session per account**: a new sign-in waits for the old session to save and leave.
 - **Passwords**: Argon2id. Session tokens are random and stored only as hashes.
-- **Art**: characters are sculpted in code and rendered to 8-direction sheets, so all classes share proportions and lighting. Files can be replaced with drawn art of the same layout.
+- **Art**: real 3D models (MakeHuman bodies, coded armour and buildings) are rendered in Blender to 8-direction sprites and painted ground, like classic isometric MMORPGs. The game stays 2D and light, while light, shadow and proportions are real. Renders land in `builds/`, packed atlases in `client/assets/`.
+- **Depth**: wide objects are cut into 64 px strips, each sorted by its own ground line, so people pass correctly around long or large buildings.
+- **Combat**: the client only names a target. The server walks, checks reach, times swings, rolls damage and awards experience by share of damage dealt. Clients show a blow when the swing animation lands.
+- **Fallen players** are stored as revived, so disconnecting never leaves a dead character behind.
 - **Tunable values**: `server/config/game.json`.
 
 ## Known limits

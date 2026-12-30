@@ -25,11 +25,11 @@ func _ready() -> void:
 	_backdrop.texture = load("res://assets/ui/title.png")
 	_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_backdrop.modulate = Color(0.55, 0.55, 0.62)
+	_backdrop.modulate = Color(0.92, 0.92, 0.94)
 	_full(_backdrop)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_notice.offset_top = 40
+	_notice.offset_top = 70
 	_root.add_child(_notice)
 	Net.message.connect(_on_message)
 	Net.ready_to_auth.connect(_on_ready_to_auth)
@@ -129,12 +129,34 @@ func _on_message(kind: String, data: Variant) -> void:
 		"spawn":
 			if _world:
 				_world.spawn(data)
+				if int(data.id) == _world.self_id:
+					_hud.risen()
 		"despawn":
 			if _world:
 				_world.despawn(int(data.id))
 		"move":
 			if _world:
 				_world.move(data)
+		"attack":
+			if _world:
+				_world.attack(data)
+		"die":
+			if _world:
+				_world.die(int(data.id))
+				if int(data.id) == _world.self_id:
+					_hud.fallen()
+		"health":
+			if _world:
+				_world.health(data)
+		"level_up":
+			if _world:
+				_world.level_up(data)
+		"stats":
+			if _hud:
+				_hud.show_stats(data)
+		"xp":
+			if _world:
+				_world.float_text(_world.me().position + Vector2(0, -230), "+%d XP" % int(data.amount), Color("9fe0a0"), 16)
 		"kicked":
 			_final_notice = data.message
 		"error":

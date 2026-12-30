@@ -5,7 +5,7 @@ signal message(kind: String, data: Variant)
 signal ready_to_auth
 signal lost
 
-const VERSION := 1
+const VERSION := 2
 const PING_EVERY := 10.0
 const TIMEOUT := 8.0
 

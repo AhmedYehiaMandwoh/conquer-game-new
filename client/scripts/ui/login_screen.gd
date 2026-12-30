@@ -15,7 +15,7 @@ var _swap: Button
 
 
 func _ready() -> void:
-	var box := UiSkin.dialog(self, 260)
+	var box := UiSkin.dialog(self, 460)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title)
 	for f: Array in [[_user, "Username"], [_pass, "Password"], [_repeat, "Repeat password"]]:
@@ -26,7 +26,7 @@ func _ready() -> void:
 		field.text_submitted.connect(func(_t: String) -> void: _submit())
 		box.add_child(field)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.custom_minimum_size = Vector2(230, 30)
+	_status.custom_minimum_size = Vector2(400, 50)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_go = UiSkin.button("", _submit)
 	_swap = UiSkin.button("", func() -> void: _set_mode(not _registering))

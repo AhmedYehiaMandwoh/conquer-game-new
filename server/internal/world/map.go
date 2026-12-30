@@ -38,8 +38,21 @@ type Map struct {
 	Spawn   Vec                `json:"spawn"`
 	Tiles   []string           `json:"tiles"`
 	Objects []Object           `json:"objects"`
+	// Spawns stay on the server; build moves them out of the client's copy.
+	Spawns []Spawn `json:"spawns,omitempty"`
+
+	spawns []Spawn
 
 	blocked []bool
+}
+
+// Spawn keeps Count monsters of one kind alive around a point.
+type Spawn struct {
+	Monster string  `json:"monster"`
+	X       float64 `json:"x"`
+	Y       float64 `json:"y"`
+	Radius  float64 `json:"radius"`
+	Count   int     `json:"count"`
 }
 
 type objectDef struct {
@@ -82,6 +95,7 @@ func (m *Map) build(defs map[string]objectDef) error {
 	if m.ID == "" || m.Width <= 0 || m.Height <= 0 || len(m.Tiles) != m.Height {
 		return fmt.Errorf("bad header or row count")
 	}
+	m.spawns, m.Spawns = m.Spawns, nil
 	m.blocked = make([]bool, m.Width*m.Height)
 	for y, row := range m.Tiles {
 		if len(row) != m.Width {

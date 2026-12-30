@@ -2,12 +2,12 @@
 
 An original online isometric MMORPG for Windows. Working title.
 
-**Status: Milestone 1.** Accounts, character creation (4 classes), Twin City, click-to-move and real-time multiplayer work. There is no combat, monsters, items, quests or chat yet. See `docs/ROADMAP.md`.
+**Status: Milestone 2.** Accounts, characters, Twin City and the fields around it, click-to-move, real-time multiplayer, monsters, combat, experience, levels and attributes work. Warrior and Mage are playable (man or woman); Archer and Assassin exist on the server but have no models yet. There are no items, quests, skills or chat yet. See `docs/ROADMAP.md`.
 
 ## Play
 
 1. Start the server (needs only Docker): `docker compose -f deployment/docker-compose.yml up -d --build`
-2. Run `builds/windows/TwinRealms.exe`, register, create a character, click to walk.
+2. Run `builds/windows/TwinRealms.exe`, register, create a character, click the ground to walk and a monster to fight. `C` opens the character sheet.
 
 First time only: copy `deployment/.env.example` to `deployment/.env` and set `DB_PASSWORD`.
 
@@ -20,8 +20,20 @@ Everything runs in containers; Go and Godot are not installed on the PC.
 ```sh
 docker build -t mmorpg-godot:4.8 deployment/godot
 docker run --rm -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/build_windows.sh release
-docker run --rm --network mmorpg_default -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/e2e/two_clients.sh ws://server:7777/ws /work/builds/e2e
-python tools/art/build_assets.py   # regenerate art (Pillow, NumPy)
+bash tools/e2e/stack.sh up      # throwaway server and database
+docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/e2e/two_clients.sh ws://tr-e2e-server:7777/ws /work/builds/tests/NEW_FOLDER
+bash tools/e2e/stack.sh down
+```
+
+Art is modelled and rendered in Blender, also in a container (NVIDIA GPU recommended):
+
+```sh
+docker build -t mmorpg-blender:5.3 deployment/blender
+docker run --rm -v mmorpg-assets:/assets -v "$PWD:/work" mmorpg-godot:4.8 sh -c "sh /work/tools/characters/fetch_assets.sh; sh /work/tools/environment/fetch_textures.sh"
+bash tools/characters/render_all.sh warrior_m && python tools/characters/pack.py warrior_m
+bash tools/environment/build.sh objects && bash tools/environment/build.sh ground twin_city && python tools/environment/pack.py twin_city
 ```
 
 Server tests need PostgreSQL in `TEST_DATABASE_URL`; `.github/workflows/build.yml` shows the full sequence.
+
+Third-party material and licences: `docs/CREDITS.md`.

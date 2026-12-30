@@ -1,12 +1,15 @@
-"""Writes shared/maps/twin_city.json. Maps are plain data: edit the JSON or this layout."""
+"""Writes shared/maps/twin_city.json. Maps are plain data: edit the JSON or this layout.
+After changing terrain or objects, re-render the ground with tools/environment/build.sh."""
 import json
 import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-N = 48
+FOOT = {k: v["footprint"] for k, v in json.loads((ROOT / "shared/data/objects.json").read_text()).items()}
+N = 80
 r = random.Random(11)
 g = [["g"] * N for _ in range(N)]
+objs, taken = [], set()
 
 
 def fill(x0, y0, x1, y1, c):
@@ -15,55 +18,75 @@ def fill(x0, y0, x1, y1, c):
             g[y][x] = c
 
 
-fill(6, 6, 36, 36, "s")          # paved city core
-fill(36, 21, 48, 25, "s")        # east road
-fill(21, 36, 25, 48, "s")        # south road
-fill(16, 16, 26, 26, "p")        # plaza around the dragon pond
-fill(17, 17, 25, 25, "s")
-fill(39, 4, 42, 48, "w")         # canal
-fill(39, 21, 42, 25, "d")        # bridge deck
-for x0, y0, x1, y1 in ((6, 15, 8, 18), (15, 6, 18, 8), (6, 33, 9, 36), (33, 6, 36, 9), (27, 33, 31, 36)):
+def put(t, x, y):
+    w, h = FOOT[t]
+    objs.append({"type": t, "x": x, "y": y})
+    for j in range(int(y - h / 2), int(-(-(y + h / 2) // 1))):
+        for i in range(int(x - w / 2), int(-(-(x + w / 2) // 1))):
+            taken.add((i, j))
+
+
+fill(6, 6, 50, 50, "s")          # paved city core
+fill(50, 28, N, 34, "s")        # east road
+fill(28, 50, 34, N, "s")        # south road
+fill(22, 23, 40, 41, "p")        # dark band around the dragon pond
+fill(24, 25, 38, 39, "s")
+fill(54, 0, 58, N, "w")         # canal
+fill(54, 28, 58, 34, "d")        # bridge deck
+for x0, y0, x1, y1 in ((6, 22, 9, 26), (22, 6, 26, 9), (6, 38, 9, 42), (38, 6, 41, 9), (43, 41, 50, 50), (6, 47, 20, 50), (45, 19, 50, 25)):
     fill(x0, y0, x1, y1, "g")
 
-objs = []
-
-
-def put(t, x, y):
-    objs.append({"type": t, "x": x, "y": y})
-
-
-for i in range(4, 48, 2):        # city walls along the north-west and north-east
-    put("wall_x", i + 1, 3.5)
-    put("wall_y", 3.5, i + 1)
-put("hall_main", 11, 12)
-put("hall_slate", 21.5, 9.5)
-put("hall_jade", 30.5, 11.5)
-put("hall_slate", 10.5, 23.5)
-put("hall_jade", 10.5, 30.5)
-put("pond", 21, 21)
-put("portal", 32, 23)
-for t, x, y in (("stall_amber", 17, 30.5), ("stall_blue", 20, 32.5), ("stall_amber", 16, 33.5), ("stall_blue", 29, 29.5)):
+for i in range(6, N, 4):        # city walls along the north-west and north-east
+    if not 53 <= i < 58:
+        put("wall_x", i + 2, 5)
+    put("wall_y", 5, i + 2)
+put("hall_main", 14, 14)
+put("hall_slate_s", 31, 13)
+put("hall_jade_s", 46, 13)
+put("hall_slate_e", 13, 31)
+put("hall_jade_e", 13, 44)
+put("pond", 31, 32)
+put("portal", 46, 31)
+for t, x, y in (("stall_amber", 25, 45.5), ("stall_blue", 31, 47.5), ("stall_red", 38, 45.5), ("stall_amber", 45, 37.5)):
     put(t, x, y)
-for x, y in ((16, 16), (25, 16), (16, 25), (25, 25), (37, 20), (37, 25), (43, 20), (43, 25), (20, 37), (25, 37)):
+for x, y in ((22, 23), (39, 23), (22, 40), (39, 40), (51, 27), (51, 34), (59, 27), (59, 34), (27, 52), (34, 52)):
     put("stone_lantern", x + .5, y + .5)
-for x, y in ((14, 21), (14, 22), (14, 33), (18, 34)):
+for x, y in ((20, 26), (20, 27), (21, 26), (28, 48), (41, 47)):
     put("barrel", x + .5, y + .5)
-for x, y in ((14, 29), (15, 28), (22, 34), (31, 30)):
+for x, y in ((20, 38), (21, 48), (35, 48), (42, 47)):
     put("crate", x + .5, y + .5)
-used = set()
-for x, y in ((6, 16), (7, 15), (16, 6), (17, 7), (7, 34), (34, 7), (28, 34), (30, 33), (34, 17), (34, 29)):
-    put("tree_blossom", x + .5, y + .5)
-    used.add((x, y))
-for _ in range(1500):
-    x, y = r.randrange(5, N), r.randrange(5, N)
-    if g[y][x] == "g" and (x > 36 or y > 36) and all(abs(x - a) + abs(y - b) > 3 for a, b in used):
-        if all(0 <= y + d < N and 0 <= x + e < N and g[y + d][x + e] not in "sd" for d in (-1, 0, 1) for e in (-1, 0, 1) if 0 <= y + d < N and 0 <= x + e < N):
-            used.add((x, y))
-            put(r.choice(("tree_green", "tree_green", "tree_blossom")), x + .5, y + .5)
+for y in (27.5, 34.5):
+    put("bridge_rail", 56, y)
+for t, x, y in (("tree_blossom2", 7, 23), ("bush_flowers", 7, 25), ("tree_blossom", 24, 7), ("tree_green", 7, 39), ("bush", 8, 41), ("tree_blossom", 39, 7),
+                ("tree_blossom2", 47, 22), ("bush_flowers", 45, 24), ("bush", 49, 19), ("tree_blossom", 45, 43), ("tree_green", 48, 47), ("bush_flowers", 43, 41), ("bush", 44, 48),
+                ("tree_blossom2", 18, 48), ("tree_green2", 9, 49), ("bush_flowers", 14, 48)):
+    put(t, x + .5, y + .5)
+kinds = ["tree_green", "tree_green2", "tree_green", "tree_blossom", "tree_blossom2", "bush", "bush_flowers"]
+spots = []
+# monsters live in the fields outside the canal and the south gate
+spawns = [("reed_bandit", 20.5, 60.5, 7, 5), ("reed_bandit", 42.5, 60.5, 7, 5), ("reed_bandit", 67.5, 40.5, 6, 4),
+          ("moss_ogre", 17.5, 73.5, 5, 4), ("moss_ogre", 69.5, 20.5, 6, 4), ("ashen_captain", 69.5, 66.5, 3, 1)]
+for _ in range(4000):
+    x, y = r.randrange(7, N), r.randrange(7, N)
+    if (x > 50 or y > 50) and all(0 > y + d or y + d >= N or 0 > x + e or x + e >= N or g[y + d][x + e] == "g" for d in (-1, 0, 1) for e in (-1, 0, 1)) \
+            and (x, y) not in taken and all((x - a) ** 2 + (y - b) ** 2 > 48 for a, b in spots) \
+            and all((x - q[1]) ** 2 + (y - q[2]) ** 2 > 20 for q in spawns):
+        spots.append((x, y))
+        put(r.choice(kinds), x + .5, y + .5)
+
+# trees outside the playable area: drawn by the client, unknown to the server
+scenery, spots = [], []
+for _ in range(9000):
+    x, y = r.randrange(-15, N + 15), r.randrange(-15, N + 15)
+    if (-1 <= x <= N and -1 <= y <= N) or 52 <= x < 60 or (26 <= y < 36 and x > 0) or (26 <= x < 36 and y > 0):
+        continue
+    if all((x - a) ** 2 + (y - b) ** 2 > 6 for a, b in spots):
+        spots.append((x, y))
+        scenery.append({"type": r.choice(kinds), "x": x + .5, "y": y + .5})
 
 out = {"id": "twin_city", "name": "Twin City", "music": "twin_city", "width": N, "height": N,
        "legend": {"g": {"tile": "grass"}, "s": {"tile": "stone"}, "p": {"tile": "paving"}, "d": {"tile": "deck"}, "w": {"tile": "water", "blocked": True}},
-       "spawn": {"x": 26.5, "y": 27.5}, "tiles": ["".join(q) for q in g], "objects": objs}
-s = json.dumps(out, indent=1)
-(ROOT / "shared/maps/twin_city.json").write_text(s + "\n", encoding="utf8", newline="\n")
+       "spawn": {"x": 34.5, "y": 42.5}, "tiles": ["".join(q) for q in g], "objects": objs, "scenery": scenery,
+       "spawns": [dict(zip(("monster", "x", "y", "radius", "count"), q)) for q in spawns]}
+(ROOT / "shared/maps/twin_city.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf8", newline="\n")
 print(len(objs), "objects")
