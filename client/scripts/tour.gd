@@ -155,6 +155,13 @@ func find_button(root: Node, text: String) -> Button:
 	return null
 
 
+func find_tip(root: Node, tip: String) -> Button:
+	for c in root.find_children("*", "Button", true, false):
+		if c.tooltip_text == tip and c.is_visible_in_tree():
+			return c
+	return null
+
+
 func npc(role: String, title := "") -> Actor:
 	for a: Actor in w().actors.values():
 		if a.is_npc() and a.info.npc.role == role and (title == "" or a.info.npc.title == title):
@@ -662,15 +669,30 @@ func _party_lead(win: Win) -> void:
 	await wait(0.5)
 	check("the frame shows the party", hud()._party.visible and hud()._party_title.text.contains("1 / 5"))
 	await shot("p2_created")
+	# an invitation nobody answers must expire, and say so to the one who waited
 	await type(hud().windows._party_name, partner)
 	await click(middle(find_button(win, "Invite")))
-	check("the invitation goes out", await until(func() -> bool: return _said("Invitation sent to"), 10.0))
+	check("the first invitation goes out", await until(func() -> bool: return _said("Invitation sent to"), 10.0))
+	await wait(126.0)  # the invitation waits two minutes
+	check("an unanswered invitation leaves the party alone", s().party.members.size() == 1)
+	await click(middle(find_button(win, "Invite")))
 	check("the companion joins", await until(func() -> bool: return s().party.members.size() == 2, 90.0))
 	await wait(0.6)
 	check("the frame shows two", hud()._party.visible and hud()._party_title.text.contains("2 / 5"))
 	await shot("p3_two")
 	await _party_say("party-talk-a")
 	check("party talk arrives", await until(func() -> bool: return _line("party-talk-b"), 90.0))
+	# the leader removes the member, and the member is told even though he is out
+	await click(middle(find_tip(win, "Remove from the party")))
+	check("the member is removed", await until(func() -> bool: return s().party.members.size() == 1, 15.0))
+	await wait(0.5)
+	await shot("p4_kicked")
+	await click(middle(find_button(win, "Invite")))
+	check("the invitation is declined", await until(func() -> bool: return _line("declined your invitation"), 90.0))
+	await click(middle(find_button(win, "Invite")))
+	check("the companion comes back", await until(func() -> bool: return s().party.members.size() == 2, 90.0))
+	await wait(0.5)
+	# the lead is handed over by leaving, and taken back as a member
 	await click(middle(find_button(win, "Leave party")))
 	check("the party is left", await until(func() -> bool: return s().party.members.is_empty(), 10.0))
 	check("the frame goes away", not hud()._party.visible)
@@ -680,12 +702,12 @@ func _party_lead(win: Win) -> void:
 	check("back in the party as a member", await until(func() -> bool: return s().party.members.size() == 2 and not s().party.leader, 15.0))
 	await wait(0.6)
 	check("the frame marks the leader", hud()._party.visible and hud()._party_title.text.contains("2 / 5"))
-	await shot("p4_member")
+	await shot("p5_member")
 	await _party_warden()
 	check("a member cannot start", find_button(t().board, "Start") == null)
 	check("the arena opens", await until(func() -> bool: return t().inside() and w().map.id == "trial_court", 60.0))
 	await wait(1.5)
-	await shot("p5_arena")
+	await shot("p6_arena")
 	# this client now goes quiet, exactly as a lost connection would
 	_finish()
 
@@ -694,6 +716,12 @@ func _party_join(win: Win) -> void:
 	check("an invitation arrives", await until(func() -> bool: return hud().windows.is_open("party") and find_button(win, "Accept") != null, 120.0))
 	await wait(0.4)
 	await shot("j1_invite")
+	await wait(126.0)  # let this one expire, unanswered
+	await click(middle(find_button(win, "Accept")))
+	check("an expired invitation is refused", await until(func() -> bool: return _line("That invitation has expired"), 15.0))
+	check("no party was joined", s().party.members.is_empty())
+	check("invited again", await until(func() -> bool: return find_button(win, "Accept") != null, 90.0))
+	await wait(0.3)
 	await click(middle(find_button(win, "Accept")))
 	check("the party is joined", await until(func() -> bool: return s().party.members.size() == 2 and not s().party.leader, 15.0))
 	await wait(0.6)
@@ -701,6 +729,18 @@ func _party_join(win: Win) -> void:
 	await shot("j2_joined")
 	check("party talk arrives", await until(func() -> bool: return _line("party-talk-a"), 90.0))
 	await _party_say("party-talk-b")
+	# the leader removes this player, who is told directly rather than through the party
+	check("the removal is announced to us", await until(func() -> bool: return _line("You were removed from the party"), 30.0))
+	check("we are out of the party", await until(func() -> bool: return s().party.members.is_empty(), 15.0))
+	await shot("j3_kicked")
+	check("invited again after the kick", await until(func() -> bool: return find_button(win, "Accept") != null, 90.0))
+	await wait(0.3)
+	await click(middle(find_button(win, "Decline")))
+	check("the decline leaves us out", await until(func() -> bool: return find_button(win, "Create party") != null, 15.0))
+	check("invited a third time", await until(func() -> bool: return find_button(win, "Accept") != null, 90.0))
+	await wait(0.3)
+	await click(middle(find_button(win, "Accept")))
+	check("the party is joined again", await until(func() -> bool: return s().party.members.size() == 2 and not s().party.leader, 15.0))
 	check("the lead hands over", await until(func() -> bool: return s().party.leader and s().party.members.size() == 1, 40.0))
 	await wait(0.6)
 	await type(hud().windows._party_name, partner)
@@ -709,20 +749,21 @@ func _party_join(win: Win) -> void:
 	await wait(0.4)
 	await _party_warden()
 	check("the leader may start", find_button(t().board, "Start") != null)
-	await shot("j3_board")
+	await shot("j4_board")
 	await click(middle(find_button(t().board, "Start")))
 	check("the arena opens", await until(func() -> bool: return t().inside() and w().map.id == "trial_court", 60.0))
 	check("the dropped member left the party", await until(func() -> bool: return s().party.members.size() == 1, 90.0))
-	check("the drop was announced", _line("left the party"))
+	check("the drop was announced", await until(func() -> bool: return _line("left the party"), 15.0))
 	await wait(1.0)
-	await shot("j4_alone")
+	await shot("j5_alone")
 	var leave := find_button(t().view, "Leave trial")
 	check("the trial can be left", leave != null)
 	if leave:
 		await click(middle(leave))
 	check("back in the city", await until(func() -> bool: return w().map.id == "twin_city", 20.0))
 	await wait(0.5)
-	await shot("j5_city")
+	await shot("j6_city")
+
 
 
 ## Walks both clients to the keeper and opens the board in front of him.
