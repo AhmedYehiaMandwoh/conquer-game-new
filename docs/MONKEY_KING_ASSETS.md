@@ -19,7 +19,7 @@ Built by `monkey_king()` in `tools/characters/human.py`, on a MakeHuman body.
 | atlas | staff | used when |
 |---|---|---|
 | `monkey_king_m`, `monkey_king_f` | about 2.2 m | reach below 4.5 |
-| `monkey_king_m_long`, `monkey_king_f_long` | about 3.2 m | reach 4.5 and up |
+| `monkey_king_m_long`, `monkey_king_f_long` | about 2.8 m | reach 4.5 and up |
 
 Eight directions, row 0 faces the camera, clockwise.
 
@@ -29,9 +29,11 @@ Eight directions, row 0 faces the camera, clockwise.
 | `walk`, `brisk`, `run` | 16 each | staff on the shoulder |
 | `attack`, `attack2`, `attack3` | 14, 16, 18 | long strike, full spin, leaping blow; `hit` in each |
 | `look` | 12, once in 2.2 s | a hand over the brow, looking left and right |
+| `sweep` | 14, 0.6 s, `hit` 0.5 | one level swing from far right to far left, over everyone in front |
 | `slam_windup` | 12 | climbs the planted staff and stands on its tip; stretched over the warning |
 | `slam` | 9, 0.45 s, `hit` 0.75 | drops and strikes; starts 0.3375 s before the damage |
-| `hit`, `death`, `jump` | 4, 10, 1 | |
+| `jump` | 12 | crouch, push, tucked flight, landing; the client spreads it over the time in the air |
+| `hit`, `death` | 4, 10 | |
 
 In `slam_windup` the staff stands on the ground, so there `edges` follows the planted staff; everywhere else it
 follows the one in the hand.

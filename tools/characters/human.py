@@ -464,7 +464,7 @@ def staff_body(P, gold, lacquer, below=.45, above=1.45):
 
 
 def pillar(h, gold, lacquer, length=1.0):
-    """The staff in the right fist. length 1.0 draws about 2.2 m of staff, 1.55 about 3.2 m."""
+    """The staff in the right fist. length 1.0 draws about 2.2 m of staff, 1.3 about 2.8 m."""
     P = grip_frame(h)
     parts, tip = staff_body(P, gold, lacquer, .62 * length, 1.28 * length)
     h.edges["r"] = (P(-.2 * length), P(tip))
@@ -1066,7 +1066,7 @@ def monkey_king(name, gender, long=False):
     h.rigid(grid("scarf", lambda u, v: neck + Vector((math.sin(u * 6.28318) * (.080 + .055 * v), .014 - math.cos(u * 6.28318) * (.078 + .040 * v), .022 - .070 * v + .010 * math.sin(u * 40) * v)), 40, 8, red, closed=True, thick=.014, sub=1), "spine_03")
     monkey_tail(h, coat)
     h.cape = cape(h, red, gold, .95, .2)
-    size = 1.55 if long else 1.0
+    size = 1.3 if long else 1.0
     pillar(h, hot, iron, size)
     h.staff_top = planted(h, hot, iron, size)
     return h

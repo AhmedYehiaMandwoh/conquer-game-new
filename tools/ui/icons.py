@@ -129,8 +129,8 @@ def torso(scale):
     tube("clasp", [(0, -.29, .1), (0, -.27, .66)], .018, t)
 
 
-def boots(wind):
-    m, t = hide("5a3b24" if not wind else "2c4a66"), hide("2a1c12") if not wind else gold()
+def boots(wind, look=None):
+    m, t = look or (hide("5a3b24" if not wind else "2c4a66"), hide("2a1c12") if not wind else gold())
     for s in (-1, 1):
         x = s * .24
         grid("shaft", lambda u, v: V((x + math.sin(u * 6.28318) * (.15 + .035 * v), .12 - math.cos(u * 6.28318) * (.16 + .04 * v), .16 + v * .62)), 28, 8, m, closed=True, thick=.025, sub=1)
@@ -143,15 +143,15 @@ def boots(wind):
 
 
 def band(kind):
-    m = {"bone": material("bone", "d8ccb0", 0, .6, .4, 40, .2), "jade": gold(), "ember": gold()}[kind]
+    m = {"bone": material("bone", "d8ccb0", 0, .6, .4, 40, .2), "jade": gold(), "ember": gold(), "storm": steel("cfd8ea")}[kind]
     ring(.34, 0, .062, m, 1.0)
-    gem = {"bone": "8a7a5c", "jade": "2fae6a", "ember": "ff5a1a"}[kind]
+    gem = {"bone": "8a7a5c", "jade": "2fae6a", "ember": "ff5a1a", "storm": "3a7aff"}[kind]
     top = V((0, -.34 * math.cos(1.0), .34 * math.sin(1.0) + .05))
     lathe([(-.06, .1), (0, .15), (.05, .13)], m, 24, top)
     lathe([(.03, .12), (.09, .13), (.17, .07), (.19, .001)], material("gem", gem, .1, .08, 0, 40, .1, emit=.6 if kind != "bone" else 0), 8, top)
 
 
-def necklace(jade):
+def necklace(jade, gem="2fae6a"):
     m = gold() if jade else hide()
     pts = [(math.sin(a) * .42, 0, .5 - math.cos(a) * -.42 + .1 * math.cos(a)) for a in [i / 40 * 5.0 + .64 for i in range(41)]]
     pts = [(math.sin(a) * .42, 0, .45 + math.cos(a) * .42) for a in [i / 40 * 6.28318 for i in range(41)]]
@@ -160,7 +160,7 @@ def necklace(jade):
         a = math.pi + (i - 6.5) * .17
         lathe([(-.035, .001), (-.02, .035), (.02, .035), (.035, .001)], m if jade else material("bead", "8a6a3a", 0, .6), 12, (math.sin(a) * .42, 0, .45 + math.cos(a) * .42))
     if jade:
-        lathe([(-.2, .001), (-.16, .1), (-.06, .15), (.05, .1), (.1, .03)], material("gem", "2fae6a", .1, .08, 0, 40, .1, emit=.5), 8, (0, -.02, -.07))
+        lathe([(-.2, .001), (-.16, .1), (-.06, .15), (.05, .1), (.1, .03)], material("gem", gem, .1, .08, 0, 40, .1, emit=.5), 8, (0, -.02, -.07))
         ring(.05, .06, .016, m)
     else:
         for k in (-1, 0, 1):
@@ -244,12 +244,210 @@ def ore():
         o.location, o.rotation_euler = (x, -.12 - r.random() * .1, z - .12), (.25, lean, 0)
 
 
+# --- what each class wears: (main colour, second colour, trim) for the first set and for the second
+WEAR = {"warrior": (("7e2a20", "5a1c16", "8d97a4"), ("c8922e", "8e1c1c", "f0c050")), "mage": (("2c4a8e", "1c2c5a", "a4acb8"), ("dfe6f4", "3a62c8", "f0c050")),
+        "archer": (("4a6a34", "5a3b24", "8a6a3a"), ("2e7a52", "1c4a38", "f0c050")), "assassin": (("3a3048", "201a2a", "6a6478"), ("4a2a78", "16121e", "c8c0e0")),
+        "monkey": (("a8702a", "8e1c1c", "c8963c"), ("e0a838", "a81c1c", "ffd060"))}
+METAL = ("warrior", "monkey")
+
+
+def jewel(color, at, size=.07):
+    from mathutils import Matrix
+    o = lathe([(0, .001), (0, size), (size * .5, size * .8), (size * .9, .001)], material("gem", color, .1, .08, 0, 40, .1, emit=.7), 10)
+    o.matrix_world = Matrix.Translation(at) @ Matrix.Rotation(1.57, 4, "X")
+    b = ring(size * 1.12, 0, size * .2, gold())
+    b.matrix_world = o.matrix_world.copy()
+
+
+GEM = {"warrior": "ff4a1a", "mage": "3a8aff", "archer": "3ade7a", "assassin": "a04aff", "monkey": "ff3020"}
+
+
+def dome(mat, r=.36, h=.42, low=0.0):
+    return lathe([(low, r * .98)] + [(h * math.sin(i / 12 * 1.5708), r * max(.002, math.cos(i / 12 * 1.5708)) ** .8) for i in range(13)], mat, 40)
+
+
+def headgear(who, tier):
+    a, b, c = WEAR[who][tier]
+    trim = material("trim", c, 1, .22, .2, 40, .25)
+    red = material("plume", "b01c1c", 0, .6, .2, 60, .3)
+    if who == "warrior":
+        return helmet(bool(tier), a)
+    if who == "mage":
+        if not tier:                            # a scholar's tall hat
+            lathe([(0, .50), (.015, .54), (.035, .50), (.05, .31), (.25, .27), (.45, .19), (.62, .10), (.74, .035), (.76, .001)], hide(a), 48)
+            ring(.31, .08, .03, trim)
+            return jewel(GEM[who], (0, -.33, .1))
+        ring(.40, 0, .035, trim, .12)           # a circlet of frost
+        for i in range(-3, 4):
+            q, h = i * .34, .42 - abs(i) * .07
+            tube("spike", [(math.sin(q) * .40 * (1 + .1 * t), -math.cos(q) * .40 * (1 + .1 * t), h * t) for t in (0, .35, .7, 1)], .034, material("ice", "9cc4ff", .2, .12, 0, 40, .1, emit=.35), taper=[1, .9, .55, .05])
+        return jewel(GEM[who], (0, -.44, .02), .085)
+    if who == "archer":
+        if not tier:                            # hunter's cap with a feather
+            dome(hide(a))
+            lathe([(-.02, .36), (-.03, .46), (0, .50), (.03, .46), (.04, .36)], hide(b), 48)
+            ring(.375, .07, .02, trim)
+        else:
+            ring(.40, 0, .035, trim, .12)
+            jewel(GEM[who], (0, -.44, .02), .08)
+        for s in ((1,) if not tier else (-1, 1)):
+            for k in range(1 if not tier else 3):
+                L = .62 - k * .13
+                pts = [(s * (.37 + .10 * math.sin(t * 3) + .22 * t * (1 if tier else .3)), -.10 + .30 * t, .04 - k * .02 + L * t * (1 - .1 * k)) for t in [i / 9 for i in range(10)]]
+                grid("feather", lambda u, v: V(pts[round(v * 9)]) + V((0, (u - .5) * .20 * math.sin(.25 + v * 2.8), (u - .5) * -.10)), 6, 9, hide("d8e0c8" if not tier else a), thick=.012, sub=1)
+        return
+    if who == "assassin":
+        cloth = hide(a)
+        def hood(u, v):
+            q = (u - .5) * 5.0
+            return V((math.sin(q) * .36 * math.cos(v * 1.45) ** .7, math.cos(q) * .40 * math.cos(v * 1.45) ** .7 + .04, -.28 + .74 * math.sin(v * 1.5)))
+        grid("hood", hood, 40, 14, cloth, thick=.04, sub=1)
+        lathe([(-.28, .27), (-.05, .29), (.0, .28)], material("mask", b, .5 if tier else 0, .4, .3, 40, .2), 40)   # the mask
+        for s in (-1, 1):
+            blade = material("eyes", GEM[who], 0, .3, emit=2.0 if tier else .8)
+            tube("eye", [(s * .05, -.33, .06), (s * .10, -.32, .075), (s * .16, -.29, .10)], .014, blade)
+            if tier:
+                tube("horn", [(s * (.24 + .16 * math.sin(t * 2.2)), -.12, .28 + .42 * t) for t in [i / 8 for i in range(9)]], .045, trim, taper=[1 - i / 8 * .92 for i in range(9)])
+        return
+    ring(.40, 0, .034, trim, .1)                # the Monkey King's fillet, then his crown
+    ring(.40, .06, .018, trim, .1)
+    jewel(GEM[who], (0, -.43, .03), .075)
+    for s in (-1, 1):
+        tube("horn", [(s * (.05 + .16 * math.sin(t * 2.4)), -.42, .08 + .30 * t) for t in [i / 8 for i in range(9)]], .026, trim, taper=[1 - i / 8 * .85 for i in range(9)])
+        if tier:
+            tube("plume", [(s * (.10 + .34 * t ** 1.5), .05 + .22 * t * t, .12 + .95 * t - .28 * t ** 3) for t in [i / 16 for i in range(17)]], .042, red, taper=[1 - i / 16 * .75 for i in range(17)])
+    if tier:
+        for i in range(9):
+            q = i / 9 * 6.28318
+            tube("flame", [(math.sin(q) * (.22 + .05 * math.sin(t * 3)), .02 - math.cos(q) * (.22 + .05 * math.sin(t * 3)), .08 + .26 * t) for t in (0, .3, .6, 1)], .038, gold(), taper=[1, 1, .6, .05])
+
+
+def garment(who, tier):
+    a, b, c = WEAR[who][tier]
+    metal = who in METAL
+    m = human.lamellar("plates", a, "1a120c", 11) if metal else material("cloth", a, 0, .7, .7, 22, .3, kind="weave")
+    under, trim = hide(b), material("trim", c, 1, .22, .2, 40, .25)
+    robe = {"mage": .42, "archer": .20, "assassin": .16}.get(who, .12)
+
+    def f(u, v):
+        q = u * 6.28318
+        w = (.36 + .12 * v ** .8 - .05 * math.sin(v * 3.1)) * (1 - .62 * max(0, (v - .72) / .28) ** 1.5)
+        return V((math.sin(q) * w, -math.cos(q) * w * .58, v * .85))
+    grid("torso", f, 48, 16, m, closed=True, thick=.02, sub=1)
+    folds = lambda u, v: V((math.sin(u * 6.28318) * (.37 + robe * .5 * v + .012 * math.sin(u * 75) * v), -math.cos(u * 6.28318) * (.22 + robe * .4 * v + .012 * math.sin(u * 75) * v), .03 - (.16 + robe) * v))
+    grid("skirt", folds, 96, 8, under, closed=True, thick=.015)
+    for v in (.0, 1):
+        tube("rim", [f(i / 48, v) for i in range(49)], .024, trim)
+    ring(.385, .02, .034, trim).scale = (1, .62, 1)
+    for s in (-1, 1):
+        for k in range(3 if metal else 2 if tier else 1):
+            at = V((s * (.35 + k * .075), 0, .68 - k * .11))
+            big = .26 if metal else .20
+            sh = lambda u, v: at + V((s * math.sin(v * 1.5) * big, -math.cos(u * 3.14159) * .26 * math.sin(v * 1.5 + .2), math.sin(u * 3.14159) * .2 * math.cos(v * 1.1)))
+            grid("shoulder", sh, 18, 8, m if metal or not tier else under, thick=.02, sub=1)
+            tube("edge", [sh(i / 18, 1) for i in range(19)], .015, trim)
+    if who in ("mage", "archer", "assassin"):   # crossed lapels
+        for s in (-1, 1):
+            tube("lapel", [f(.5 + .5 + s * (.10 - .14 * t), .95 - .62 * t) + V((0, -.03, 0)) for t in [i / 10 for i in range(11)]], .026, trim)
+    if who == "assassin":
+        tube("strap", [f(1 - .13 + .26 * t, .78 - .60 * t) + V((0, -.035, 0)) for t in [i / 12 for i in range(13)]], .03, hide("120e16"))
+    if who == "monkey":                         # his yellow sash
+        tube("sash", [f(1 - .16 + .30 * t, .85 - .80 * t) + V((0, -.04, 0)) for t in [i / 14 for i in range(15)]], .036, material("sash", "f0b428", 0, .7, .4, 40, .2))
+    if tier:
+        jewel(GEM[who], V((0, -.36, .52)), .085)
+
+
+def footwear(who, tier):
+    a, b, c = WEAR[who][tier]
+    boots(who == "archer" and tier == 1, (material("boot", a, .9 if who in METAL else 0, .35 if who in METAL else .6, .4, 40, .3), material("trim", c, 1, .22, .2, 40, .25)))
+
+
+# --- food, and the gourds that lend strength
+def rice():
+    w = material("rice", "f4f0e4", 0, .7, 1.0, 60, .06)
+    grid("ball", lambda u, v: V((math.sin(u * 6.28318) * math.sin(v * 3.14159) ** .8 * (.44 - .30 * (1 - v) ** 1.3), -math.cos(u * 6.28318) * math.sin(v * 3.14159) ** .7 * .20, .62 * (1 - v) + .02)), 40, 24, w, closed=True, sub=1)
+    mesh("nori", [(-.17, -.235, .30), (.17, -.235, .30), (.17, -.235, .0), (-.17, -.235, .0)], [(0, 1, 2, 3)], material("nori", "16241a", 0, .5, .6, 60, .3), thick=.05, bevel=.01)
+
+
+def meat():
+    from mathutils import Matrix
+    turn = Matrix.Rotation(.75, 4, "Y")
+    for o in (lathe([(-.42, .001), (-.40, .13), (-.28, .27), (-.10, .33), (.08, .28), (.24, .16), (.34, .085), (.38, .001)], material("roast", "9a4a1a", 0, .28, .8, 14, .5), 40),
+              lathe([(.30, .05), (.62, .045), (.64, .001)], material("bone", "efe6d0", 0, .5), 20)):
+        o.matrix_world = turn
+    for s in (-1, 1):
+        o = human.blob((s * .05, 0, .65), (.07, .06, .065), material("bone", "efe6d0", 0, .5))
+        o.matrix_world = turn
+
+
+def bowl(broth, side="b8402a", steam=True):
+    lathe([(0, .001), (0, .18), (.03, .20), (.12, .34), (.26, .45), (.36, .48), (.37, .46), (.27, .42), (.26, .001)], material("china", side, 0, .12, 0, 40, .1), 48)
+    ring(.475, .365, .014, gold())
+    lathe([(.30, .44), (.305, .001)], material("broth", broth, 0, .08, .3, 12, .3), 48)
+
+
+def soup():
+    bowl("c8701c")
+    for x, y, r, c in ((-.16, -.08, .10, "8a3a1a"), (.12, .06, .11, "8a3a1a"), (.05, -.20, .07, "f0a030"), (-.06, .16, .08, "f0a030"), (.24, -.12, .05, "3a8a2a"), (-.26, .08, .05, "3a8a2a"), (-.02, -.02, .05, "3a8a2a")):
+        human.blob((x, y, .32), (r, r, .055), material("bit", c, 0, .4, .4, 30, .3))
+
+
+def tea():
+    lathe([(0, .001), (0, .15), (.03, .17), (.10, .26), (.24, .32), (.42, .34), (.43, .32), (.36, .31), (.35, .001)], material("china", "e8f0ea", 0, .1, 0, 40, .05), 48)
+    lathe([(.37, .32), (.375, .001)], material("tea", "5ab42a", 0, .06, 0, 12, .2, emit=.15), 48)
+    ring(.338, .425, .012, gold())
+    ring(.30, .17, .012, material("blue", "2a5ac0", 0, .2))
+    lathe([(-.03, .001), (-.05, .30), (0, .44), (.015, .43), (-.01, .001)], material("china", "e8f0ea", 0, .1, 0, 40, .05), 48)
+
+
+def peach():
+    p = material("peach", "ff8a7a", 0, .5, .15, 60, .45)
+    grid("peach", lambda u, v: V((math.sin(u * 6.28318) * math.sin(v * 3.14159) * .42, -math.cos(u * 6.28318) * math.sin(v * 3.14159) * .38, .40 - math.cos(v * 3.14159) * .36 + .13 * max(0, v - .8) / .2 * (v > .8)))
+         * (1 - .13 * math.exp(-((min(u, 1 - u) - .06) / .035) ** 2) * math.sin(v * 3.14159)), 64, 32, p, closed=True, sub=1)
+    leaf = material("leaf", "3a9a34", 0, .4, .4, 30, .3)
+    for s, lean in ((-1, .3), (1, .1)):
+        grid("leaf", lambda u, v: V((s * (.05 + .42 * v), -.20 - lean * .3 + (u - .5) * .22 * math.sin(v * 3.0), .10 - .10 * v + .06 * abs(u - .5))), 6, 10, leaf, thick=.012, sub=1)
+
+
+def buns():
+    wood = material("steamer", "b8823e", 0, .6, .5, 40, .3)
+    lathe([(0, .001), (0, .48), (.20, .48), (.20, .44), (.10, .43), (.10, .001)], wood, 56)
+    for z in (.03, .17):
+        ring(.485, z, .016, hide("7a4a1e"))
+    dough = material("dough", "faf2e2", 0, .55, .2, 20, .05)
+    for i in range(4):
+        x, y = (math.sin(i * 2.0944 + .5) * .24, -math.cos(i * 2.0944 + .5) * .24) if i < 3 else (0, .0)
+        z = .10 if i < 3 else .26
+        o = grid("bun", lambda u, v: V((x + math.sin(u * 6.28318) * .20 * math.sin(.05 + v * 1.55) * (1 + .05 * math.sin(u * 63) * (1 - v)), y - math.cos(u * 6.28318) * .20 * math.sin(.05 + v * 1.55) * (1 + .05 * math.sin(u * 63) * (1 - v)), z + .20 * math.cos(v * 1.55))), 60, 12, dough, closed=True, sub=1)
+
+
+def gourd(color, tie):
+    """A double gourd: the lower bulb glows with what is inside."""
+    m = material("gourd", color, .15, .16, .1, 30, .3, emit=.22)
+    lathe([(0, .001), (.01, .16), (.08, .29), (.20, .345), (.32, .30), (.42, .18), (.47, .145), (.52, .165), (.60, .215), (.69, .20), (.77, .12), (.82, .075), (.90, .065), (.91, .001)], m, 48)
+    lathe([(.90, .001), (.90, .085), (.98, .095), (1.0, .001)], gold(), 24)
+    cord = material("cord", tie, 0, .7, .4, 60, .2)
+    for z in (.455, .485):
+        ring(.165, z, .02, cord)
+    tube("tail", [(.10 + .16 * t, -.14 - .10 * t, .46 - .34 * t + .10 * math.sin(t * 3)) for t in [i / 10 for i in range(11)]], .018, cord)
+    lathe([(-.10, .03), (0, .035), (.03, .001)], cord, 12, (.26, -.24, .10))
+    jewel(color, (0, -.345, .20), .075)
+
+
 ICONS = {f"{k}_{i + 1}": (lambda k=k, i=i: weapon(k, i)) for k in ("glaive", "staff", "bow", "blades", "pole") for i in range(3)}
 ICONS |= {"helmet_iron": lambda: helmet(False), "helmet_plumed": lambda: helmet(True), "armor_padded": lambda: torso(False), "armor_scale": lambda: torso(True),
           "boots_hide": lambda: boots(False), "boots_wind": lambda: boots(True), "ring_bone": lambda: band("bone"), "ring_jade": lambda: band("jade"), "ring_ember": lambda: band("ember"),
           "necklace_fang": lambda: necklace(False), "necklace_jade": lambda: necklace(True), "potion_hp": lambda: potion("c8141c", False), "potion_mp": lambda: potion("1c58d8", False),
           "potion_hp2": lambda: potion("e0301c", True), "potion_mp2": lambda: potion("2a7af0", True), "gold": coins, "star_iron": ore,
           "menu_character": lambda: helmet(False, "d8a038"), "menu_skills": lambda: scroll(3, False), "menu_inventory": bag, "menu_quest": scroll, "menu_guild": banner, "menu_party": party, "menu_system": gear}
+for _w in WEAR:
+    for _t in (0, 1):
+        for _k, _f in (("helmet", headgear), ("armor", garment), ("boots", footwear)):
+            ICONS[f"{_k}_{_w}_{_t + 1}"] = lambda f=_f, w=_w, t=_t: f(w, t)
+ICONS |= {"ring_storm": lambda: band("storm"), "necklace_dragon": lambda: necklace(True, "ff3a1a"),
+          "food_rice": rice, "food_meat": meat, "food_soup": soup, "food_tea": tea, "food_peach": peach, "food_buns": buns,
+          "gourd_tiger": lambda: gourd("ff5a14", "8e1c1c"), "gourd_stone": lambda: gourd("b8903a", "3a3028"), "gourd_wind": lambda: gourd("28b8e8", "e8f0f4"),
+          "gourd_hawk": lambda: gourd("3ac84a", "c8963c"), "gourd_fury": lambda: gourd("a83aff", "201a2a")}
 for name in only or ICONS:
     human.reset()
     before = set(bpy.data.objects)

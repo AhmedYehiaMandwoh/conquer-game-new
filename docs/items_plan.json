@@ -1,0 +1,669 @@
+{
+ "items": {
+  "helmet_warrior_1": {
+   "name": "Red Guard Helm",
+   "slot": "helmet",
+   "price": 420,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "warrior"
+   ],
+   "defense": 10,
+   "hp": 52
+  },
+  "armor_warrior_1": {
+   "name": "Red Guard Plate",
+   "slot": "armor",
+   "price": 520,
+   "level": 6,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "warrior"
+   ],
+   "defense": 16,
+   "hp": 72
+  },
+  "boots_warrior_1": {
+   "name": "Red Guard Greaves",
+   "slot": "boots",
+   "price": 320,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "warrior"
+   ],
+   "defense": 5,
+   "speed": 0.05
+  },
+  "helmet_warrior_2": {
+   "name": "Sunforged Helm",
+   "slot": "helmet",
+   "price": 2200,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "warrior"
+   ],
+   "defense": 21,
+   "hp": 143
+  },
+  "armor_warrior_2": {
+   "name": "Sunforged Plate",
+   "slot": "armor",
+   "price": 2800,
+   "level": 11,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "warrior"
+   ],
+   "defense": 34,
+   "hp": 208
+  },
+  "boots_warrior_2": {
+   "name": "Sunforged Greaves",
+   "slot": "boots",
+   "price": 1800,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "warrior"
+   ],
+   "defense": 11,
+   "speed": 0.1
+  },
+  "helmet_mage_1": {
+   "name": "Scholar's Hat",
+   "slot": "helmet",
+   "price": 420,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "mage"
+   ],
+   "defense": 6,
+   "hp": 32,
+   "mp": 25
+  },
+  "armor_mage_1": {
+   "name": "Scholar's Robe",
+   "slot": "armor",
+   "price": 520,
+   "level": 6,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "mage"
+   ],
+   "defense": 10,
+   "hp": 44,
+   "mp": 40,
+   "attack": 3
+  },
+  "boots_mage_1": {
+   "name": "Scholar's Shoes",
+   "slot": "boots",
+   "price": 320,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "mage"
+   ],
+   "defense": 3,
+   "speed": 0.05,
+   "mp": 15
+  },
+  "helmet_mage_2": {
+   "name": "Frostlight Circlet",
+   "slot": "helmet",
+   "price": 2200,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "mage"
+   ],
+   "defense": 13,
+   "hp": 88,
+   "mp": 70
+  },
+  "armor_mage_2": {
+   "name": "Frostlight Robe",
+   "slot": "armor",
+   "price": 2800,
+   "level": 11,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "mage"
+   ],
+   "defense": 20,
+   "hp": 128,
+   "mp": 110,
+   "attack": 8
+  },
+  "boots_mage_2": {
+   "name": "Frostlight Shoes",
+   "slot": "boots",
+   "price": 1800,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "mage"
+   ],
+   "defense": 7,
+   "speed": 0.1,
+   "mp": 40
+  },
+  "helmet_archer_1": {
+   "name": "Hunter's Cap",
+   "slot": "helmet",
+   "price": 420,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "archer"
+   ],
+   "defense": 7,
+   "hp": 36,
+   "crit": 0.02
+  },
+  "armor_archer_1": {
+   "name": "Hunter's Coat",
+   "slot": "armor",
+   "price": 520,
+   "level": 6,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "archer"
+   ],
+   "defense": 11,
+   "hp": 50,
+   "attack": 2
+  },
+  "boots_archer_1": {
+   "name": "Hunter's Boots",
+   "slot": "boots",
+   "price": 320,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "archer"
+   ],
+   "defense": 3,
+   "speed": 0.06
+  },
+  "helmet_archer_2": {
+   "name": "Jade Wing Circlet",
+   "slot": "helmet",
+   "price": 2200,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "archer"
+   ],
+   "defense": 14,
+   "hp": 99,
+   "crit": 0.04
+  },
+  "armor_archer_2": {
+   "name": "Jade Wing Coat",
+   "slot": "armor",
+   "price": 2800,
+   "level": 11,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "archer"
+   ],
+   "defense": 23,
+   "hp": 144,
+   "attack": 6
+  },
+  "boots_archer_2": {
+   "name": "Jade Wing Boots",
+   "slot": "boots",
+   "price": 1800,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "archer"
+   ],
+   "defense": 8,
+   "speed": 0.12
+  },
+  "helmet_assassin_1": {
+   "name": "Dusk Hood",
+   "slot": "helmet",
+   "price": 420,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "assassin"
+   ],
+   "defense": 7,
+   "hp": 36,
+   "crit": 0.02
+  },
+  "armor_assassin_1": {
+   "name": "Dusk Garb",
+   "slot": "armor",
+   "price": 520,
+   "level": 6,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "assassin"
+   ],
+   "defense": 11,
+   "hp": 50,
+   "attack": 2
+  },
+  "boots_assassin_1": {
+   "name": "Dusk Boots",
+   "slot": "boots",
+   "price": 320,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "assassin"
+   ],
+   "defense": 3,
+   "speed": 0.07
+  },
+  "helmet_assassin_2": {
+   "name": "Nightlord Hood",
+   "slot": "helmet",
+   "price": 2200,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "assassin"
+   ],
+   "defense": 14,
+   "hp": 99,
+   "crit": 0.05
+  },
+  "armor_assassin_2": {
+   "name": "Nightlord Garb",
+   "slot": "armor",
+   "price": 2800,
+   "level": 11,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "assassin"
+   ],
+   "defense": 23,
+   "hp": 144,
+   "attack": 6
+  },
+  "boots_assassin_2": {
+   "name": "Nightlord Boots",
+   "slot": "boots",
+   "price": 1800,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "assassin"
+   ],
+   "defense": 8,
+   "speed": 0.13
+  },
+  "helmet_monkey_1": {
+   "name": "Mountain Fillet",
+   "slot": "helmet",
+   "price": 420,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "monkey_king"
+   ],
+   "defense": 8,
+   "hp": 40,
+   "attack": 2
+  },
+  "armor_monkey_1": {
+   "name": "Mountain Mail",
+   "slot": "armor",
+   "price": 520,
+   "level": 6,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "monkey_king"
+   ],
+   "defense": 13,
+   "hp": 55,
+   "crit": 0.01
+  },
+  "boots_monkey_1": {
+   "name": "Mountain Boots",
+   "slot": "boots",
+   "price": 320,
+   "level": 5,
+   "text": "Made for those who have left the training yard behind.",
+   "classes": [
+    "monkey_king"
+   ],
+   "defense": 4,
+   "speed": 0.06
+  },
+  "helmet_monkey_2": {
+   "name": "Heaven-Equal Crown",
+   "slot": "helmet",
+   "price": 2200,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "monkey_king"
+   ],
+   "defense": 17,
+   "hp": 110,
+   "attack": 6
+  },
+  "armor_monkey_2": {
+   "name": "Heaven-Equal Mail",
+   "slot": "armor",
+   "price": 2800,
+   "level": 11,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "monkey_king"
+   ],
+   "defense": 27,
+   "hp": 160,
+   "crit": 0.03
+  },
+  "boots_monkey_2": {
+   "name": "Heaven-Equal Boots",
+   "slot": "boots",
+   "price": 1800,
+   "level": 10,
+   "text": "Worn by the few whose names the city already knows.",
+   "classes": [
+    "monkey_king"
+   ],
+   "defense": 9,
+   "speed": 0.12
+  },
+  "ring_storm": {
+   "name": "Storm Ring",
+   "slot": "ring",
+   "price": 3200,
+   "level": 12,
+   "text": "The stone hums before thunder.",
+   "attack": 17,
+   "crit": 0.05
+  },
+  "necklace_dragon": {
+   "name": "Dragon Heart",
+   "slot": "necklace",
+   "price": 2600,
+   "level": 11,
+   "text": "Warm to the touch, always.",
+   "hp": 120,
+   "mp": 90,
+   "attack": 5
+  },
+  "food_rice": {
+   "name": "Rice Ball",
+   "slot": "food",
+   "price": 10,
+   "level": 1,
+   "text": "Plain, filling, and never late.",
+   "stack": 99,
+   "regen_hp": 5,
+   "duration_s": 30
+  },
+  "food_tea": {
+   "name": "Green Spirit Tea",
+   "slot": "food",
+   "price": 12,
+   "level": 1,
+   "text": "Clears the head and fills the spirit.",
+   "stack": 99,
+   "regen_mp": 4,
+   "duration_s": 30
+  },
+  "food_meat": {
+   "name": "Roast Leg",
+   "slot": "food",
+   "price": 28,
+   "level": 3,
+   "text": "A fighter's supper: health, and a stronger arm.",
+   "stack": 99,
+   "regen_hp": 9,
+   "attack": 0.05,
+   "duration_s": 60
+  },
+  "food_soup": {
+   "name": "Hot Pot Soup",
+   "slot": "food",
+   "price": 32,
+   "level": 4,
+   "text": "Warms everything at once.",
+   "stack": 99,
+   "regen_hp": 7,
+   "regen_mp": 5,
+   "duration_s": 60
+  },
+  "food_buns": {
+   "name": "Steamed Buns",
+   "slot": "food",
+   "price": 70,
+   "level": 7,
+   "text": "Four of them. Nobody ever stops at one.",
+   "stack": 99,
+   "regen_hp": 14,
+   "regen_mp": 7,
+   "defense": 0.1,
+   "duration_s": 90
+  },
+  "food_peach": {
+   "name": "Peach of Long Life",
+   "slot": "food",
+   "price": 180,
+   "level": 10,
+   "text": "Stolen from a garden above the clouds.",
+   "stack": 99,
+   "regen_hp": 22,
+   "regen_mp": 14,
+   "attack": 0.08,
+   "defense": 0.08,
+   "duration_s": 120
+  },
+  "gourd_tiger": {
+   "name": "Tiger Gourd",
+   "slot": "gourd",
+   "price": 60,
+   "level": 3,
+   "text": "Strength: every blow lands harder.",
+   "stack": 20,
+   "attack": 0.2,
+   "duration_s": 180
+  },
+  "gourd_stone": {
+   "name": "Stone Gourd",
+   "slot": "gourd",
+   "price": 60,
+   "level": 3,
+   "text": "The skin of a mountain.",
+   "stack": 20,
+   "defense": 0.3,
+   "duration_s": 180
+  },
+  "gourd_wind": {
+   "name": "Wind Gourd",
+   "slot": "gourd",
+   "price": 70,
+   "level": 4,
+   "text": "Feet that forget the ground.",
+   "stack": 20,
+   "speed": 0.15,
+   "duration_s": 180
+  },
+  "gourd_hawk": {
+   "name": "Hawk Gourd",
+   "slot": "gourd",
+   "price": 90,
+   "level": 5,
+   "text": "The eye finds the gap by itself.",
+   "stack": 20,
+   "crit": 0.1,
+   "duration_s": 180
+  },
+  "gourd_fury": {
+   "name": "Fury Gourd",
+   "slot": "gourd",
+   "price": 140,
+   "level": 6,
+   "text": "Faster blows, and skills that return sooner.",
+   "stack": 20,
+   "haste": 0.2,
+   "duration_s": 120
+  }
+ },
+ "shops": {
+  "tailor (Mei, Armour)": [
+   "helmet_warrior_1",
+   "armor_warrior_1",
+   "boots_warrior_1",
+   "helmet_warrior_2",
+   "armor_warrior_2",
+   "boots_warrior_2",
+   "helmet_mage_1",
+   "armor_mage_1",
+   "boots_mage_1",
+   "helmet_mage_2",
+   "armor_mage_2",
+   "boots_mage_2",
+   "helmet_archer_1",
+   "armor_archer_1",
+   "boots_archer_1",
+   "helmet_archer_2",
+   "armor_archer_2",
+   "boots_archer_2",
+   "helmet_assassin_1",
+   "armor_assassin_1",
+   "boots_assassin_1",
+   "helmet_assassin_2",
+   "armor_assassin_2",
+   "boots_assassin_2",
+   "helmet_monkey_1",
+   "armor_monkey_1",
+   "boots_monkey_1",
+   "helmet_monkey_2",
+   "armor_monkey_2",
+   "boots_monkey_2"
+  ],
+  "grocer (Lin, Market)": [
+   "food_rice",
+   "food_tea",
+   "food_meat",
+   "food_soup",
+   "food_buns",
+   "food_peach"
+  ],
+  "merchant (Bao)": [
+   "gourd_tiger",
+   "gourd_stone",
+   "gourd_wind",
+   "gourd_hawk",
+   "gourd_fury",
+   "ring_storm",
+   "necklace_dragon"
+  ]
+ },
+ "skills": {
+  "ember_cut": {
+   "power": 2.3,
+   "strikes": 2
+  },
+  "fire_wave": {
+   "power": 1.9,
+   "strikes": 2
+  },
+  "dragon_leap": {
+   "power": 2.5,
+   "strikes": 1
+  },
+  "whirl": {
+   "power": 2.2,
+   "strikes": 3
+  },
+  "spirit_bolt": {
+   "power": 2.4,
+   "strikes": 1
+  },
+  "flame_burst": {
+   "power": 2.1,
+   "strikes": 2
+  },
+  "frost_ring": {
+   "power": 2.3,
+   "strikes": 2
+  },
+  "star_fall": {
+   "power": 4.2,
+   "strikes": 5
+  },
+  "piercing_shot": {
+   "power": 2.4,
+   "strikes": 1
+  },
+  "arrow_rain": {
+   "power": 2.0,
+   "strikes": 5
+  },
+  "fire_arrow": {
+   "power": 2.3,
+   "strikes": 1
+  },
+  "storm_volley": {
+   "power": 3.8,
+   "strikes": 6
+  },
+  "twin_fang": {
+   "power": 2.4,
+   "strikes": 2
+  },
+  "shadow_step": {
+   "power": 2.3,
+   "strikes": 1
+  },
+  "blade_storm": {
+   "power": 2.3,
+   "strikes": 4
+  },
+  "execution": {
+   "power": 5.0,
+   "strikes": 1
+  },
+  "staff_jab": {
+   "power": 2.2,
+   "strikes": 3
+  },
+  "pillar_slam": {
+   "power": 4.5,
+   "strikes": 1
+  },
+  "sweeping_staff": {
+   "power": 2.3,
+   "strikes": 2
+  },
+  "heaven_pillar": {
+   "power": 6.0,
+   "strikes": 1,
+   "count": 6,
+   "share": 0.2,
+   "duration_s": 10
+  },
+  "clone_call": {
+   "count": 6,
+   "share": 0.25,
+   "duration_s": 10,
+   "volley": 0.35
+  }
+ },
+ "jump": {
+  "jump_range": 14,
+  "jump_base_s": 0.62,
+  "jump_per_tile_s": 0.04,
+  "height_base_px": 130,
+  "height_per_tile_px": 12
+ }
+}

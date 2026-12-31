@@ -39,8 +39,9 @@ SETS["pillar"] = {"idle": (1, "Sword_Idle", 14, True, (0, 1), .2, 2.4), "walk": 
                   "slam_windup": (1, "Sword_Idle", 12, False, (0, 1), .5, 1.2),
                   "slam": (1, "Sword_Idle", 9, False, (0, 1), .8, .45),
                   "look": (1, "Sword_Idle", 12, False, (0, 1), .2, 2.2),
+                  "sweep": (1, "Sword_Idle", 14, False, (0, .1), .8, .6),
                   "hit": HIT, "death": DEATH}
-LANDS = {"slam": .75}     # like the hit of the combo, for blows outside it
+LANDS = {"slam": .75, "sweep": .5}     # like the hit of the combo, for blows outside it
 # Three attacks that flow into each other: a wide cut, a full spin, a leaping blow.
 # library, clip, frames, portion, cape flow, full turn during (start, end), hop in metres, moment of impact
 COMBO = {
@@ -54,7 +55,10 @@ COMBO["pillar"] = ((2, "Sword_Regular_A", 14, (0, 1), .4, None, 0, .5), (2, "Swo
                    (2, "Sword_Regular_C", 18, (0, .74), .6, None, .45, .6))
 WIDE = 100
 MARGIN = 110  # the leaps reach further than the frame of the other movements
-JUMP = (1, "Jump_Loop", 1, False, (0, .01), .9, .4)
+JUMP = (1, "Jump_Loop", 12, False, (0, 1), .7, .9)      # the client spreads it over the time in the air
+# part of the jump until which it lasts: clip, from, to
+FLIGHT = {"tall": (1, ((.12, "Jump_Start", 0, .16), (.58, "Jump_Start", .16, .72), (.86, "Jump_Loop", 0, .5), (1.01, "Jump_Land", 0, .27))),
+          "tucked": (2, ((.12, "NinjaJump_Start", 0, .16), (.50, "NinjaJump_Start", .16, .9), (.84, "NinjaJump_Idle_Loop", 0, .5), (1.01, "NinjaJump_Land", 0, .27)))}
 for k in ("blade", "pole", "staff", "bow", "twin", "pillar"):
     SETS[k]["jump"] = JUMP
 # character: animation set, body scale, frame size, anchor (the point between the feet), extra client fields
@@ -165,15 +169,35 @@ def monkey(h, lib, anim, t):
             look_out(rig, k)
     elif anim == "walk":
         shoulder(rig, 1, .03 * math.cos(4 * math.pi * t))
-    elif anim == "jump":
-        crouch(rig, .8)
-        motion.carry(rig, forward=.1, side=.42, height=.42, lean=(-.2, -1.6))
     elif anim == "death":
         motion.carry(rig, weight=max(0, 1 - t * 4))
+    elif anim == "sweep":
+        sweep(rig, t)
     elif anim == "slam_windup":
         slam(h, lib, .69 * t)
     elif anim == "slam":
         slam(h, lib, .70 + .30 * min(1, t / LANDS["slam"]))
+
+
+def jump(lib, style, t):
+    """Knees bent, a push, the flight, and knees that take the landing. The height itself is the client's."""
+    n, parts = FLIGHT["tucked" if style in ("pillar", "twin") else "tall"]
+    since = 0
+    for until, clip, a, b in parts:
+        if t < until:
+            return lib.pose(n, clip, a + (b - a) * (t - since) / (until - since))
+        since = until
+
+
+def sweep(rig, t):
+    """One level swing of the whole staff, from far right to far left, over everyone in front of him."""
+    turn = math.radians(-118 + 236 * ease((t - .18) / .60))       # right is negative here; it passes the front at .48
+    crouch(rig, .75 + .35 * math.sin(math.pi * t))
+    for b, k in (("pelvis", .16), ("spine_01", .16), ("spine_02", .16)):
+        bend(rig, b, (0, 0, 1), math.degrees(turn) * k)
+    motion.carry(rig, forward=.10 + .40 * max(0, math.cos(turn)), side=.10 - .36 * math.sin(turn), height=.30 + .10 * abs(math.sin(turn)),
+                 lean=(9 * math.cos(turn), -9 * math.sin(turn)), hand="r")
+    motion.carry(rig, forward=.02 + .34 * max(0, math.cos(turn)), side=.18 + .30 * math.sin(turn), height=.36, lean=(0, 0), weight=.8, hand="l")
 
 
 def slam(h, lib, t):
@@ -324,8 +348,11 @@ if __name__ == "__main__":
             q.hide_render = True
         for f in range(count):
             t = f / count if loop else f / max(1, count - 1)
-            lib.pose(n, clip, a + (b - a) * t, anim != "death", REACH.get(anim, 1))
-            if style in ("pole", "staff"):
+            if anim == "jump" and style != "town":
+                jump(lib, style, t)
+            else:
+                lib.pose(n, clip, a + (b - a) * t, anim != "death", REACH.get(anim, 1))
+            if style in ("pole", "staff") and anim != "jump":
                 hold(h.rig, anim, t, style == "staff")
             if style == "pillar":
                 monkey(h, lib, anim, t)

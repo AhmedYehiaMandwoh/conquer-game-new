@@ -6,7 +6,7 @@ from PIL import Image
 
 DIR = Path(__file__).resolve().parents[2] / "client/assets/characters"
 NEED = {"idle", "walk", "run", "brisk", "attack", "attack2", "attack3", "hit", "death", "jump"}
-KING = NEED | {"look", "slam_windup", "slam"}
+KING = NEED | {"look", "slam_windup", "slam", "sweep"}
 bad = 0
 for name in sys.argv[1:]:
     m, faults = json.loads((DIR / f"{name}.json").read_text()), []
@@ -19,7 +19,7 @@ for name in sys.argv[1:]:
         n = a["frames"]
         if "seconds" not in a or "loop" not in a:
             say(f"{anim}: seconds or loop missing")
-        if anim in ("attack", "attack2", "attack3", "slam") and not 0 < a.get("hit", 0) < 1:
+        if anim in ("attack", "attack2", "attack3", "slam", "sweep") and not 0 < a.get("hit", 0) < 1:
             say(f"{anim}: no hit")
         for d in range(8):
             cells = a["cells"][d] if len(a.get("cells", [])) == 8 else []
