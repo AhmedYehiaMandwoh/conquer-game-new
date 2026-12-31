@@ -806,8 +806,8 @@ func _copies() -> void:
 	# the copies come first, on a plain cast: an auto-attack would take the swing the cast waits for
 	var numbers := w()._air.get_child_count()
 	w().cast("clone_call")
-	check("six copies answer", await until(func() -> bool: return w()._ghosts.get(me.info.id, []).size() == 6, 6.0))
-	var ghosts: Array = w()._ghosts.get(me.info.id, [])
+	check("six copies answer", await until(func() -> bool: return w()._ghosts.get(int(me.info.id), []).size() == 6, 6.0))
+	var ghosts: Array = w()._ghosts.get(int(me.info.id), [])
 	print("DIAG ghosts %d, hp %d, mp %d" % [ghosts.size(), int(me.info.get("hp", -1)), int(me.info.get("mp", -1))])
 	var drawn := 0
 	for g: AnimatedSprite2D in ghosts:
