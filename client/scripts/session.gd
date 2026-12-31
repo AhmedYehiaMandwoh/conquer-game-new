@@ -13,7 +13,7 @@ var quests := {}
 var guild := {"name": "", "leader": false, "members": []}
 var party := {"id": "", "max": 5, "leader": false, "members": []}
 var cool := {}  ## skill or "potion" -> [end, length] in ms
-var buffs := {}  ## skill -> end in ms
+var buffs := {}  ## skill or item -> end in ms
 
 
 func _init(data: Dictionary, own: Dictionary) -> void:
@@ -115,5 +115,8 @@ func receive(what: String, data: Variant) -> void:
 		"buffs":
 			buffs.clear()
 			for b: Dictionary in data:
-				buffs[b.skill] = Time.get_ticks_msec() + int(b.ms)
+				var key := String(b.get("skill", ""))
+				if key == "":
+					key = String(b.get("item", ""))
+				buffs[key] = Time.get_ticks_msec() + int(b.ms)
 	changed.emit(what)

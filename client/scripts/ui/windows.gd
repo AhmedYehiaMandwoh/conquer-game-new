@@ -334,7 +334,7 @@ func _shop() -> void:
 		text.add_child(UiSkin.label(i.name, 11, UiSkin.GOLD))
 		text.add_child(UiSkin.label("%d Gold" % int(i.price) + ("   Level %d" % int(i.level) if int(i.level) > 1 else ""), 9.5, Color("ff8a70") if int(i.level) > int(session.stats.level) else UiSkin.PALE))
 		row.add_child(text)
-		for n: int in [1, 10] if i.slot == "potion" else [1]:
+		for n: int in [1, 10] if i.slot in ["potion", "food"] else [1]:
 			var b := UiSkin.button("Buy" if n == 1 else "x10", func() -> void: buy(name, n))
 			b.focus_mode = FOCUS_NONE
 			row.add_child(b)

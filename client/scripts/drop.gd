@@ -12,7 +12,7 @@ var _born := 0.0
 func setup(data: Dictionary, title: String) -> void:
 	info = data
 	position = Iso.to_screen(Vector2(data.x, data.y))
-	_tex = load("res://assets/ui/items/%s.png" % data.get("item", "gold"))
+	_tex = Slot.picture("res://assets/ui/items/%s.png" % data.get("item", "gold"))
 	var l := UiSkin.label(title, 9, Color("ffd97a") if data.has("gold") else Color("bfe6ff"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.size = Vector2(240, 24)

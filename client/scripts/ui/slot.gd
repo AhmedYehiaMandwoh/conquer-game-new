@@ -15,6 +15,7 @@ var hint := ""  ## faint word in an empty gear slot
 static var _slot: StyleBoxTexture
 static var _bright: StyleBoxTexture
 static var _icons := {}  ## keeps every picture loaded while it is drawn
+static var _missing: Texture2D  ## stands in for a picture the game does not have
 var _over := false
 
 
@@ -91,8 +92,21 @@ func _draw() -> void:
 
 static func picture(path: String) -> Texture2D:
 	if not _icons.has(path):
-		_icons[path] = load(path)
+		_icons[path] = load(path) if ResourceLoader.exists(path) else missing()
 	return _icons[path]
+
+
+## A grey square with a cross, for an item or a skill whose picture is not in the build.
+## A missing file leaves a plain square instead of breaking the screen that draws it.
+static func missing() -> Texture2D:
+	if _missing == null:
+		var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0.22, 0.19, 0.24))
+		for i in 32:
+			img.set_pixel(i, i, Color(0.45, 0.4, 0.36))
+			img.set_pixel(31 - i, i, Color(0.45, 0.4, 0.36))
+		_missing = ImageTexture.create_from_image(img)
+	return _missing
 
 
 func _text(font: Font, text: String, at: Vector2, side: HorizontalAlignment, points: int) -> void:
@@ -129,7 +143,7 @@ func _gui_input(event: InputEvent) -> void:
 func _get_drag_data(_at: Vector2) -> Variant:
 	if what == "" or place in ["shop", "show"] or (place == "bar" and hud.bar_locked):
 		return null
-	var ghost := UiSkin.picture(load("res://assets/ui/%s/%s.png" % ["skills" if skill else "items", what]), Vector2(56, 56))
+	var ghost := UiSkin.picture(picture("res://assets/ui/%s/%s.png" % ["skills" if skill else "items", what]), Vector2(56, 56))
 	ghost.modulate.a = 0.8
 	ghost.position = Vector2(-28, -28)
 	var holder := Control.new()

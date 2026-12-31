@@ -173,9 +173,10 @@ func _show_buffs() -> void:
 	for c in _buffs.get_children():
 		c.queue_free()
 	for b: String in session.buffs:
-		var frame := UiSkin.picture(load("res://assets/ui/skills/%s.png" % b), Vector2(30, 30))
+		var skill: bool = session.catalog.skills.has(b)
+		var frame := UiSkin.picture(Slot.picture("res://assets/ui/%s/%s.png" % ["skills" if skill else "items", b]), Vector2(30, 30))
 		frame.mouse_filter = Control.MOUSE_FILTER_PASS
-		frame.tooltip_text = session.skill(b).name
+		frame.tooltip_text = String((session.skill(b) if skill else session.item(b)).get("name", b))
 		frame.set_meta("buff", b)
 		var left := UiSkin.label("", 7)
 		left.position = Vector2(2, 13)
@@ -508,7 +509,7 @@ func use_slot(s: Slot, many := false) -> void:
 func _use(at: int) -> void:
 	var it := session.item(session.bag.slots[at].item)
 	if it.slot != "material":
-		Sound.play("drink" if it.slot == "potion" else "equip", 0.0, -4.0)
+		Sound.play("drink" if _verb(it) != "wear" else "equip", 0.0, -4.0)
 	Net.send("use", {"slot": at})
 
 
@@ -580,13 +581,29 @@ func describe_item(name: String, place := "") -> String:
 		out += "\n+%d%% Critical" % roundi(i.crit * 100)
 	if i.has("speed"):
 		out += "\n+%d%% Speed" % roundi(i.speed * 100)
+	if i.has("haste"):
+		out += "\n+%d%% Haste, blows and skills" % roundi(i.haste * 100)
+	if i.has("regen_hp"):
+		out += "\nMends %d health a second" % roundi(i.regen_hp)
+	if i.has("regen_mp"):
+		out += "\nMends %d mana a second" % roundi(i.regen_mp)
+	if i.has("duration_s"):
+		out += "\nLasts %d s, one at a time" % roundi(i.duration_s)
 	if i.get("text", "") != "":
 		out += "\n" + i.text
 	var sale := int(i.price) * int(session.catalog.rules.sell_percent) / 100
 	match place:
-		"bag": out += "\nSells for %d gold" % sale + ("\nRight-click to sell, Shift for all" if windows.trading() else "" if i.slot == "material" else "\nRight-click to %s" % ("drink" if i.slot == "potion" else "wear"))
+		"bag": out += "\nSells for %d gold" % sale + ("\nRight-click to sell, Shift for all" if windows.trading() else "" if i.slot == "material" else "\nRight-click to %s" % _verb(i))
 		"gear": out += "\nRight-click to take off"
 	return out
+
+
+## What a right click does with an item.
+func _verb(i: Dictionary) -> String:
+	match String(i.get("slot", "")):
+		"potion", "gourd": return "drink"
+		"food": return "eat"
+	return "wear"
 
 
 func describe_skill(name: String) -> String:
