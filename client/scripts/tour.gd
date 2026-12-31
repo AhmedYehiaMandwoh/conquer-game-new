@@ -7,6 +7,8 @@ extends Node
 ## --tour=trial:solo, trial:lead, trial:join, trial:fail    the Co-Solo Trial from the keeper to the smith
 ## --tour=party:lead, party:join    a party of two, its talk, its leadership and the trial it starts
 ## --tour=monkey    the Monkey King: his own art, the slam's wind-up and strike, and the frame it lands on
+## --tour=copies   the six copies: drawn, each with its own number, and in front of and behind him
+## --tour=jump     the jump: the frame follows the share of the air time spent, across the whole arc
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
 
@@ -61,6 +63,10 @@ func begin() -> void:
 		await _party(what.substr(6))
 	elif what == "monkey":
 		await _monkey()
+	elif what == "copies":
+		await _copies()
+	elif what == "jump":
+		await _jump()
 	elif what == "combo":
 		await _blows()
 	elif what.begins_with("hunt:"):
@@ -714,6 +720,90 @@ func _monkey() -> void:
 	var took := float(Time.get_ticks_msec() - began) / 1000.0
 	var warm := float(s().skill("pillar_slam").get("warmup_s", 0.0))
 	check("the wind-up lasts the server's %.2fs (took %.2fs)" % [warm, took], warm <= 0.0 or absf(took - warm) < 0.45)
+
+
+## The copies: six of them drawn around him, each striking with its own number, and the sorted layer
+## putting some in front of him and some behind.
+func _copies() -> void:
+	var me := w().me()
+	check("walk to the dummies", await travel(Vector2(28.5, 26.5), 45.0))
+	await wait(0.6)
+	var dummy := foe("training_dummy")
+	check("a dummy to strike", dummy != null)
+	if dummy == null:
+		_finish()
+		return
+	w().target_id = int(dummy.info.id)
+	var numbers := w()._air.get_child_count()
+	var before := float(dummy.info.hp)
+	w().cast("clone_call")
+	check("six copies answer", await until(func() -> bool: return w()._ghosts.get(me.info.id, []).size() == 6, 6.0))
+	var ghosts: Array = w()._ghosts.get(me.info.id, [])
+	var drawn := 0
+	for g: AnimatedSprite2D in ghosts:
+		if g.is_visible_in_tree() and g.sprite_frames != null:
+			drawn += 1
+	check("all six are drawn (%d of 6)" % drawn, drawn == 6 and ghosts.size() == 6)
+	await wait(0.45)
+	await shot("c1_copies")
+	var want := numbers + 6
+	check("each copy's blow draws its own number", await until(func() -> bool: return w()._air.get_child_count() >= want, 5.0))
+	check("the volley hurt the dummy", float(dummy.info.hp) < before)
+	# the layer: the copies are sorted with everyone else, so some stand behind him and some in front
+	var layer: Node2D = w()._sorted
+	var mine := layer.get_children().find(me)
+	var behind := 0
+	var front := 0
+	for g: AnimatedSprite2D in ghosts:
+		var at := layer.get_children().find(g)
+		if at >= 0 and at < mine:
+			behind += 1
+		elif at > mine:
+			front += 1
+	check("copies both behind (%d) and in front (%d) of him" % [behind, front], behind > 0 and front > 0)
+	var home := me.tile
+	await travel(home + Vector2(0.2, 2.2), 10.0)
+	await wait(0.4)
+	await shot("c2_in_front")
+	await travel(home - Vector2(0.2, 2.2), 10.0)
+	await wait(0.4)
+	await shot("c3_behind")
+
+
+## The jump: the frame is chosen from the share of the air time spent, so it must advance with it
+## across the whole arc, not jump from the first frame to the last.
+func _jump() -> void:
+	var me := w().me()
+	var frames: SpriteFrames = me._sprite.sprite_frames
+	var row := Iso.row(me._angle)
+	var anim := "jump_%d" % row
+	check("the jump art is loaded (%s)" % anim, frames.has_animation(anim))
+	if not frames.has_animation(anim):
+		_finish()
+		return
+	var count := frames.get_frame_count(anim)
+	check("the jump art has 12 frames (%d)" % count, count == 12)
+	var home := me.tile
+	w().request_jump(home + Vector2(4.5, 0))
+	check("he leaves the ground", await until(func() -> bool: return me.is_flying(), 4.0))
+	var seen := {}
+	var worst := 0
+	var samples := 0
+	var wrong_row := 0
+	while me.is_flying() and samples < 900:
+		await get_tree().process_frame
+		if not me.is_flying():
+			break
+		samples += 1
+		if me._sprite.animation != anim:
+			wrong_row += 1
+		var u: float = clampf(1.0 - me._air / me._air_time, 0.0, 1.0)
+		var expected: int = mini(count - 1, int(u * count))
+		seen[me._sprite.frame] = true
+		worst = maxi(worst, absi(me._sprite.frame - expected))
+	check("the air time was sampled (%d frames)" % samples, samples > 20)
+	check("the frame follows the air time across the arc (worst %d off, %d frames seen)" % [worst, seen.size()], worst <= 1 and seen.size() >= 6)
+	check("the row stays the one he faces (%d wrong)" % wrong_row, wrong_row == 0)
 
 
 ## A party of two played by two clients: one leads, one joins. The leader hands

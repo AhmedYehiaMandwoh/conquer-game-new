@@ -1178,7 +1178,7 @@
    "cooldown_s": 3,
    "fx": "slash",
    "text": "A quick thrust, as far as the staff reaches.",
-   "power": 0.9,
+   "power": 1.5,
    "strikes": 3
   },
   "staff_grow": {
@@ -1202,7 +1202,7 @@
    "cooldown_s": 14,
    "fx": "whirl",
    "text": "Plant the staff, stand on its tip, and bring it down on everything below.",
-   "power": 1.8,
+   "power": 2.8,
    "radius": 4.5,
    "warmup_s": 1.2,
    "strikes": 1
@@ -1231,7 +1231,7 @@
    "cooldown_s": 7,
    "fx": "whirl",
    "text": "One wide turn of the staff through everyone around you.",
-   "power": 1.9,
+   "power": 1.8,
    "radius": 3.2,
    "strikes": 2
   },
