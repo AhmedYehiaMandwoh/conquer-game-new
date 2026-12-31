@@ -676,54 +676,64 @@ func _monkey() -> void:
 	if dummy == null:
 		_finish()
 		return
+	# First cast: measured, with nothing in the way. Saving a picture freezes the
+	# client for the better part of a second, so no picture is taken here.
+	var run := await _monkey_slam(me, dummy, false)
+	check("the staff is planted for the slam", run.planted)
+	check("the wind-up is drawn as its own animation", run.windup)
+	check("the strike follows the wind-up", run.struck != "")
+	check("the blow is drawn as the slam", run.landed.begins_with("slam") and not run.landed.begins_with("slam_windup"))
+	if frames.has_animation(run.landed):
+		var count := frames.get_frame_count(run.landed)
+		var want := int(round(Sprites.hit("monkey_king_m", "slam") * float(maxi(1, count - 1))))
+		check("the damage lands on the hit frame (saw %d, the manifest says %d)" % [run.frame, want], absi(run.frame - want) <= 1)
+	else:
+		check("the blow is drawn as the slam", false)
+	var warm := float(s().skill("pillar_slam").get("warmup_s", 0.0))
+	check("the wind-up lasts the server's %.2fs (took %.2fs)" % [warm, run.took], warm <= 0.0 or absf(run.took - warm) < 0.35)
+	# Second cast: the three pictures, taken where they belong.
+	while s().cooldown("pillar_slam") > 0.0:
+		await get_tree().process_frame
+	var again := await _monkey_slam(me, dummy, true)
+	check("the pictures were taken", again.shots == 3)
+
+
+## One slam, watched frame by frame. With pictures on, it stops for each of them.
+func _monkey_slam(me: Actor, dummy: Actor, pictures: bool) -> Dictionary:
+	var run := {"planted": false, "windup": false, "struck": "", "landed": "", "frame": -1, "took": 0.0, "shots": 0}
 	w().target_id = int(dummy.info.id)
 	await until(func() -> bool: return not String(me._sprite.animation).begins_with("attack"), 4.0)
-	# stop swinging, or an ordinary blow lands in the middle of the slam and is
-	# mistaken for it
-	w().request_move(me.tile)
+	w().request_move(me.tile)  # an ordinary blow must not land in the middle of this
 	await wait(0.6)
 	w().target_id = int(dummy.info.id)
 	var before := float(dummy.info.hp)
 	w().cast("pillar_slam")
-	check("the staff is planted for the slam", await until(func() -> bool: return String(me._sprite.animation).begins_with("slam_windup"), 6.0))
+	run.planted = await until(func() -> bool: return String(me._sprite.animation).begins_with("slam_windup"), 6.0)
+	run.windup = String(me._sprite.animation).begins_with("slam_windup")
+	if pictures:
+		await wait(0.3)
+		await shot("m1_windup")
+		run.shots += 1
 	var began := Time.get_ticks_msec()
-	await wait(0.35)
-	await shot("m1_windup")
-	var planted := String(me._sprite.animation)
-	check("the wind-up is drawn as its own animation", planted.begins_with("slam_windup"))
-	# the strike, then the damage: both are watched frame by frame
-	var struck := ""
-	var stroke := -1
-	var landed := ""
-	var frame := -1
-	for i in 600:
+	for i in 900:
 		await get_tree().process_frame
 		var now := String(me._sprite.animation)
-		if struck == "" and now.begins_with("slam") and not now.begins_with("slam_windup"):
-			struck = now
-			stroke = me._sprite.frame
-			await shot("m2_strike")
+		if run.struck == "" and now.begins_with("slam") and not now.begins_with("slam_windup"):
+			run.struck = now
+			if pictures:
+				await shot("m2_strike")
+				run.shots += 1
 		if float(dummy.info.hp) < before:
-			landed = now
-			frame = me._sprite.frame
+			run.landed = now
+			run.frame = me._sprite.frame
+			run.took = float(Time.get_ticks_msec() - began) / 1000.0
+			if pictures:
+				await shot("m3_damage")
+				run.shots += 1
 			break
-	check("the strike follows the wind-up", struck != "")
-	await shot("m3_damage")
-	check("the blow is drawn as the slam", landed.begins_with("slam") and not landed.begins_with("slam_windup"))
-	if frames.has_animation(landed):
-		var count := frames.get_frame_count(landed)
-		var want := int(round(Sprites.hit("monkey_king_m", "slam") * float(maxi(1, count - 1))))
-		check("the damage lands on the hit frame (saw %d, the manifest says %d)" % [frame, want], absi(frame - want) <= 1)
-	else:
-		check("the blow is drawn as the slam", false)
-	# the wind-up is stretched to the length the server keeps
-	var took := float(Time.get_ticks_msec() - began) / 1000.0
-	var warm := float(s().skill("pillar_slam").get("warmup_s", 0.0))
-	check("the wind-up lasts the server's %.2fs (took %.2fs)" % [warm, took], warm <= 0.0 or absf(took - warm) < 0.45)
+	return run
 
 
-## The copies: six of them drawn around him, each striking with its own number, and the sorted layer
-## putting some in front of him and some behind.
 func _copies() -> void:
 	var me := w().me()
 	check("walk to the dummies", await travel(Vector2(28.5, 26.5), 45.0))
