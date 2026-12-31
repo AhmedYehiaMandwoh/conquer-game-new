@@ -159,7 +159,7 @@ func clones(data: Dictionary) -> void:
 	var id := int(data.id)
 	clear_copies(id)
 	var a: Actor = actors.get(id)
-	if a == null or int(data.n) <= 0:
+	if not is_instance_valid(a) or int(data.n) <= 0:
 		return
 	var made: Array[AnimatedSprite2D] = []
 	for i in mini(int(data.n), COPIES.size()):
@@ -183,9 +183,11 @@ func clear_copies(id: int) -> void:
 
 ## The copies keep his place, his pose and his frame, one ring of them around him.
 func _follow_copies() -> void:
-	for id: int in _ghosts:
+	var gone: Array[int] = []
+	for id: int in _ghosts.keys():
 		var a: Actor = actors.get(id)
-		if a == null:
+		if not is_instance_valid(a):  # he left the map or died: his copies go with him
+			gone.append(id)
 			continue
 		for g: AnimatedSprite2D in _ghosts[id]:
 			g.position = a.position + Iso.to_screen(g.get_meta("ring"))
@@ -194,6 +196,8 @@ func _follow_copies() -> void:
 			g.frame = a._sprite.frame
 			g.offset = a._sprite.offset
 			g.visible = a.is_alive()
+	for id: int in gone:
+		clear_copies(id)
 
 
 ## A blow is coming: draw where it will land, or take the warning away when it is cancelled.
@@ -384,7 +388,7 @@ func _land(to: Actor, data: Dictionary, from: Actor = null) -> void:
 ## target he struck, with the health the server says is left.
 func copy(data: Dictionary) -> void:
 	var to: Actor = actors.get(int(data.target))
-	if to == null or not to.is_alive():
+	if not is_instance_valid(to) or not to.is_alive():  # the blow outlives the thing it hit
 		return
 	to.set_health(int(data.hp))
 	to.struck()

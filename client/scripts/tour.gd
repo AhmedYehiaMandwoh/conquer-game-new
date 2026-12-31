@@ -872,6 +872,7 @@ func _jump() -> void:
 		var u: float = clampf(1.0 - me._air / me._air_time, 0.0, 1.0)
 		var expected: int = mini(count - 1, int(u * count))
 		seen[me._sprite.frame] = true
+		print("JUMP u %.3f drawn %d expected %d" % [u, me._sprite.frame, expected])
 		worst = maxi(worst, absi(me._sprite.frame - expected))
 	check("the air time was sampled (%d frames)" % samples, samples > 4)
 	check("the frame follows the air time across the arc (worst %d off, %d frames seen)" % [worst, seen.size()], worst <= 1 and seen.size() >= 4)
