@@ -824,6 +824,11 @@ func _blows() -> void:
 	var d := _mark()
 	if d == null:
 		return
+	if d.tile.distance_to(w().me().tile) > 4.0:  # a fresh character starts across the city
+		await travel(Vector2(28.5, 22.5))
+		d = _mark()
+		if d == null:
+			return
 	await click_world(d.position + Vector2(0, -40))
 	var a := w().me()
 	check("starts to fight", await until(func() -> bool: return a._act == "attack", 12.0))
