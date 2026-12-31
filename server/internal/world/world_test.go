@@ -159,12 +159,12 @@ func nearest(z *Zone, kind string) (id int64, at Vec) {
 func TestKillingGivesExperienceAndMonsterReturns(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["thorn_boar"]
+		m := c.Monsters["moon_fox"]
 		m.HP, m.XP, m.Respawn = 40, 100, .5
-		c.Monsters["thorn_boar"] = m
+		c.Monsters["moon_fox"] = m
 		c.Combat.Corpse = .2
 	})
-	id, at := nearest(z, "thorn_boar")
+	id, at := nearest(z, "moon_fox")
 	p, out := hero(z, 1, "warrior", at)
 	z.Attack(1, id)
 	until(t, "a level", func() bool { return out.count("level_up") > 0 })
@@ -219,11 +219,11 @@ func TestDeathAndRevive(t *testing.T) {
 func TestCombatRules(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["thorn_boar"]
+		m := c.Monsters["moon_fox"]
 		m.HP, m.MoveSpeed = 100000, .001
-		c.Monsters["thorn_boar"] = m
+		c.Monsters["moon_fox"] = m
 	})
-	id, at := nearest(z, "thorn_boar")
+	id, at := nearest(z, "moon_fox")
 	p, out := hero(z, 1, "warrior", at)
 	hero(z, 2, "warrior", at)
 	z.Attack(1, 2) // other players are not targets
@@ -241,7 +241,7 @@ func TestCombatRules(t *testing.T) {
 	}
 	var mine int
 	z.do(func() { mine = z.monsters[id].hurtBy[1] })
-	swings := out.count("attack") - before // the boar strikes back too, at its own pace
+	swings := out.count("attack") - before // the fox strikes back too, at its own pace
 	// the window is measured, not assumed: a busy runner runs the loop for longer
 	// than the two seconds it asks for, and the server is right to use all of it
 	elapsed := time.Since(start)
@@ -260,11 +260,11 @@ func TestCombatRules(t *testing.T) {
 func TestMonsterGivesUpFarFromHome(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["thorn_boar"]
+		m := c.Monsters["moon_fox"]
 		m.HP, m.Leash, m.MoveSpeed = 100000, 2, 8
-		c.Monsters["thorn_boar"] = m
+		c.Monsters["moon_fox"] = m
 	})
-	id, at := nearest(z, "thorn_boar")
+	id, at := nearest(z, "moon_fox")
 	_, out := hero(z, 1, "warrior", at)
 	z.Attack(1, id)
 	until(t, "a hit", func() bool { return out.count("attack") > 0 })

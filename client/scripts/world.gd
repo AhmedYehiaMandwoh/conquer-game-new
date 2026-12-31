@@ -372,7 +372,7 @@ func _step(a: Actor) -> void:
 ## The voice of a beast.
 func _growl(a: Actor, gain := -4.0) -> void:
 	if a.is_monster():
-		Sound.any({"thorn_boar": "boar", "grey_wolf": "wolf", "sand_scorpion": "scorpion", "ember_tiger": "tiger", "dusk_bear": "bear"}.get(a.info.monster, "wood"), _far(a), gain)
+		Sound.any({"moon_fox": "fox", "shadow_panther": "panther", "grey_wolf": "wolf", "sand_scorpion": "scorpion", "ember_tiger": "tiger", "dusk_bear": "bear"}.get(a.info.monster, "wood"), _far(a), gain)
 
 
 func skill(data: Dictionary) -> void:

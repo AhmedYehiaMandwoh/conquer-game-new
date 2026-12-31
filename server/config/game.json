@@ -177,8 +177,8 @@
    "loot": [],
    "passive": true
   },
-  "thorn_boar": {
-   "name": "Thorn Boar",
+  "moon_fox": {
+   "name": "Moon Fox",
    "level": 1,
    "hp": 70,
    "attack": 12,

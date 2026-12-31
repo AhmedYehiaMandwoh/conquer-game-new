@@ -2944,14 +2944,14 @@
  ],
  "spawns": [
   {
-   "monster": "thorn_boar",
+   "monster": "moon_fox",
    "x": 20.5,
    "y": 60.5,
    "radius": 7,
    "count": 6
   },
   {
-   "monster": "thorn_boar",
+   "monster": "moon_fox",
    "x": 42.5,
    "y": 60.5,
    "radius": 7,

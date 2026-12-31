@@ -205,11 +205,11 @@ func TestJump(t *testing.T) {
 func TestSkills(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["thorn_boar"]
+		m := c.Monsters["moon_fox"]
 		m.HP, m.Attack = 100000, 1
-		c.Monsters["thorn_boar"] = m
+		c.Monsters["moon_fox"] = m
 	})
-	id, at := nearest(z, "thorn_boar")
+	id, at := nearest(z, "moon_fox")
 	p, out := hero(z, 1, "warrior", at)
 	z.Cast(1, "spirit_bolt", id) // a mage's skill
 	z.Cast(1, "iron_wall", 0)    // level 3
@@ -315,11 +315,11 @@ func TestEverySkillWorks(t *testing.T) {
 func TestLoot(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["thorn_boar"]
+		m := c.Monsters["moon_fox"]
 		m.HP, m.Gold, m.Loot = 1, [2]int{7, 7}, []config.Loot{{Item: "ring_bone", Chance: 1}}
-		c.Monsters["thorn_boar"] = m
+		c.Monsters["moon_fox"] = m
 	})
-	id, at := nearest(z, "thorn_boar")
+	id, at := nearest(z, "moon_fox")
 	p, out := hero(z, 1, "warrior", at)
 	thief, _ := hero(z, 2, "assassin", at)
 	z.Attack(1, id)

@@ -35,19 +35,19 @@
     {
      "at_s": 0,
      "foes": {
-      "boar": 2
+      "panther": 2
      }
     },
     {
      "at_s": 12,
      "foes": {
-      "boar": 2
+      "panther": 2
      }
     },
     {
      "at_s": 25,
      "foes": {
-      "boar": 2
+      "panther": 2
      }
     }
    ]
@@ -93,9 +93,9 @@
   }
  ],
  "foes": {
-  "boar": {
-   "look": "thorn_boar",
-   "name": "Court Boar",
+  "panther": {
+   "look": "shadow_panther",
+   "name": "Court Panther",
    "hp": 135,
    "attack": 7.5,
    "defense": 4,

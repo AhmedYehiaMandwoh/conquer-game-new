@@ -65,7 +65,7 @@ for t, x, y in (("tree_blossom2", 7, 23), ("bush_flowers", 7, 25), ("tree_blosso
 kinds = ["tree_green", "tree_green2", "tree_green", "tree_blossom", "tree_blossom2", "bush", "bush_flowers"]
 spots = []
 # monsters live in the fields outside the canal and the south gate
-spawns = [("thorn_boar", 20.5, 60.5, 7, 6), ("thorn_boar", 42.5, 60.5, 7, 6), ("grey_wolf", 17.5, 73.5, 5, 4), ("grey_wolf", 67.5, 40.5, 6, 5),
+spawns = [("moon_fox", 20.5, 60.5, 7, 6), ("moon_fox", 42.5, 60.5, 7, 6), ("grey_wolf", 17.5, 73.5, 5, 4), ("grey_wolf", 67.5, 40.5, 6, 5),
           ("sand_scorpion", 69.5, 20.5, 6, 5), ("sand_scorpion", 68.5, 9.5, 5, 3), ("ember_tiger", 46.5, 73.5, 5, 4), ("ember_tiger", 68.5, 53.5, 5, 4), ("dusk_bear", 69.5, 69.5, 2, 1)]
 still = [("training_dummy", 25.5, 22.5), ("training_dummy", 28.5, 22.5), ("training_dummy", 31.5, 22.5)]
 for _ in range(4000):

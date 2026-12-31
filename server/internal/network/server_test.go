@@ -280,16 +280,16 @@ func TestStaleSaveIsIgnored(t *testing.T) {
 
 func TestProgressSurvivesRelogin(t *testing.T) {
 	url, _ := start(t, func(c *config.Game) {
-		m := c.Monsters["thorn_boar"]
+		m := c.Monsters["moon_fox"]
 		m.HP, m.XP = 1, 75 // one hit, one level
-		c.Monsters["thorn_boar"] = m
+		c.Monsters["moon_fox"] = m
 		k := c.Classes["warrior"]
 		k.MoveSpeed = 60
 		c.Classes["warrior"] = k
 	})
 	a := join(t, url, "warrior")
 	for _, e := range a.enter.Entities {
-		if e.Monster == "thorn_boar" {
+		if e.Monster == "moon_fox" {
 			a.send("attack", protocol.AttackRequest{ID: e.ID})
 			break
 		}

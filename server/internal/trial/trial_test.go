@@ -765,7 +765,7 @@ func TestScalingAndPrizes(t *testing.T) {
 	}
 	last := 0
 	for n := 1; n <= 3; n++ {
-		if v := c.many("boar", 2, n) * c.scaled("boar", n, 5, 1).HP; v <= last {
+		if v := c.many("panther", 2, n) * c.scaled("panther", n, 5, 1).HP; v <= last {
 			t.Errorf("%d players face no more than %d", n, n-1)
 		} else {
 			last = v
@@ -782,7 +782,7 @@ func TestScalingAndPrizes(t *testing.T) {
 			t.Errorf("level %d with level %d: mentor %v", q.level, q.lowest, x)
 		}
 	}
-	c.Foes["boar"] = Foe{}
+	c.Foes["panther"] = Foe{}
 	if c.validate(game) == nil {
 		t.Error("accepted a broken foe")
 	}

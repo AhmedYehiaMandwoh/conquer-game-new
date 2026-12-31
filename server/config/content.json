@@ -1282,17 +1282,17 @@
    "done": "Good arm. Take this, you will need it out there."
   },
   {
-   "id": "boar_trouble",
+   "id": "fox_trouble",
    "name": "Trouble in the Fields",
    "level": 1,
-   "monster": "thorn_boar",
+   "monster": "moon_fox",
    "count": 6,
    "xp": 90,
    "gold": 60,
    "items": [
     "boots_hide"
    ],
-   "text": "Boars are digging up the fields beyond the south gate. Drive off six of them.",
+   "text": "Moon foxes slip in at night and strip the fields beyond the south gate. Drive off six of them.",
    "done": "The farmers can sleep tonight. These boots are yours."
   },
   {
@@ -1383,7 +1383,7 @@
      0
     ],
     "lines": [
-     "Boars and wolves roam south of the gate. Tigers and scorpions keep to the east, across the bridge.",
+     "Moon foxes and wolves roam south of the gate. Tigers and scorpions keep to the east, across the bridge.",
      "Hold Ctrl and click to jump. It has saved my life twice."
     ]
    },
