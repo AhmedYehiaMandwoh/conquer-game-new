@@ -23,6 +23,7 @@ var _sprite := AnimatedSprite2D.new()
 var _shadow := AnimatedSprite2D.new()
 var _label: Label
 var _act := ""  ## one-shot animation that overrides walking and standing
+var _look_in := 0.0  ## seconds until the next glance while standing still
 var _act_left := 0.0
 var _flash := 0.0
 var _bar_shown := 0.0  ## health as drawn, follows the real value smoothly
@@ -242,6 +243,12 @@ func _perform(kind: String, limit := INF, fill := false) -> float:
 	return _act_left
 
 
+## Looks around once. The art ships the frames or it does not: without them this does nothing.
+func look() -> void:
+	if _act == "" and is_alive() and not is_walking() and _sprite.sprite_frames.has_animation("look_0"):
+		_perform("look")
+
+
 ## Swings at a target. Returns the seconds until the blow lands.
 func swing(target: Actor, ms: float) -> float:
 	_path.clear()
@@ -377,6 +384,11 @@ func _process(delta: float) -> void:
 	_bar_shown = lerpf(_bar_shown, float(info.hp), 1.0 - exp(-12.0 * delta))
 	_flash = move_toward(_flash, 0.0, delta * 5.0)
 	_sprite.self_modulate = Color.WHITE.lerp(Color(2.2, 1.5, 1.4), _flash) if is_alive() else Color.WHITE
+	if _act == "" and is_alive() and not is_walking() and not is_npc():
+		_look_in -= delta
+		if _look_in <= 0.0:
+			_look_in = randf_range(6.0, 14.0)
+			look()
 	if _act != "" and is_alive():
 		_act_left -= delta
 		_act_time += delta
