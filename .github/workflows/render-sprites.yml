@@ -1,0 +1,78 @@
+name: render-sprites
+# Renders one class's sprites on CPU runners, then packs the atlas and commits it.
+# Slow by nature: the work is split into two matrix halves of four directions, and
+# the frame render is the long step (Cycles, 48 samples, every animation frame).
+on:
+  workflow_dispatch:
+    inputs:
+      class:
+        description: Character to render, such as warrior_m
+        required: true
+        type: string
+      anims:
+        description: Animation set, empty for the defaults or combo for the three attacks
+        required: false
+        default: ""
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: render-sprites-${{ inputs.class }}
+  cancel-in-progress: false
+
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        dirs: ["0,1,2,3", "4,5,6,7"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Blender toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: deployment/blender
+          tags: mmorpg-blender:5.3
+          load: true
+          cache-from: type=gha,scope=blender
+          cache-to: type=gha,mode=max,scope=blender
+      - name: Source assets
+        run: |
+          docker volume create mmorpg-assets
+          docker run --rm -v mmorpg-assets:/assets -v "$PWD:/work" mmorpg-blender:5.3 \
+            sh /work/tools/characters/fetch_assets.sh
+      - name: Render directions ${{ matrix.dirs }}
+        run: |
+          docker run --rm -v mmorpg-assets:/assets -v "$PWD:/work" mmorpg-blender:5.3 \
+            sh /work/tools/characters/render_dirs.sh "${{ inputs.class }}" "${{ matrix.dirs }}" "${{ inputs.anims }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ strategy.job-index }}
+          path: builds/char/frames
+          if-no-files-found: error
+
+  pack:
+    needs: frames
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: builds/char/frames
+          merge-multiple: true
+      - name: Pack the atlas
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tools/characters/pack.py "${{ inputs.class }}"
+      - name: Commit the sprites
+        run: |
+          git config user.name "Twin Realms render"
+          git config user.email "render@users.noreply.github.com"
+          git add client/assets/characters builds/char
+          git diff --cached --quiet || git commit -m "Render ${{ inputs.class }} sprites on CPU"
+          git pull --rebase
+          git push
