@@ -15,7 +15,8 @@
    "warrior": "glaive_1",
    "mage": "staff_1",
    "archer": "bow_1",
-   "assassin": "blades_1"
+   "assassin": "blades_1",
+   "monkey_king": "pole_1"
   },
   "bag": 36
  },
@@ -305,6 +306,42 @@
    "level": 1,
    "text": "Fallen metal, still warm. Smith Garo tempers weapons with it.",
    "stack": 99
+  },
+  "pole_1": {
+   "name": "Bamboo Pole",
+   "slot": "weapon",
+   "price": 60,
+   "level": 1,
+   "text": "A green bamboo pole, taller than its owner.",
+   "classes": [
+    "monkey_king"
+   ],
+   "attack": 4,
+   "reach": 0.8
+  },
+  "pole_2": {
+   "name": "Ironwood Pole",
+   "slot": "weapon",
+   "price": 420,
+   "level": 4,
+   "text": "Black ironwood, banded in brass.",
+   "classes": [
+    "monkey_king"
+   ],
+   "attack": 13,
+   "reach": 1.6
+  },
+  "pole_3": {
+   "name": "Cloud-Pillar Staff",
+   "slot": "weapon",
+   "price": 1900,
+   "level": 9,
+   "text": "The pillar that holds up the sea.",
+   "classes": [
+    "monkey_king"
+   ],
+   "attack": 27,
+   "reach": 2.4
   }
  },
  "skills": {
@@ -599,6 +636,83 @@
    "fx": "slash",
    "text": "One terrible cut.",
    "power": 3.2
+  },
+  "staff_jab": {
+   "name": "Staff Jab",
+   "class": "monkey_king",
+   "level": 1,
+   "kind": "strike",
+   "mp": 5,
+   "cooldown_s": 3,
+   "fx": "slash",
+   "text": "A quick thrust, as far as the staff reaches.",
+   "power": 1.25
+  },
+  "staff_grow": {
+   "name": "Grow the Staff",
+   "class": "monkey_king",
+   "level": 2,
+   "kind": "buff",
+   "mp": 10,
+   "cooldown_s": 18,
+   "fx": "wind",
+   "text": "The staff lengthens in your hands, and your reach with it.",
+   "duration_s": 12,
+   "reach": 1.4
+  },
+  "pillar_slam": {
+   "name": "Pillar Slam",
+   "class": "monkey_king",
+   "level": 3,
+   "kind": "blast",
+   "mp": 20,
+   "cooldown_s": 14,
+   "fx": "whirl",
+   "text": "Plant the staff, stand on its tip, and bring it down on everything below.",
+   "power": 2.6,
+   "radius": 4.5,
+   "warmup_s": 1.2
+  },
+  "clone_call": {
+   "name": "Hair Clones",
+   "class": "monkey_king",
+   "level": 3,
+   "kind": "buff",
+   "mp": 14,
+   "cooldown_s": 18,
+   "fx": "aura",
+   "text": "Pull a handful of hairs, blow, and two copies fight beside you.",
+   "duration_s": 9,
+   "count": 2,
+   "share": 0.16
+  },
+  "sweeping_staff": {
+   "name": "Sweeping Staff",
+   "class": "monkey_king",
+   "level": 3,
+   "kind": "sweep",
+   "mp": 13,
+   "cooldown_s": 7,
+   "fx": "whirl",
+   "text": "One wide turn of the staff through everyone around you.",
+   "power": 1.4,
+   "radius": 3.2
+  },
+  "heaven_pillar": {
+   "name": "Heaven-Raising Pillar",
+   "class": "monkey_king",
+   "level": 6,
+   "kind": "blast",
+   "mp": 40,
+   "cooldown_s": 30,
+   "fx": "star",
+   "text": "The staff grows to its true height and falls, and every hair joins the blow.",
+   "power": 2.9,
+   "radius": 6.0,
+   "warmup_s": 1.6,
+   "duration_s": 9,
+   "count": 4,
+   "share": 0.12
   }
  },
  "quests": [

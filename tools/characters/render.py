@@ -30,6 +30,12 @@ SETS = {
 }
 SETS["dummy"] = {"idle": (1, True, 1), "hit": (7, False, .45), "death": (8, False, .7)}
 SETS["town"] = {"idle": (*IDLE[:2], 12, *IDLE[3:]), "walk": (1, "Walk_Loop", 14, True, (0, 1), .3, None)}
+# The Monkey King: a staff thrust, then the slam. The slam is the only animation no other class has:
+# the staff is planted, he climbs it, stands at the top and drives it down. plant() poses it.
+SETS["pillar"] = {"idle": IDLE, "walk": RUN,
+                  "attack": (2, "Sword_Regular_A", 12, False, (0, 1), .4, .62),
+                  "slam": (1, "Idle_Loop", 18, False, (0, .2), .5, 1.4),
+                  "hit": HIT, "death": DEATH}
 # Three attacks that flow into each other: a wide cut, a full spin, a leaping blow.
 # library, clip, frames, portion, cape flow, full turn during (start, end), hop in metres, moment of impact
 COMBO = {
@@ -39,10 +45,11 @@ COMBO = {
     "bow": ((1, "Idle_Loop", 14, (0, .2), .3, None, 0, .46), (1, "Idle_Loop", 16, (0, .2), .5, (0, .4), 0, .46), (1, "Jump_Loop", 16, (0, .6), .6, None, .55, .46)),
 }
 COMBO["blade"] = COMBO["pole"]
+COMBO["pillar"] = COMBO["pole"]      # the same three blows, with the staff in both hands
 WIDE = 100
 MARGIN = 110  # the leaps reach further than the frame of the other movements
 JUMP = (1, "Jump_Loop", 1, False, (0, .01), .9, .4)
-for k in ("blade", "pole", "staff", "bow", "twin"):
+for k in ("blade", "pole", "staff", "bow", "twin", "pillar"):
     SETS[k]["jump"] = JUMP
 # character: animation set, body scale, frame size, anchor (the point between the feet), extra client fields
 CAST = {
@@ -50,6 +57,8 @@ CAST = {
     "mage_m": ("staff", 1, 620, (310, 420)), "mage_f": ("staff", 1, 620, (310, 420)),
     "archer_m": ("bow", 1, 560, (280, 380)), "archer_f": ("bow", 1, 560, (280, 380)),
     "assassin_m": ("twin", 1, 520, (260, 350)), "assassin_f": ("twin", 1, 520, (260, 350)),
+    "monkey_king_m": ("pillar", 1, 900, (450, 560)), "monkey_king_f": ("pillar", 1, 900, (450, 560)),
+    "monkey_king_m_long": ("pillar", 1, 1000, (500, 640)), "monkey_king_f_long": ("pillar", 1, 1000, (500, 640)),
     "warrior_m_helm": ("pole", 1, 660, (330, 440)), "warrior_f_helm": ("blade", 1, 560, (280, 380)),
     **{n: ("town", 1, 380, (190, 290)) for n in human.TOWN}, "training_dummy": ("dummy", 1, 560, (280, 330)),
     "thorn_boar": ("beast", 1.05, 480, (240, 290), .72, 70), "grey_wolf": ("beast", 1.12, 560, (280, 330), .84, 74), "sand_scorpion": ("beast", .95, 640, (320, 370), .8, 92),
@@ -88,6 +97,28 @@ def hold(rig, anim, t, casting):
         motion.carry(rig)
 
 
+def plant(h, anim, t):
+    """The Monkey King's slam: the staff stands on the ground, he climbs it, and comes down with it.
+
+    t 0 to .45 climbs, .45 to .62 stands at the top (the client draws its warning circle here),
+    .62 to 1 drives the staff down. These numbers are a first guess and want a render to tune.
+    """
+    if anim != "slam":
+        return
+    rig, top = h.rig, getattr(h, "staff_top", 1.7)
+    if t < .45:
+        u = t / .45
+        rig.location.z, down = top * u * u * (3 - 2 * u), 1 - u
+    elif t < .62:
+        rig.location.z, down = top, 0.0
+    else:
+        u = (t - .62) / .38
+        rig.location.z, down = top * (1 - u * u), u
+    # both hands on the shaft, the body straight above it
+    motion.carry(rig, forward=.12, side=-.04, height=.1 - .5 * down - .12 * rig.location.z, lean=(.5, .06), weight=1, hand="r")
+    motion.carry(rig, forward=.18, side=.14, height=.05 - .45 * down - .1 * rig.location.z, lean=(.45, .04), weight=.9, hand="l")
+
+
 def gait(lib, n, clip, reach):
     """Where in the clip the left foot is furthest forward, and the metres one cycle covers.
     A planted foot moves backwards exactly as fast as the body moves forwards."""
@@ -110,7 +141,7 @@ def gait(lib, n, clip, reach):
 def swing_arm(rig, style, t, strong):
     """The weapon hand moves with the opposite leg, only less than an empty one would."""
     s = math.cos(2 * math.pi * t)
-    if style in ("pole", "staff"):
+    if style in ("pole", "staff", "pillar"):
         motion.carry(rig, forward=.24 + strong * s, height=.1 + strong * .3 * s, lean=(-.18 - strong * 1.6 * s, .08), weight=.85)
     if style == "bow":
         motion.carry(rig, forward=.2 - strong * s, side=.34, height=.05, lean=(.35 - strong * s, .12), weight=.8, hand="l")
@@ -185,11 +216,18 @@ if __name__ == "__main__":
     for anim, (n, clip, count, loop, (a, b), cape, seconds) in clips.items():
         src = lib.load(n)
         meta["anims"][anim] = {"frames": count, "loop": loop, "seconds": seconds or round(motion.duration(src, clip) * (b - a), 3)}
+        for q in getattr(h, "held", ()):      # the planted staff takes over during the slam
+            q.hide_render = anim == "slam"
+        for q in getattr(h, "hidden", ()):
+            q.hide_render = anim != "slam"
         for f in range(count):
             t = f / count if loop else f / max(1, count - 1)
             lib.pose(n, clip, a + (b - a) * t, anim != "death", REACH.get(anim, 1))
-            if style in ("pole", "staff"):
-                hold(h.rig, anim, t, style == "staff")
+            if style in ("pole", "staff", "pillar"):
+                hold(h.rig, anim, t, style in ("staff", "pillar"))
+            if style == "pillar":
+                h.rig.location.z = 0.0
+                plant(h, anim, t)
             if style == "bow":
                 draw_bow(h.rig, anim, t)
             motion.flow(h.cape, t if loop else t * .7, cape)
@@ -226,10 +264,12 @@ if __name__ == "__main__":
             continue
         lib.load(n)
         meta["anims"][anim] = {"frames": count, "loop": False, "seconds": count / 24, "hit": hit}
+        for q in getattr(h, "hidden", ()):
+            q.hide_render = True
         for f in range(count):
             t = f / (count - 1)
             lib.pose(n, clip, a + (b - a) * t)
-            if style == "staff" and k < 2:
+            if style in ("staff", "pillar") and k < 2:
                 hold(h.rig, "attack", t, True)
             if style == "bow":
                 draw_bow(h.rig, "attack", t)

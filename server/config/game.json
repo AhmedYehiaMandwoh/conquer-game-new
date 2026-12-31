@@ -94,6 +94,24 @@
    },
    "level_hp": 10,
    "level_mp": 5
+  },
+  "monkey_king": {
+   "hp": 105,
+   "mp": 60,
+   "move_speed": 5.3,
+   "attack": 14,
+   "defense": 7,
+   "range": 2.2,
+   "attack_ms": 1050,
+   "power": "spirit",
+   "attributes": {
+    "strength": 8,
+    "agility": 9,
+    "vitality": 9,
+    "spirit": 10
+   },
+   "level_hp": 10,
+   "level_mp": 6
   }
  },
  "combat": {

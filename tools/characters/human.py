@@ -82,6 +82,8 @@ class Human:
         self.parts = []
         self.cape = None
         self.edges = {}
+        self.held = []      # props in a hand, hidden while a planted prop is used instead
+        self.hidden = []    # props shown only in one animation
 
     def asset(self, folder, name, kind):
         f = glob.glob(f"{MH}/{folder}/{name}/*.mhclo")
@@ -423,6 +425,45 @@ def staff(h, silver, shaft, trim):
         h.rigid(q, "hand_r")
 
 
+def staff_body(P, gold, lacquer, below=.45, above=1.45):
+    """The Monkey King's staff around any frame P(along, across, out): lacquered shaft, gold bands,
+    a plain ferrule at the butt and a cloud of gold scrolls at the head."""
+    parts = [turned(P, [(-below + (below + above) * i / 34, .0195) for i in range(35)], lacquer, 14)]
+    parts.append(turned(P, [(-below - .07, .001), (-below - .055, .020), (-below - .03, .028), (-below, .026), (-below + .03, .020)], gold))
+    for x in (-below + .3 * above, -below + .62 * above, above - .34):
+        parts.append(turned(P, [(x - .04, .0205), (x - .032, .027), (x - .014, .023), (x, .0305), (x + .014, .023), (x + .032, .027), (x + .04, .0205)], gold))
+    parts.append(turned(P, [(above - .02, .020), (above + .012, .030), (above + .032, .026), (above + .052, .032), (above + .072, .024)], gold))
+    for i in range(12):                     # the cloud at the head, as on the mage's staff
+        t = i / 12
+        parts.append(curl(P, above + .06 + .085 * math.sin(t * math.pi * .9), i * 2.1, 1.5 if i % 2 else 1.9,
+                          .028 + .008 * (i % 3), .006, gold, .027))
+    parts.append(turned(P, [(above + .10, .026), (above + .135, .031), (above + .165, .018), (above + .19, .001)], gold))
+    return parts, above + .19
+
+
+def pillar(h, gold, lacquer, length=1.0):
+    """The staff in the right fist. length 1.0 draws about 1.9 m of staff, 1.55 about 2.9 m."""
+    P = grip_frame(h)
+    parts, tip = staff_body(P, gold, lacquer, .45 * length, 1.45 * length)
+    h.edges["r"] = (P(-.2 * length), P(tip))
+    for q in parts:
+        h.rigid(q, "hand_r")
+        h.held.append(q)
+    return tip
+
+
+def planted(h, gold, lacquer, length=1.0):
+    """The same staff standing on the ground in front of him, hung on the root rather than on a bone so
+    the body can climb it during the slam. Hidden in every other animation."""
+    reach = (1.45 + .19) * length + .45 * length     # the staff's own height above the ground
+    P = lambda along, across=0.0, out=0.0: Vector((across, -.30 + out, along + .45 * length))
+    parts, tip = staff_body(P, gold, lacquer, .45 * length, 1.45 * length)
+    for q in parts:
+        q.parent = h.rig
+        h.hidden.append(q)
+    return reach
+
+
 # ---------------------------------------------------------------- characters
 def mats(cloth, armour, trim):
     return dict(
@@ -663,6 +704,42 @@ def assassin(name, gender):
     return h
 
 
+def monkey_king(name, gender, long=False):
+    """The fifth class. Saffron and gold, a tiger pelt over it, a golden fillet, and the staff.
+    long=True draws the staff at its grown length, for the atlas the client uses at 4.5 reach and up."""
+    man = gender == 1
+    h = Human(name, dict(gender=gender, age=.36, muscle=.8 if man else .6, weight=.46 if man else .4, proportions=.96, height=.58 if man else .55, cupsize=.5, firmness=.8),
+              "toigo_light_skin_male_bronze" if man else "toigo_light_skin_female_bronze_with_makeup",
+              "rehmanpolanski_hair_bun_brown" if man else "long01", "15110f" if man else "1a0f16")
+    robe = material("robe", "d8a02a" if man else "e0b040", 0, .66, .35, 55, .22)
+    pelt = material("pelt", "c98a2a", 0, .55, .85, 26, .4, kind="scales")
+    gold = material("gold", "e0b048", 1, .26, .2, 40, .2)
+    h.wear("matcreator_mc-bodysuit-2021", material("under", "7a1c18", 0, .75, .5, 90, .3))
+    h.wear("donitz_monk_robe", robe)
+    h.wear("culturalibre_hero-heroine_gloves_1", material("wrap", "8a2a1c", 0, .8, .45, 70, .3))
+    pauldrons(h, material("guard", "b8862c", .7, .4, .5, 40, .35), gold, .72, 2)
+    skirt(h, pelt, gold, .34, 5, .1, wide=1.12)                 # the tiger pelt, shortest layer
+    skirt(h, robe, gold, .46, 4, .09, gap=.3, wide=1.06)        # the saffron under it
+    belt(h, material("sash", "9c1c14", 0, .7, .3, 60, .25), gold, 1.04)
+    top, y = h.bone("pelvis")[0].z + .06, h.bone("pelvis")[0].y
+
+    def tail(u, v, x=0.0):                      # the sash ends hanging in front, as the townsfolk wear them
+        return Vector((x + (u - .5) * (.07 + .02 * v), y - .17 - .035 * v, top - .46 * v))
+    for x, k in ((.03, 1), (-.05, .82)):
+        h.attach(grid("sash", lambda u, v: tail(u, v * k, x), 4, 8, material("sashend", "9c1c14", 0, .72, .3, 60, .25), thick=.006),
+                 lambda p: {"pelvis": .5, "thigh_l": .25, "thigh_r": .25})
+    a = h.bone("head")[0]                       # the golden fillet, the one silhouette nobody else has
+    z = crown(h)
+    h.rigid(turned(lambda q, x=0.0, y=0.0: Vector((x, a.y - .012 + y, z - .06 + q)),
+                   [(0, .098), (.014, .104), (.03, .101), (.044, .094), (.05, .086)], gold, 26), "head")
+    h.rigid(turned(lambda q, x=0.0, y=0.0: Vector((x, a.y - .012 + y, z - .062 + q)),
+                   [(.02, .096), (.03, .1), (.042, .097)], material("fillet", "f2d68a", .6, .3, .2, 40, .2), 26), "head")
+    h.rigid(tube("crest", [Vector((0, a.y - .10, z - .05 + .028 * t)) for t in [i / 8 for i in range(9)]], .016, gold), "head")
+    pillar(h, gold, material("lacquer", "3c120e", .05, .28, .25, 50, .3), 1.55 if long else 1.0)
+    h.staff_top = planted(h, gold, material("lacquer", "3c120e", .05, .28, .25, 50, .3), 1.55 if long else 1.0)
+    return h
+
+
 def civilian(name, gender, skin, hair, tone, clothes, robe, trim, hat=None, weight=.45, age=.55, beard=None):
     h = Human(name, dict(gender=gender, age=age, muscle=.55, weight=weight, proportions=.85, height=.55, cupsize=.45, firmness=.7), skin, hair, tone)
     for piece, color in clothes:
@@ -747,4 +824,6 @@ class Dummy:
 
 CHARACTERS = {**TOWN, "training_dummy": Dummy, "warrior_m": warrior_m, "warrior_f": warrior_f, "warrior_m_helm": lambda: warrior_m(True), "warrior_f_helm": lambda: warrior_f(True), "mage_m": lambda: mage("mage_m", 1), "mage_f": lambda: mage("mage_f", 0),
               "archer_m": lambda: archer("archer_m", 1), "archer_f": lambda: archer("archer_f", 0),
-              "assassin_m": lambda: assassin("assassin_m", 1), "assassin_f": lambda: assassin("assassin_f", 0)}
+              "assassin_m": lambda: assassin("assassin_m", 1), "assassin_f": lambda: assassin("assassin_f", 0),
+              "monkey_king_m": lambda: monkey_king("monkey_king_m", 1), "monkey_king_f": lambda: monkey_king("monkey_king_f", 0),
+              "monkey_king_m_long": lambda: monkey_king("monkey_king_m_long", 1, True), "monkey_king_f_long": lambda: monkey_king("monkey_king_f_long", 0, True)}
