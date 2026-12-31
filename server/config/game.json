@@ -43,7 +43,8 @@
     "spirit": 2
    },
    "level_hp": 14,
-   "level_mp": 3
+   "level_mp": 3,
+   "flame": "ff801f"
   },
   "archer": {
    "hp": 90,
@@ -118,7 +119,8 @@
     "spirit": 10
    },
    "level_hp": 10,
-   "level_mp": 6
+   "level_mp": 6,
+   "flame": "ffab3d"
   }
  },
  "combat": {

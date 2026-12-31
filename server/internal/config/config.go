@@ -47,6 +47,9 @@ type Class struct {
 	// Appearances lists the looks this class may be played with; empty means all of them.
 	// 0 is the man and 1 the woman.
 	Appearances []int `json:"appearances"`
+	// Flame is the colour of the fire that follows this class's weapon, as rrggbb.
+	// No colour, no fire: the client lights a weapon only where the server says so.
+	Flame string `json:"flame"`
 }
 
 type Combat struct {

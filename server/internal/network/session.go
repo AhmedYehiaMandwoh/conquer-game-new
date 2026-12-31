@@ -371,9 +371,15 @@ func (s *session) sendCharacters() {
 	for _, c := range list {
 		msg.Characters = append(msg.Characters, public(c))
 	}
-	for name := range s.srv.cfg.Classes {
+	for name, c := range s.srv.cfg.Classes {
 		if looks := s.srv.cfg.Looks(name); len(looks) < s.srv.cfg.Appearances {
 			msg.Looks[name] = looks
+		}
+		if c.Flame != "" {
+			if msg.Flames == nil {
+				msg.Flames = map[string]string{}
+			}
+			msg.Flames[name] = c.Flame
 		}
 	}
 	s.Send("auth_ok", msg)

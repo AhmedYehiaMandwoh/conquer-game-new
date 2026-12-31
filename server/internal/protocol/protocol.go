@@ -124,6 +124,8 @@ type (
 		Characters []Character `json:"characters"`
 		// Looks names the appearances a class may be played with, when it is not all of them.
 		Looks map[string][]int `json:"looks,omitempty"`
+		// Flames names the colour of the fire on each class whose weapon burns, as rrggbb.
+		Flames map[string]string `json:"flames,omitempty"`
 	}
 	Point  [2]float64
 	Entity struct {

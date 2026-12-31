@@ -138,7 +138,10 @@ func _character() -> void:
 	var fire := Flame.new()
 	fire.source = doll
 	fire.model = model
-	fire.burning = model.begins_with("warrior_m")
+	var glow: Variant = Sprites.flame(session.kind)
+	fire.burning = glow != null
+	if glow != null:
+		fire.tint = glow
 	doll.add_child(fire)
 	row.add_child(sides[0])
 	row.add_child(stage)

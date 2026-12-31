@@ -139,8 +139,11 @@ func dress(helm: bool) -> void:
 			s.play(anim)
 	_top = Sprites.tall(_model) * 97.0 + 34.0 if Sprites.tall(_model) > 0.0 else 205.0 * Sprites.scale_of(_model)
 	_flame.model = _model
-	_flame.burning = _model.begins_with("warrior_m")
-	_flame.tint = {"warrior": Color(1.0, 0.5, 0.12), "assassin": Color(0.7, 0.4, 1.0), "mage": Color(0.4, 0.65, 1.0)}.get(info["class"], Color(0.8, 0.85, 1.0))
+	# the server names the classes whose weapon burns, and in what colour: no class is special here
+	var glow: Variant = Sprites.flame(String(info.get("class", "")))
+	_flame.burning = glow != null
+	if glow != null:
+		_flame.tint = glow
 
 
 func model() -> String:

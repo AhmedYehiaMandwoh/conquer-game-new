@@ -6,10 +6,20 @@ const LONG_REACH := 4.5  ## from this reach up the staff is drawn at its grown l
 
 static var _cache := {}
 static var looks := {}  ## class -> the appearances it may be played with, when not both
+static var flames := {}  ## class -> rrggbb of the fire on its weapon, when it burns
 
 
 static func read_json(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
+
+
+## The colour of the fire on a class's weapon, or null when it does not burn.
+static func flame(kind: String) -> Variant:
+	if flames.has(kind):
+		return Color(flames[kind])
+	if flames.is_empty():
+		return Color(1.0, 0.5, 0.12) if kind == "warrior" else null  # an older server
+	return null
 
 
 ## The appearances a class may be played with, as the server listed them.

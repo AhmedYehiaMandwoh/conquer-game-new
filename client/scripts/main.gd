@@ -101,6 +101,7 @@ func _on_message(kind: String, data: Variant) -> void:
 		"auth_ok":
 			_token = data.token
 			Sprites.looks = data.get("looks", {})
+			Sprites.flames = data.get("flames", {})
 			for c: Dictionary in data.characters:
 				if int(c.id) == _character:  # we were in the world when the link dropped
 					Net.send("enter", {"character_id": _character})
