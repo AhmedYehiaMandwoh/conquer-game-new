@@ -22,6 +22,7 @@ type Item struct {
 	Defense float64  `json:"defense,omitempty"`
 	Crit    float64  `json:"crit,omitempty"`
 	Speed   float64  `json:"speed,omitempty"` // .05 is five percent faster
+	Reach   float64  `json:"reach,omitempty"` // tiles a long weapon adds to the class range
 	HP      int      `json:"hp,omitempty"`
 	MP      int      `json:"mp,omitempty"`
 	HealHP  int      `json:"heal_hp,omitempty"`
@@ -47,7 +48,11 @@ type Skill struct {
 	Defense  float64 `json:"defense,omitempty"`
 	Crit     float64 `json:"crit,omitempty"`
 	Speed    float64 `json:"speed,omitempty"`
-	Heal     float64 `json:"heal,omitempty"` // share of full health
+	Heal     float64 `json:"heal,omitempty"`     // share of full health
+	Reach    float64 `json:"reach,omitempty"`    // tiles a buff adds
+	Warmup   float64 `json:"warmup_s,omitempty"` // wind-up before the blow lands
+	Count    int     `json:"count,omitempty"`    // copies of the caster the buff puts on the field
+	Share    float64 `json:"share,omitempty"`    // of the caster's blow, for each copy
 }
 
 type Quest struct {

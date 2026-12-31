@@ -126,8 +126,10 @@ type (
 		Speed   float64 `json:"speed"`
 		Helm    bool    `json:"helm,omitempty"`
 		Guild   string  `json:"guild,omitempty"`
-		Boss    bool    `json:"boss,omitempty"`
-		NPC     *NPC    `json:"npc,omitempty"`
+		// Reach is how far a player's weapon reaches, in tiles: the staff grows, the reach grows.
+		Reach float64 `json:"reach,omitempty"`
+		Boss  bool    `json:"boss,omitempty"`
+		NPC   *NPC    `json:"npc,omitempty"`
 		// Gait of a player: walk, run or jump. AirMS is what is left of a jump.
 		Gait  string `json:"gait,omitempty"`
 		AirMS int    `json:"air_ms,omitempty"`
@@ -162,7 +164,8 @@ type (
 		MS   int   `json:"ms"`
 	}
 	Hit struct {
-		ID     int64 `json:"id"`
+		ID     int64 `json:"id"`           // the target
+		By     int64 `json:"by,omitempty"` // the copy that struck, when it was not the player himself
 		Damage int   `json:"damage"`
 		Crit   bool  `json:"crit,omitempty"`
 		HP     int   `json:"hp"`
@@ -184,6 +187,17 @@ type (
 	Buff struct {
 		Skill string `json:"skill"`
 		MS    int    `json:"ms"`
+	}
+	// Stance says how far a player's weapon reaches right now, in tiles. Sent when it changes.
+	Stance struct {
+		ID    int64   `json:"id"`
+		Reach float64 `json:"reach"`
+	}
+	// Clones says how many copies of a player are striking with him, and for how much longer.
+	Clones struct {
+		ID int64 `json:"id"`
+		N  int   `json:"n"`
+		MS int   `json:"ms"`
 	}
 	Drop struct {
 		ID    int64   `json:"id"`
@@ -237,6 +251,8 @@ type (
 		Crit   bool  `json:"crit,omitempty"`
 		HP     int   `json:"hp"` // the target's remaining health
 		MS     int   `json:"ms"` // time until the attacker may swing again
+		// Hits are what copies of the attacker added to the same swing; By names the copy.
+		Hits []Hit `json:"hits,omitempty"`
 	}
 	Health struct {
 		ID    int64 `json:"id"`
@@ -283,8 +299,9 @@ type (
 		Level int    `json:"level"`
 		Down  bool   `json:"down,omitempty"`
 	}
-	// TrialMark warns of an attack. It covers a circle, a cone or, for a rush, a strip.
-	TrialMark struct {
+	// Mark warns of a blow that has not landed yet: a circle, a cone or, for a rush, a strip.
+	// MS 0 takes the warning away again, which is how a cancelled wind-up is told.
+	Mark struct {
 		ID     int64   `json:"id"`
 		By     int64   `json:"by"`
 		Kind   string  `json:"kind"`
@@ -295,6 +312,8 @@ type (
 		Angle  float64 `json:"angle,omitempty"`
 		MS     int     `json:"ms"`
 	}
+	// TrialMark is the arena's name for the same warning.
+	TrialMark = Mark
 	TrialBlow struct {
 		ID   int64 `json:"id"`
 		By   int64 `json:"by"`
