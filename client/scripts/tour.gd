@@ -1258,6 +1258,28 @@ func _field() -> void:
 	check("the jump's marker is drawn at once and waits", w()._marker_hold and w()._marker.modulate.a > 0.5)
 	check("he lands again", await until(func() -> bool: return not w().me().is_flying(), 8.0))
 	check("the marker lets go once he is down", not w()._marker_hold)
+	# clicking a person: when two stand close enough that their boxes overlap, the one in front is
+	# taken, and the same one every time rather than whoever the dictionary yields first
+	var npcs := w().actors.values().filter(func(a: Actor) -> bool: return a.is_npc())
+	var tried := 0
+	var wrong := ""
+	for a: Actor in npcs:
+		var at := a.position + Vector2(0, -20)
+		var want: Actor = null
+		for b: Actor in npcs:
+			if b.contains(at) and (want == null or b.position.y > want.position.y or (is_equal_approx(b.position.y, want.position.y) and int(b.info.id) < int(want.info.id))):
+				want = b
+		if want == null:
+			continue
+		var got := w().npc_at(at)
+		var again := w().npc_at(at)
+		tried += 1
+		if got != want or got != again:
+			wrong = "at %s wanted %d, got %d then %d" % [at, int(want.info.id), int(got.info.id) if got else 0, int(again.info.id) if again else 0]
+			break
+	check("a click on a person takes the one in front, the same one every time (%d checked)" % tried, wrong == "" and tried > 0)
+	if wrong != "":
+		print("npc_at: ", wrong)
 	# straw does not bleed
 	var d := _mark()
 	if d:

@@ -758,18 +758,29 @@ func request_attack(actor: Actor) -> void:
 	Net.send("attack", {"id": target_id})
 
 
+## The person under a point. Two of them can stand so close that their boxes overlap, so the one
+## drawn in front wins, as it does for the beasts in actor_at, and an exact tie goes to the lower id:
+## the same person is picked every time, not whoever the dictionary happens to hand out first.
 func npc_at(point: Vector2) -> Actor:
+	var best: Actor
 	for a: Actor in actors.values():
-		if a.is_npc() and a.contains(point):
-			return a
+		if not a.is_npc() or not a.contains(point):
+			continue
+		if best == null or a.position.y > best.position.y or (is_equal_approx(a.position.y, best.position.y) and int(a.info.id) < int(best.info.id)):
+			best = a
+	if best:
+		return best
 	# a market stall answers for its keeper
 	for r in _stalls:
 		if r.has_point(point):
-			var best: Actor
+			var keeper: Actor
 			for a: Actor in actors.values():
-				if a.is_npc() and a.info.npc.role == "shop" and (best == null or a.position.distance_to(r.get_center()) < best.position.distance_to(r.get_center())):
-					best = a
-			return best
+				if not a.is_npc() or a.info.npc.role != "shop":
+					continue
+				var far := a.position.distance_to(r.get_center())
+				if keeper == null or far < keeper.position.distance_to(r.get_center()) or (is_equal_approx(far, keeper.position.distance_to(r.get_center())) and int(a.info.id) < int(keeper.info.id)):
+					keeper = a
+			return keeper
 	return null
 
 
