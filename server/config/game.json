@@ -5,6 +5,10 @@
  "max_characters": 4,
  "start_map": "twin_city",
  "appearances": 2,
+ "party": {
+  "max": 5,
+  "invite_expiry_s": 120
+ },
  "limits": {
   "messages_per_second": 20,
   "message_burst": 40,

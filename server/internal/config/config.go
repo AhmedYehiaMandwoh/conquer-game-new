@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 type Attributes struct {
@@ -117,6 +118,12 @@ type Limits struct {
 	MaxConnections    int     `json:"max_connections"`
 }
 
+// Party is the size of a party and how long an invitation waits for an answer.
+type Party struct {
+	Max        int      `json:"max"`             // players in one party, the leader included
+	InviteWait Duration `json:"invite_expiry_s"` // how long an invitation waits for an answer
+}
+
 type Game struct {
 	TickMS          int              `json:"tick_ms"`
 	AutosaveSeconds int              `json:"autosave_seconds"`
@@ -127,6 +134,7 @@ type Game struct {
 	Limits          Limits           `json:"limits"`
 	Classes         map[string]Class `json:"classes"`
 
+	Party    Party              `json:"party"`
 	Movement Movement           `json:"movement"`
 	Combat   Combat             `json:"combat"`
 	Monsters map[string]Monster `json:"monsters"`
@@ -143,6 +151,7 @@ func Load(path string) (*Game, error) {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	g.Party.fill()
 	if err := g.validate(); err != nil {
 		return nil, err
 	}
@@ -154,6 +163,9 @@ func (g *Game) validate() error {
 	if g.TickMS <= 0 || g.AutosaveSeconds <= 0 || g.SessionHours <= 0 || g.MaxCharacters <= 0 ||
 		g.Appearances <= 0 || g.StartMap == "" || len(g.Classes) == 0 {
 		return errors.New("game config: missing or non-positive value")
+	}
+	if g.Party.Max < 2 || g.Party.InviteWait <= 0 {
+		return errors.New("game config: a party needs room for two players and an invitation that lasts")
 	}
 	if l.MessagesPerSecond <= 0 || l.MessageBurst < 1 || l.AuthPerMinute <= 0 || l.AuthBurst < 1 || l.MaxConnections <= 0 {
 		return errors.New("game config: invalid limits")
@@ -177,6 +189,37 @@ func (g *Game) validate() error {
 		return errors.New("game config: invalid combat values")
 	}
 	return nil
+}
+
+// Defaults for a config file that leaves the party block out.
+const (
+	partyMax        = 5
+	partyInviteWait = 2 * time.Minute
+)
+
+func (p *Party) fill() {
+	if p.Max <= 0 {
+		p.Max = partyMax
+	}
+	if p.InviteWait <= 0 {
+		p.InviteWait = Duration(partyInviteWait)
+	}
+}
+
+// Duration reads a number of seconds from JSON.
+type Duration time.Duration
+
+func (d *Duration) UnmarshalJSON(b []byte) error {
+	var seconds float64
+	if err := json.Unmarshal(b, &seconds); err != nil {
+		return err
+	}
+	*d = Duration(time.Duration(seconds * float64(time.Second)))
+	return nil
+}
+
+func (d Duration) MarshalJSON() ([]byte, error) {
+	return json.Marshal(time.Duration(d).Seconds())
 }
 
 // Env returns an environment variable or a default.
