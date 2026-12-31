@@ -138,9 +138,14 @@ def crouch(rig, k):
 
 
 def look_out(rig, k):
-    """The left hand shades the brow, the head turns a little."""
+    """The left hand lies flat over the brow, wherever the head is and however it is turned."""
     if k > 0:
-        motion.carry(rig, forward=.27, side=.10, height=.70, lean=(.2, -2.6), weight=k, hand="l")
+        bpy.context.view_layer.update()
+        head, hip = rig.pose.bones["head"], rig.pose.bones["pelvis"].head
+        turn = head.matrix.to_quaternion() @ rig.data.bones["head"].matrix_local.to_quaternion().inverted()
+        s = 1 if rig.data.bones["hand_l"].head_local.x > 0 else -1
+        at = head.head + turn @ motion.Vector((s * .135, -.165, .205)) - hip
+        motion.carry(rig, forward=-at.y, side=s * at.x, height=at.z, lean=(3, 0), weight=k, hand="l", bow=(1, -.1, -.35))
 
 
 def shoulder(rig, k=1.0, sway=0.0):
@@ -156,8 +161,8 @@ def monkey(h, lib, anim, t):
         shoulder(rig, 1, .012 * wave)
         if anim == "look":
             k = ease(t / .22) * ease((1 - t) / .22)
+            bend(rig, "neck_01", (0, 0, 1), 24 * math.sin((t - .2) / .6 * 2 * math.pi) * k)
             look_out(rig, k)
-            bend(rig, "neck_01", (0, 0, 1), 26 * math.sin((t - .2) / .6 * 2 * math.pi) * k)
     elif anim == "walk":
         shoulder(rig, 1, .03 * math.cos(4 * math.pi * t))
     elif anim == "jump":

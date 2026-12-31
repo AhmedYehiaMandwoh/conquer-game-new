@@ -121,9 +121,9 @@ class Library:
             pb["pelvis"].location += self.rest["pelvis"].inverted() @ Vector((0, 0, (self.rest_hip - pb["pelvis"].head.z) * .4))
 
 
-def carry(rig, forward=.24, side=.42, height=.06, lean=(.1, .06), weight=1.0, hand="r"):
+def carry(rig, forward=.24, side=.42, height=.06, lean=(.1, .06), weight=1.0, hand="r", bow=(.6, .55, -.6)):
     """Holds a pole (or bow) upright in one hand: the arm follows by two-bone IK. Character faces -Y.
-    weight blends from the clip (0) to the carried pose (1)."""
+    weight blends from the clip (0) to the carried pose (1); bow is where the elbow points: out, back, up."""
     view = bpy.context.view_layer
     b, rest = rig.pose.bones, rig.data.bones
     view.update()
@@ -137,7 +137,7 @@ def carry(rig, forward=.24, side=.42, height=.06, lean=(.1, .06), weight=1.0, ha
     d = goal - shoulder
     L = min(d.length, (l1 + l2) * .995)
     d.normalize()
-    pole = Vector((sgn * .6, .55, -.6))
+    pole = Vector((sgn * bow[0], bow[1], bow[2]))
     pole = (pole - d * pole.dot(d)).normalized()
     x = (l1 * l1 - l2 * l2 + L * L) / (2 * L)
     elbow = shoulder + d * x + pole * math.sqrt(max(0, l1 * l1 - x * x))
