@@ -86,18 +86,48 @@ Ahmed: a skill should land as a run of blows, one after another, and feel like f
 | `shadow_step` | assassin | 1.6 | 2.3 | 1 |
 | `blade_storm` | assassin | 1.55 | 2.3 | 4 |
 | `execution` | assassin | 3.2 | 5.0 | 1 |
-| `staff_jab` | monkey_king | 1.25 | 2.2 | 3 |
-| `pillar_slam` | monkey_king | 2.6 | 4.5 | 1 |
-| `sweeping_staff` | monkey_king | 1.4 | 2.3 | 2 |
-| `heaven_pillar` | monkey_king | 2.9 | 6.0 | 1 |
+| `staff_jab` | monkey_king | 1.25 | 0.9 | 3 |
+| `pillar_slam` | monkey_king | 2.6 | 1.8 | 1 |
+| `sweeping_staff` | monkey_king | 1.4 | 1.9 | 2 |
+| `heaven_pillar` | monkey_king | 2.9 | 6.2 | 1 |
 
-**`clone_call`** now 2 copies at 0.16. Wanted: 6 copies (`count` 6, `share` 0.25, 10 s) that can be seen.
+**`clone_call`** now 6 copies (`count` 6, `share` 0.05, 10 s) that can be seen.
 
-- On the cast itself each copy strikes the target once for `volley` 0.35 of a blow, one after another, 90 ms apart.
+The first pass of these numbers (share 0.25, volley 0.35) put the Monkey King at 244% of a warrior, so the copies'
+damage came down until the class sat in its band: `share` 0.25 -> 0.05, `volley` 0.35 -> 0.10, and the single-target
+skills cut hard (`staff_jab` 2.2 -> 0.9, `pillar_slam` 4.5 -> 1.8) while the area skills stayed (`sweeping_staff`
+2.3 -> 1.9, `heaven_pillar` 6.0 -> 6.2, `reaping_arc` 1.2 -> 0.7). Six copies and the chain stay: what fell is the
+damage each one does. Measured with `tools/design/balance.py`, level 12, 60 s, against the warrior's current numbers:
+
+| scenario | warrior, one / three | monkey king, one | three |
+|---|---|---|---|
+| shop gear | 13,558 / 20,361 | 16,492 (122%) | 31,246 (153%) |
+| second gear set | 15,396 / 24,118 | 18,282 (119%) | 35,112 (146%) |
+| Fury Gourd, modelled | 15,634 / 22,437 | 19,570 (125%) | 34,526 (154%) |
+| both | 17,615 / 26,337 | 21,835 (124%) | 38,749 (147%) |
+
+The second gear set and the gourd are not in `content.json` yet, so those two rows are modelled, not played: the
+gear comes from this file, and the gourd is `--haste=0.2`, which divides `attack_ms` and every cooldown by 1.2.
+
+- On the cast itself each copy strikes the target once for `volley` 0.10 of a blow, one after another, 90 ms apart.
 - After that they strike with him, again one after another and not on the same frame.
 - They stand in a ring of six around the target, or around him when there is none, facing it, about 80% opaque.
 - `actor.gd` gives them `z_index = -1`, which most likely draws them under the ground; the ring there also stops at four.
 - `heaven_pillar` brings 6 copies at 0.2.
+
+**The other classes were raised by this plan without being measured against each other.** As they now stand
+(`balance.py`, level 12, 60 s, shop gear), as a percentage of the warrior:
+
+| class | one target | three targets |
+|---|---|---|
+| warrior | 100% | 100% |
+| archer | 95% | 94% |
+| mage | 116% | 150% |
+| assassin | 139% | 118% |
+| monkey_king | 122% | 153% |
+
+Outside the 105-125% band: the archer too low, the assassin too high on one target, and the mage reaches 134% on one
+and 175% on three with the second gear set and the gourd.
 
 ## The jump
 

@@ -634,19 +634,19 @@
    "strikes": 1
   },
   "staff_jab": {
-   "power": 2.2,
+   "power": 0.9,
    "strikes": 3
   },
   "pillar_slam": {
-   "power": 4.5,
+   "power": 1.8,
    "strikes": 1
   },
   "sweeping_staff": {
-   "power": 2.3,
+   "power": 1.9,
    "strikes": 2
   },
   "heaven_pillar": {
-   "power": 6.0,
+   "power": 6.2,
    "strikes": 1,
    "count": 6,
    "share": 0.2,
@@ -654,9 +654,10 @@
   },
   "clone_call": {
    "count": 6,
-   "share": 0.25,
+   "share": 0.05,
    "duration_s": 10,
-   "volley": 0.35
+   "volley": 0.1,
+   "stagger_s": 0.09
   }
  },
  "jump": {

@@ -1,7 +1,9 @@
 """Compares the five classes over one fight: dps on one target and on three.
 
 Reads server/config/game.json and content.json, so the table follows the config.
-Run: python tools/design/balance.py [LEVEL] [SECONDS]
+Run: python tools/design/balance.py [LEVEL] [SECONDS] [--gear2] [--haste=0.2]
+  --gear2   the second set from docs/items_plan.json instead of the shop gear (items not built yet)
+  --haste   the Fury Gourd's haste, modelled: attack_ms and cooldowns divided by 1 + haste
 Method: every skill is used whenever its cooldown is ready and mana allows, and
 an ordinary swing fills the rest. A skill takes the place of a swing, as the
 server's burst() does by setting swingAt. Damage uses the server's formula,
@@ -12,11 +14,16 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+FLAGS = [a for a in sys.argv[1:] if a.startswith("--")]
+GEAR2 = "--gear2" in FLAGS
+HASTE = next((float(a.split("=", 1)[1]) for a in FLAGS if a.startswith("--haste")), 0.0)
+PLAN = json.loads((root / "docs/items_plan.json").read_text())
 game = json.loads((root / "server/config/game.json").read_text())
 content = json.loads((root / "server/config/content.json").read_text())
 combat = game["combat"]
-LEVEL = int(sys.argv[1]) if len(sys.argv) > 1 else 12
-SECONDS = int(sys.argv[2]) if len(sys.argv) > 2 else 60
+LEVEL = int(ARGS[0]) if len(ARGS) > 0 else 12
+SECONDS = int(ARGS[1]) if len(ARGS) > 1 else 60
 
 # the gear a well-equipped character has at this level (as tools/e2e/seed.sh)
 GEAR = ["helmet_plumed", "armor_scale", "boots_wind", "ring_ember", "necklace_jade"]
@@ -24,6 +31,29 @@ GEAR = ["helmet_plumed", "armor_scale", "boots_wind", "ring_ember", "necklace_ja
 
 def gear_of(cls):
     """The best weapon of the class and the rest of the gear, when the level allows."""
+    if GEAR2:  # the second set from the plan: its own three pieces, the storm ring and the dragon heart
+        out = []
+        for name, it in PLAN["items"].items():
+            if it["slot"] not in ("helmet", "armor", "boots") or it["level"] > LEVEL:
+                continue
+            if cls not in it.get("classes", []):
+                continue
+            if name.endswith("_2"):
+                out.append(it)
+        for name in ("ring_storm", "necklace_dragon"):
+            if PLAN["items"][name]["level"] <= LEVEL:
+                out.append(PLAN["items"][name])
+        best, atk = None, -1
+        for name, it in content["items"].items():
+            if it["slot"] != "weapon" or it["level"] > LEVEL:
+                continue
+            if it.get("classes") and cls not in it["classes"]:
+                continue
+            if it.get("attack", 0) > atk:
+                best, atk = name, it.get("attack", 0)
+        if best:
+            out.append(content["items"][best])
+        return out
     best, atk = None, -1
     for name, it in content["items"].items():
         if it["slot"] != "weapon" or it["level"] > LEVEL:
@@ -71,7 +101,7 @@ def worth(s, targets):
 def fight(name, k, targets):
     """Damage one player deals in SECONDS against `targets` dummies of defense 4."""
     atk, dfn, hp, mp, reach = sheet(name, k)
-    interval = k["attack_ms"] / 1000.0
+    interval = k["attack_ms"] / 1000.0 / (1 + HASTE)
     skills = {n: s for n, s in content["skills"].items() if s["class"] == name}
     ready = {n: 0.0 for n in skills}
     clone_until, clone_share, clone_count = 0.0, 0.0, 0
@@ -94,12 +124,12 @@ def fight(name, k, targets):
             for n, s in skills.items():   # clones are worth casting as soon as they are ready
                 if s.get("count") and s["kind"] == "buff" and s["level"] <= LEVEL and ready[n] <= t and s["mp"] <= mp:
                     mp -= s["mp"]
-                    ready[n] = t + s["cooldown_s"]
+                    ready[n] = t + s["cooldown_s"] / (1 + HASTE)
                     clone_until, clone_count, clone_share = t + s["duration_s"], s["count"], s["share"]
             if best:
                 s = skills[best]
                 mp -= s["mp"]
-                ready[best] = t + s["cooldown_s"]
+                ready[best] = t + s["cooldown_s"] / (1 + HASTE)
                 hits = targets if s.get("radius", 0) > 0 else 1
                 if s["kind"] in ("sweep", "cleave"):
                     hits = targets
@@ -117,7 +147,8 @@ def fight(name, k, targets):
 
 
 def main():
-    print(f"level {LEVEL}, {SECONDS}s, target defense 4")
+    print(f"level {LEVEL}, {SECONDS}s, target defense 4" + (", second gear set" if GEAR2 else "") +
+          (f", haste {HASTE:.0%} modelled" if HASTE else ""))
     print(f"{'class':12s} {'atk':>6s} {'def':>5s} {'hp':>5s} {'mp':>4s} {'reach':>5s} {'1 target':>9s} {'3 targets':>9s}")
     rows = {}
     for name, k in game["classes"].items():
