@@ -1290,6 +1290,12 @@ func _hunt(kind: String) -> void:
 			w().request_attack(w().actors[id])
 		await wait(0.5)
 	check("defeated " + kind, w().me().is_alive() and not _up(id))
+	# the ground is marked while the body falls, and the mark is there to be seen
+	var marks := w()._blood.size()
+	check("blood on the ground under " + kind, await until(func() -> bool: return w()._blood.size() > marks, 8.0))
+	await wait(0.7)
+	await shot(kind + "_blood")
+	print("blood marks now ", w()._blood.size())
 	print("potions used: ", before - s().amount("potion_hp2"))
 	await wait(0.4)
 	await shot(kind + "_4")
