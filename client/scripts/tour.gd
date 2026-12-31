@@ -1104,15 +1104,13 @@ func _away() -> Actor:
 func _hud() -> void:
 	check("the world is up", await until(func() -> bool: return w() != null and w().me() != null, 20.0))
 	await wait(0.8)
-	await _hud_fits("1920x1080")
-	await shot("hud_1920")
-	DisplayServer.window_set_size(Vector2i(1280, 720))
-	await wait(1.0)
-	await _hud_fits("1280x720")
-	await shot("hud_1280")
+	var screen := get_viewport().get_visible_rect().size
+	print("SIZE %dx%d" % [int(screen.x), int(screen.y)])  # the size it is really drawn at, not the one asked for
+	await _hud_fits()
+	await shot("hud")
 
 
-func _hud_fits(tag: String) -> void:
+func _hud_fits() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var off := ""
 	for b: Button in hud().menu:
@@ -1121,7 +1119,7 @@ func _hud_fits(tag: String) -> void:
 			off = "%s at %.0f..%.0f in %.0f" % [b.tooltip_text, r.position.x, r.end.x, screen.x]
 			break
 	var last := hud().menu[-1].get_global_rect() if hud().menu.size() > 0 else Rect2()
-	check("%d menu buttons inside %s, the last ends %.0f px before the edge" % [hud().menu.size(), tag, screen.x - last.end.x], off == "" and hud().menu.size() > 0)
+	check("%d menu buttons inside %dx%d, the last ends %.0f px before the edge" % [hud().menu.size(), int(screen.x), int(screen.y), screen.x - last.end.x], off == "" and hud().menu.size() > 0)
 
 
 ## The view zooms and comes back, a window keeps its own wheel, and one click jumps: the marker is
