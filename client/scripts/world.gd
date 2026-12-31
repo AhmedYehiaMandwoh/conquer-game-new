@@ -160,6 +160,7 @@ func clones(data: Dictionary) -> void:
 	print("CLONES frame id %d n %s ms %s" % [id, str(data.get("n")), str(data.get("ms"))])
 	clear_copies(id)
 	var a: Actor = actors.get(id)
+	print("CLONES actors has %s valid %s n %d" % [str(actors.has(id)), str(is_instance_valid(a)), int(data.n)])
 	if not is_instance_valid(a) or int(data.n) <= 0:
 		return
 	var made: Array[AnimatedSprite2D] = []
@@ -174,6 +175,7 @@ func clones(data: Dictionary) -> void:
 		_sorted.add_child(g)
 		made.append(g)
 	_ghosts[id] = made
+	print("CLONES made %d for %d, dict now %d" % [made.size(), id, _ghosts.size()])
 
 
 func clear_copies(id: int) -> void:
