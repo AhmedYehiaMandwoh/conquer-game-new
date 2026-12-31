@@ -242,7 +242,8 @@ func _copies_home(a: Actor) -> Vector2:
 			continue
 		var d := m.tile.distance_to(a.tile)
 		if d < far:
-			best, far = m, d
+			best = m
+			far = d
 	return best.tile if best else a.tile
 
 
