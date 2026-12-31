@@ -54,11 +54,13 @@ jobs:
             sh /work/tools/e2e/monkey_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
             tour "mk${{ github.run_id }}" "Mk${{ github.run_id }}"
       - name: The six copies, in front of him and behind
+        if: always()
         run: |
           docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
             sh /work/tools/e2e/one_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
             tour "mk${{ github.run_id }}" "Mk${{ github.run_id }}" monkey_king copies
       - name: The jump on all four classes
+        if: always()
         run: |
           for class in warrior mage archer assassin; do
             docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
