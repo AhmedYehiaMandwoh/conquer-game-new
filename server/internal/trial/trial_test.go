@@ -22,8 +22,9 @@ type guest struct {
 	name  string
 	class string
 	level int
-	idle  bool    // stands there and takes it
-	alert float64 // part of the marks it reacts to
+	idle  bool       // stands there and takes it
+	alert float64    // part of the marks it reacts to
+	dice  *rand.Rand // the bot's own dice, so the same party plays the same fight
 
 	mu      sync.Mutex
 	zone    *world.Zone
@@ -79,7 +80,7 @@ func (g *guest) Send(kind string, v any) {
 	g.seen[kind]++
 	switch m := v.(type) {
 	case protocol.TrialMark:
-		if rand.Float64() < g.alert {
+		if g.dice.Float64() < g.alert {
 			g.marks[m.ID], g.due[m.ID] = m, time.Now().Add(time.Duration(m.MS)*time.Millisecond)
 		}
 	case protocol.TrialBlow:
@@ -110,6 +111,7 @@ func (g *guest) Send(kind string, v any) {
 // place is a running hall inside a bubble of artificial time.
 type place struct {
 	hall  *Hall
+	dice  *rand.Rand // the bots' dice, pinned so the same party plays the same fight
 	game  *config.Game
 	city  *world.Zone
 	stop  func()
@@ -137,7 +139,8 @@ func open(t *testing.T, tune func(*Config)) *place {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := &place{game: game, at: map[int64]world.Fighter{}, foes: map[string]map[int64]world.Foe{}}
+	p := &place{game: game, at: map[int64]world.Fighter{}, foes: map[string]map[int64]world.Foe{},
+		dice: rand.New(rand.NewPCG(3, 5))}
 	save := func(s []world.Snapshot) { p.mu.Lock(); p.saved = append(p.saved, s...); p.mu.Unlock() }
 	if p.city, err = world.NewZone(maps[cfg.City], game, save); err != nil {
 		t.Fatal(err)
@@ -148,6 +151,7 @@ func open(t *testing.T, tune func(*Config)) *place {
 	if p.hall, err = New(ctx, cfg, game, maps[cfg.Map], p.city, save); err != nil {
 		t.Fatal(err)
 	}
+	p.hall.pinDice = func() *rand.Rand { return rand.New(rand.NewPCG(7, 11)) }
 	p.hall.observe = func(r *Run, all []world.Fighter) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
@@ -168,7 +172,8 @@ func open(t *testing.T, tune func(*Config)) *place {
 // arrive puts a character with gear that fits its level next to the keeper.
 func (p *place) arrive(t *testing.T, id int64, class string, level int) *guest {
 	t.Helper()
-	g := &guest{id: id, name: fmt.Sprintf("P%d", id), class: class, level: level, alert: .75, seen: map[string]int{}, marks: map[int64]protocol.TrialMark{}, due: map[int64]time.Time{}}
+	g := &guest{id: id, name: fmt.Sprintf("P%d", id), class: class, level: level, alert: .75, seen: map[string]int{}, marks: map[int64]protocol.TrialMark{}, due: map[int64]time.Time{},
+		dice: rand.New(rand.NewPCG(uint64(id), 13))}
 	w := world.NewPlayer(protocol.Character{ID: id, Name: g.name, Class: class, Level: level}, p.hall.beside(0), p.game.Classes[class], g, -1, -1)
 	own, err := world.Restore(p.game, class, 0, nil)
 	if err != nil {
@@ -246,7 +251,7 @@ func (p *place) play(g *guest) {
 		}
 		g.mu.Unlock()
 		if danger {
-			a := rand.Float64() * 2 * math.Pi
+			a := p.dice.Float64() * 2 * math.Pi
 			z.Jump(g.id, world.Vec{X: me.Pos.X + math.Cos(a)*5, Y: me.Pos.Y + math.Sin(a)*5})
 			continue
 		}
@@ -271,7 +276,7 @@ func (p *place) play(g *guest) {
 		}
 		z.Hurry(g.id, true)
 		z.Attack(g.id, target)
-		if rand.Float64() < .35 {
+		if p.dice.Float64() < .35 {
 			for name, s := range p.game.Content.Skills {
 				if s.Class == g.class && s.Level <= g.level && s.Kind != "heal" {
 					z.Cast(g.id, name, target)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"math/rand/v2"
 	"time"
 
 	"twinrealms/server/internal/config"
@@ -56,6 +57,7 @@ type Zone struct {
 	stopped  chan struct{}
 	players  map[int64]*Player
 	monsters map[int64]*monster
+	dice     *rand.Rand // pinned by a test, nil in a real zone
 	npcs     map[int64]*npc
 	drops    map[int64]*drop
 	lastID   int64 // monsters and townsfolk use negative ids
@@ -171,8 +173,25 @@ func (z *Zone) broadcast(except int64, kind string, payload any) {
 }
 
 // Join places a player, falling back to the spawn point if the saved spot is unusable.
+// PinDice gives every unit in this zone a source of its own, so a fight can be replayed exactly.
+// Nothing in the game calls it: a real zone rolls on the global source, which is unpredictable.
+// Call it before the zone runs; units that join afterwards take the same source.
+func (z *Zone) PinDice(r *rand.Rand) {
+	z.dice = r
+	for _, p := range z.players {
+		p.roll = r
+	}
+	for _, m := range z.monsters {
+		m.roll = r
+	}
+	for _, n := range z.npcs {
+		n.roll = r
+	}
+}
+
 func (z *Zone) Join(p *Player) bool {
 	return z.do(func() {
+		p.roll = z.dice
 		if !z.Map.Walkable(p.Pos.X, p.Pos.Y) {
 			p.Pos = z.Map.Spawn
 		}

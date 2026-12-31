@@ -20,9 +20,10 @@ type unit struct {
 	MaxMP   int
 
 	attack, defense, crit, reach float64
-	air                          float64 // seconds left in the air, else 0
-	leap                         float64 // tiles a second while airborne
-	airHigh                      float64 // the top of the arc, in px
+	roll                         *rand.Rand // this unit's dice, when the zone pins them; nil means the global source
+	air                          float64    // seconds left in the air, else 0
+	leap                         float64    // tiles a second while airborne
+	airHigh                      float64    // the top of the arc, in px
 	interval                     time.Duration
 
 	path      []Vec
@@ -79,8 +80,12 @@ func (u *unit) health() protocol.Health {
 // hit rolls the damage u deals to v. It is always at least 1.
 func (u *unit) hit(v *unit, power float64, c *config.Combat) (damage int, crit bool) {
 	d := power * u.attack * u.attack / (u.attack + v.defense)
-	d *= 1 + c.Spread*(2*rand.Float64()-1)
-	if crit = rand.Float64() < u.crit; crit {
+	roll := rand.Float64
+	if u.roll != nil { // a pinned source: the same fight gives the same numbers every time
+		roll = u.roll.Float64
+	}
+	d *= 1 + c.Spread*(2*roll()-1)
+	if crit = roll() < u.crit; crit {
 		d *= c.CritMultiplier
 	}
 	return max(1, int(math.Round(d))), crit

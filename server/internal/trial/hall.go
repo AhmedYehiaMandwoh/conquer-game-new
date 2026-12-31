@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math/rand/v2"
 	"slices"
 	"sync"
 	"time"
@@ -48,12 +49,14 @@ type group struct {
 
 // Hall keeps every open group and every running instance.
 type Hall struct {
-	cfg    *Config
-	game   *config.Game
-	court  *world.Map
-	city   *world.Zone
-	onSave func([]world.Snapshot)
-	ctx    context.Context
+	// pinDice, when a test sets it, gives every run and every arena a source of their own.
+	pinDice func() *rand.Rand
+	cfg     *Config
+	game    *config.Game
+	court   *world.Map
+	city    *world.Zone
+	onSave  func([]world.Snapshot)
+	ctx     context.Context
 
 	mu     sync.Mutex
 	last   int
@@ -305,8 +308,15 @@ func (h *Hall) start(guests []Guest, solo bool) {
 	h.mu.Lock()
 	h.last++
 	r := &Run{ID: fmt.Sprintf("t%d-%d", time.Now().Unix(), h.last), Solo: solo, cfg: h.cfg, hall: h, stop: cancel, expect: len(guests), state: Lobby,
-		party: map[int64]*member{}, foes: map[int64]*foe{}, leaving: map[int64]bool{}}
+		party: map[int64]*member{}, foes: map[int64]*foe{}, leaving: map[int64]bool{},
+		dice: rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), uint64(h.last)))}
+	if h.pinDice != nil { // a test holds the dice, so the same fight gives the same numbers
+		r.dice = h.pinDice()
+	}
 	r.arena = world.NewArena(h.court, h.game, h.onSave, r.step)
+	if h.pinDice != nil {
+		r.arena.Zone().PinDice(h.pinDice())
+	}
 	h.runs[r.ID] = r
 	h.mu.Unlock()
 	go r.arena.Zone().Run(ctx)

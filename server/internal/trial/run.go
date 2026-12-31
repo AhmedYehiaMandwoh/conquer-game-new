@@ -60,6 +60,7 @@ type Run struct {
 	Solo   bool
 	cfg    *Config
 	arena  *world.Arena
+	dice   *rand.Rand // this run's dice: pinned by a test, unpredictable in the game
 	hall   *Hall
 	stop   func()
 	expect int
@@ -250,7 +251,7 @@ func (r *Run) summon(name string, n int, all []world.Fighter, now time.Time) {
 		at := world.Vec{X: 20, Y: 14}
 		if !c.Boss {
 			for range 60 {
-				p := world.Vec{X: 9 + rand.Float64()*22, Y: 9 + rand.Float64()*22}
+				p := world.Vec{X: 9 + r.dice.Float64()*22, Y: 9 + r.dice.Float64()*22}
 				near := math.Inf(1)
 				for _, f := range all {
 					near = min(near, math.Hypot(p.X-f.Pos.X, p.Y-f.Pos.Y))
@@ -264,7 +265,7 @@ func (r *Run) summon(name string, n int, all []world.Fighter, now time.Time) {
 		id := r.arena.Summon(c.Look, kind, at)
 		f := &foe{kind: name, phase: 1}
 		for _, t := range c.Tricks {
-			f.next = append(f.next, now.Add(seconds(t.First+rand.Float64())))
+			f.next = append(f.next, now.Add(seconds(t.First+r.dice.Float64())))
 		}
 		r.foes[id] = f
 		r.arena.Hold(id, now.Add(seconds(.9))) // a moment to see it arrive
@@ -309,7 +310,7 @@ func (r *Run) scheme(id int64, f *foe, seen world.Foe, all []world.Fighter, now 
 		if (t.Phase != 0 && t.Phase != f.phase) || now.Before(f.next[i]) || d > t.Range {
 			continue
 		}
-		f.next[i] = now.Add(seconds(t.Every * (.9 + rand.Float64()*.2)))
+		f.next[i] = now.Add(seconds(t.Every * (.9 + r.dice.Float64()*.2)))
 		power := t.Power
 		if f.enraged && c.EnrageAttack > 0 {
 			power *= c.EnrageAttack
@@ -342,7 +343,7 @@ func (r *Run) announce(by int64, t Trick, power float64, from world.Vec, target 
 			}
 		}
 		for tries := 0; len(spots) < t.Count && tries < 60; tries++ {
-			a, far := rand.Float64()*2*math.Pi, t.Radius*(1.5+rand.Float64()*1.3)
+			a, far := r.dice.Float64()*2*math.Pi, t.Radius*(1.5+r.dice.Float64()*1.3)
 			p := world.Vec{X: target.Pos.X + math.Cos(a)*far, Y: target.Pos.Y + math.Sin(a)*far}
 			free := r.arena.Open(p)
 			for _, s := range spots {
