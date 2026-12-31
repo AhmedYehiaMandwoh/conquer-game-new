@@ -156,6 +156,56 @@ func nearest(z *Zone, kind string) (id int64, at Vec) {
 	return
 }
 
+// clearSpot finds a monster of a kind and an open tile a few steps from it that no other monster
+// notices by sight, so a fight is only with the one the test picks.
+func clearSpot(t *testing.T, z *Zone, kind string) (id int64, at Vec) {
+	t.Helper()
+	z.do(func() {
+		for _, m := range z.monsters {
+			if m.Monster != kind || !m.alive() {
+				continue
+			}
+			for range 200 {
+				p := around(m.Pos, 3)
+				if !z.Map.Walkable(p.X, p.Y) || noticed(z, p, m.Info.ID) {
+					continue
+				}
+				id, at = m.Info.ID, p
+				return
+			}
+		}
+	})
+	if id == 0 {
+		t.Fatalf("no %s stands clear of every other monster's notice", kind)
+	}
+	return id, at
+}
+
+// noticed reports whether a monster other than `except` can see a player standing at `at`.
+func noticed(z *Zone, at Vec, except int64) bool {
+	for _, m := range z.monsters {
+		if m.Info.ID == except || m.kind.Sight <= 0 || !m.alive() {
+			continue
+		}
+		if m.Pos.dist(at) <= m.kind.Sight {
+			return true
+		}
+	}
+	return false
+}
+
+// swings groups the attack frames seen since `from` by the unit that struck, with the interval
+// each frame carried: the server's own number, not the client's guess at it.
+func swings(out *recorder, from int) map[int64][]int {
+	seen := map[int64][]int{}
+	for _, f := range out.frames("attack")[from:] {
+		if a, ok := f.(protocol.Attack); ok {
+			seen[a.ID] = append(seen[a.ID], a.MS)
+		}
+	}
+	return seen
+}
+
 func TestKillingGivesExperienceAndMonsterReturns(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
@@ -218,12 +268,19 @@ func TestDeathAndRevive(t *testing.T) {
 
 func TestCombatRules(t *testing.T) {
 	t.Parallel()
+	const blow, bite = 900, 1400 // classes.warrior.attack_ms and monsters.moon_fox.attack_ms
 	z := testZone(t, func(c *config.Game) {
 		m := c.Monsters["moon_fox"]
 		m.HP, m.MoveSpeed = 100000, .001
 		c.Monsters["moon_fox"] = m
+		// nothing else may join in: a wolf or a tiger that notices him would add its own blows at
+		// its own rate, and the rate measured would not be the two units this test is about
+		for name, other := range c.Monsters {
+			other.Sight = 0
+			c.Monsters[name] = other
+		}
 	})
-	id, at := nearest(z, "moon_fox")
+	id, at := clearSpot(t, z, "moon_fox")
 	p, out := hero(z, 1, "warrior", at)
 	hero(z, 2, "warrior", at)
 	z.Attack(1, 2) // other players are not targets
@@ -239,15 +296,33 @@ func TestCombatRules(t *testing.T) {
 		z.Attack(1, id)
 		time.Sleep(5 * time.Millisecond)
 	}
+	// the window is measured, not assumed: a busy runner runs the loop for longer than the two
+	// seconds it asks for, and the server is right to use all of it
+	elapsed := time.Since(start)
+	frames := swings(out, before) // who struck, and the interval each of its blows carried
+	for who, ms := range frames {
+		rate := bite
+		if who == 1 {
+			rate = blow
+		} else if who != id {
+			t.Fatalf("%v: %d blows from %d, which is neither the player nor the moon fox he attacked: %v",
+				elapsed, len(ms), who, frames)
+		}
+		// every frame must carry the server's own interval for that unit
+		for _, got := range ms {
+			if got != rate {
+				t.Errorf("%v: a blow from %d took %d ms, want %d: %v", elapsed, who, got, rate, frames)
+			}
+		}
+		// and no unit may strike more often than that interval allows in the window it got
+		if allowed := int(elapsed/(time.Duration(rate)*time.Millisecond)) + 1; len(ms) > allowed {
+			t.Errorf("%v: %d blows from %d, limit %d at %d ms: %v", elapsed, len(ms), who, allowed, rate, frames)
+		}
+	}
 	var mine int
 	z.do(func() { mine = z.monsters[id].hurtBy[1] })
-	swings := out.count("attack") - before // the fox strikes back too, at its own pace
-	// the window is measured, not assumed: a busy runner runs the loop for longer
-	// than the two seconds it asks for, and the server is right to use all of it
-	elapsed := time.Since(start)
-	limit := int(elapsed/(900*time.Millisecond)) + 1 + int(elapsed/(1400*time.Millisecond)) + 1 + 1
-	if swings > limit || mine == 0 {
-		t.Fatalf("%d swings in two seconds, limit %d, damage %d", swings, limit, mine)
+	if len(frames[1]) == 0 || mine == 0 {
+		t.Fatalf("%v: the player struck %d times for %d damage: %v", elapsed, len(frames[1]), mine, frames)
 	}
 	z.Move(1, z.Map.Spawn) // walking away ends the fight
 	z.do(func() {
