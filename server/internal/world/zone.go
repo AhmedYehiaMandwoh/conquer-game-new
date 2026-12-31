@@ -60,6 +60,7 @@ type Zone struct {
 	drops    map[int64]*drop
 	lastID   int64 // monsters and townsfolk use negative ids
 	lastDrop int64
+	lastMark int64               // warnings of blows that have not landed yet
 	direct   func(now time.Time) // steers an arena, nil in the open world
 }
 
@@ -131,6 +132,7 @@ func (z *Zone) step(last *time.Time) {
 		z.tire(p, moving, dt, now)
 		z.expire(p, now)
 		z.fight(&p.unit, now)
+		z.slamLanding(p, now)
 		z.run(p, now)
 		z.regenerate(p, now)
 	}
@@ -230,6 +232,7 @@ func (z *Zone) Move(id int64, to Vec) {
 			p.then = &to
 			return
 		}
+		z.cancelSlam(p) // walking away from a wind-up takes it back
 		p.target, p.queued, p.errand = 0, "", errand{}
 		z.walk(&p.unit, to)
 	})

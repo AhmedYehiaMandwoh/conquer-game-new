@@ -85,7 +85,7 @@ func (u *unit) hit(v *unit, power float64, c *config.Combat) (damage int, crit b
 
 func (p *Player) entity() protocol.Entity {
 	e := p.unit.entity()
-	e.Helm, e.Guild = p.Own.Gear["helmet"] != "", p.Guild.Name
+	e.Helm, e.Guild, e.Reach = p.Own.Gear["helmet"] != "", p.Guild.Name, p.reach
 	e.Gait = p.gait()
 	if p.air > 0 {
 		e.Speed = p.air
@@ -122,6 +122,7 @@ type Player struct {
 	jumpAt   time.Time
 	then     *Vec // where to walk after landing
 	buffs    []buff
+	slam     *slam // a blow winding up, if any
 	home     *Home // set while visiting an arena
 }
 
@@ -146,20 +147,22 @@ func (p *Player) derive(g *config.Game) {
 	p.defense = k.Defense + float64(a.Vitality)*c.DefensePerVitality + float64(a.Agility)*c.DefensePerAgility
 	p.crit = min(c.CritMax, float64(a.Agility)*c.CritPerAgility)
 	p.Speed = k.MoveSpeed
-	quick := 1.0
+	quick, reach := 1.0, k.Range // a long weapon carries its own reach, a buff can add more
 	for _, name := range p.Own.Gear {
 		it := g.Content.Items[name]
 		p.MaxHP, p.MaxMP = p.MaxHP+it.HP, p.MaxMP+it.MP
 		p.attack, p.defense, p.crit, quick = p.attack+it.Attack, p.defense+it.Defense, p.crit+it.Crit, quick+it.Speed
+		reach += it.Reach
 	}
 	p.attack *= 1 + g.Content.Forge.Attack*float64(p.Own.Forge)
 	for _, b := range p.buffs {
 		s := g.Content.Skills[b.skill]
 		p.attack, p.defense, p.crit, quick = p.attack*(1+s.Attack), p.defense*(1+s.Defense), p.crit+s.Crit, quick+s.Speed
+		reach += s.Reach
 	}
 	p.full = p.Speed * quick
 	p.pace(&g.Movement)
-	p.reach, p.interval = k.Range, time.Duration(k.AttackMS)*time.Millisecond
+	p.reach, p.interval = reach, time.Duration(k.AttackMS)*time.Millisecond
 	if p.HP < 0 || p.HP > p.MaxHP {
 		p.HP = p.MaxHP
 	}

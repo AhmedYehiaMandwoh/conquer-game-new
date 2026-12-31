@@ -139,13 +139,21 @@ func (z *Zone) act(id int64, f func(p *Player)) {
 
 // refit recomputes a player after gear or buffs changed.
 func (z *Zone) refit(p *Player) {
-	speed := p.Speed
+	speed, reach := p.Speed, p.reach
 	p.derive(z.game)
+	if p.reach != reach {
+		z.stance(p)
+	}
 	z.broadcast(0, "health", p.health())
 	p.Out.Send("stats", p.stats(&z.game.Combat))
 	if p.Speed != speed && len(p.path) > 0 && p.air == 0 {
 		z.stride(&p.unit)
 	}
+}
+
+// stance tells everyone how far this player's weapon reaches now.
+func (z *Zone) stance(p *Player) {
+	z.broadcast(0, "stance", protocol.Stance{ID: p.Info.ID, Reach: p.reach})
 }
 
 // Use drinks a potion or puts equipment on.
@@ -369,6 +377,7 @@ func (z *Zone) sweepDrops(now time.Time) {
 func (z *Zone) Pickup(id, dropID int64) {
 	z.act(id, func(p *Player) {
 		if z.drops[dropID] != nil && p.air == 0 {
+			z.cancelSlam(p)
 			p.target, p.queued, p.errand = 0, "", errand{kind: "drop", id: dropID}
 		}
 	})

@@ -15,9 +15,19 @@ type buff struct {
 	until time.Time
 }
 
+// slam is a blow that lands after a wind-up. The staff is planted, the player stands on it and cannot
+// move, and any hit that reaches him takes the blow back.
+type slam struct {
+	skill  string
+	at     Vec
+	target int64
+	land   time.Time
+	id     int64 // the warning everyone is watching
+}
+
 // drop clears everything a fall interrupts.
 func (p *Player) drop(g *config.Game) {
-	p.queued, p.errand, p.then, p.air = "", errand{}, nil, 0
+	p.queued, p.errand, p.then, p.air, p.slam = "", errand{}, nil, 0, nil
 	if len(p.buffs) > 0 {
 		p.buffs = nil
 		p.derive(g)
@@ -55,6 +65,9 @@ func (z *Zone) Cast(id int64, skill string, target int64) {
 		if !ok || s.Class != p.Info.Class || p.air > 0 {
 			return
 		}
+		if s.Warmup == 0 {
+			z.cancelSlam(p) // casting something else gives up the wind-up
+		}
 		if p.Info.Level < s.Level {
 			p.notice(s.Name + " needs a higher level.")
 			return
@@ -64,6 +77,10 @@ func (z *Zone) Cast(id int64, skill string, target int64) {
 		}
 		if p.MP < s.MP {
 			p.notice("Not enough mana.")
+			return
+		}
+		if s.Warmup > 0 {
+			z.plant(p, skill, s, target, now)
 			return
 		}
 		switch s.Kind {
@@ -119,6 +136,51 @@ func (z *Zone) spend(p *Player, name string, s config.Skill, now time.Time) {
 	p.ready[name], p.castAt = now.Add(wait), now.Add(castPause)
 	p.Out.Send("cooldown", protocol.Cooldown{Skill: name, MS: int(wait / time.Millisecond)})
 	p.Out.Send("stats", p.stats(&z.game.Combat))
+}
+
+// plant starts a wind-up: the staff goes into the ground, everyone is warned, and the blow lands later.
+// The player is rooted until it lands, and any hit takes it back.
+func (z *Zone) plant(p *Player, name string, s config.Skill, target int64, now time.Time) {
+	at := p.Pos
+	if m := z.monsters[target]; m != nil && m.alive() {
+		at = m.Pos
+	}
+	z.halt(&p.unit)
+	p.target, p.queued, p.errand = 0, "", errand{}
+	z.spend(p, name, s, now)
+	z.lastMark++
+	p.slam = &slam{skill: name, at: at, target: target, id: z.lastMark,
+		land: now.Add(time.Duration(s.Warmup * float64(time.Second)))}
+	z.broadcast(0, "mark", protocol.Mark{ID: p.slam.id, By: p.Info.ID, Kind: "circle",
+		At: protocol.Point{at.X, at.Y}, Radius: s.Radius, MS: int(s.Warmup * 1000)})
+}
+
+// slamLanding brings a wind-up down once its time has come.
+func (z *Zone) slamLanding(p *Player, now time.Time) {
+	s := p.slam
+	if s == nil || now.Before(s.land) {
+		return
+	}
+	p.slam = nil
+	if sk, ok := z.game.Content.Skills[s.skill]; ok {
+		z.burst(p, s.skill, sk, s.target, s.at, nil, now)
+	}
+}
+
+// cancelSlam takes a wind-up back. Half the mana returns, the cooldown stays spent, and the warning
+// goes away from every screen.
+func (z *Zone) cancelSlam(p *Player) bool {
+	s := p.slam
+	if s == nil {
+		return false
+	}
+	p.slam = nil
+	if sk, ok := z.game.Content.Skills[s.skill]; ok {
+		p.MP = min(p.MaxMP, p.MP+sk.MP/2)
+		p.Out.Send("stats", p.stats(&z.game.Combat))
+	}
+	z.broadcast(0, "mark", protocol.Mark{ID: s.id, By: p.Info.ID, Kind: "circle", MS: 0})
+	return true
 }
 
 func (z *Zone) announce(p *Player, skill string, target int64, at Vec, leap *protocol.Point, hits []protocol.Hit) {

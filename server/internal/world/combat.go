@@ -125,6 +125,9 @@ func (z *Zone) harm(u, v *unit, power float64, now time.Time) protocol.Hit {
 	dealt := min(damage, v.HP)
 	v.HP -= dealt
 	u.foughtAt, v.foughtAt = now, now
+	if p := z.players[v.Info.ID]; p != nil {
+		z.cancelSlam(p) // a blow lands on him and the wind-up is gone
+	}
 	if m := z.monsters[v.Info.ID]; m != nil {
 		m.hurtBy[u.Info.ID] += dealt
 		if m.target == 0 && !m.kind.Passive {
@@ -149,7 +152,10 @@ func (z *Zone) die(v *unit, now time.Time) {
 	z.broadcast(0, "die", protocol.Despawn{ID: v.Info.ID})
 	m := z.monsters[v.Info.ID]
 	if m == nil {
-		z.players[v.Info.ID].drop(z.game)
+		p := z.players[v.Info.ID]
+		z.cancelSlam(p)
+		p.drop(z.game)
+		z.stance(p) // a fall takes the buffs that held the reach
 		return
 	}
 	if m.brief { // an arena pays at the end
@@ -265,6 +271,7 @@ func (z *Zone) Attack(id, target int64) {
 		if p == nil || m == nil || !p.alive() || !m.alive() || p.target == target || p.air > 0 {
 			return
 		}
+		z.cancelSlam(p)
 		p.target, p.repathAt, p.queued, p.errand = target, time.Time{}, "", errand{}
 	})
 }

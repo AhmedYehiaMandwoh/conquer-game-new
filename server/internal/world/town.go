@@ -62,6 +62,7 @@ func (z *Zone) stroll(n *npc, now time.Time) {
 func (z *Zone) Talk(id, npcID int64) {
 	z.act(id, func(p *Player) {
 		if z.npcs[npcID] != nil && p.air == 0 {
+			z.cancelSlam(p)
 			p.target, p.queued, p.errand = 0, "", errand{kind: "npc", id: npcID}
 		}
 	})
@@ -212,6 +213,7 @@ func (z *Zone) Jump(id int64, to Vec) {
 		if !ok {
 			return
 		}
+		z.cancelSlam(p)
 		p.target, p.queued, p.errand, p.then = 0, "", errand{}, nil
 		p.air, p.path = c.JumpSpeed, []Vec{land}
 		z.broadcast(0, "jump", protocol.Jump{ID: id, From: protocol.Point{p.Pos.X, p.Pos.Y}, To: protocol.Point{land.X, land.Y}, MS: int(p.Pos.dist(land) / c.JumpSpeed * 1000)})
