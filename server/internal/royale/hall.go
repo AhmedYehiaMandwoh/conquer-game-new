@@ -38,7 +38,7 @@ type Guest interface {
 type Store interface {
 	OpenMatch(ctx context.Context, m database.Match) error
 	CloseMatch(ctx context.Context, id string, ended time.Time) error
-	Settle(ctx context.Context, r database.Result, curve config.Combat) (paid bool, err error)
+	Settle(ctx context.Context, r database.Result, curve config.Combat, at time.Time) (paid bool, err error)
 }
 
 // Save writes a character and reports whether the row was written. A match refuses a
@@ -217,8 +217,9 @@ func (h *Hall) Finish(id string, results []database.Result) error {
 	}
 	m.stop() // the arena stops, and the bodies in it stop with it
 	var failed error
+	at := time.Now() // the server's clock: the same one every other save stamps
 	for _, r := range results {
-		paid, err := h.store.Settle(h.ctx, r, h.game.Combat)
+		paid, err := h.store.Settle(h.ctx, r, h.game.Combat, at)
 		switch {
 		case err != nil:
 			slog.Error("match result", "match", id, "character", r.CharacterID, "err", err)

@@ -84,14 +84,14 @@ func TestASettlePaysOnce(t *testing.T) {
 	before := row(t, db, account, character)
 	r := Result{MatchID: id, CharacterID: character, Place: 1, HumanPlace: 1, Class: "warrior", Gold: 120, XP: 0}
 
-	paid, err := db.Settle(context.Background(), r, game.Combat)
+	paid, err := db.Settle(context.Background(), r, game.Combat, time.Now())
 	if err != nil || !paid {
 		t.Fatalf("the first settle paid=%v err=%v", paid, err)
 	}
 	if after := row(t, db, account, character); after.Gold != before.Gold+120 {
 		t.Fatalf("gold %d, want %d", after.Gold, before.Gold+120)
 	}
-	paid, err = db.Settle(context.Background(), r, game.Combat)
+	paid, err = db.Settle(context.Background(), r, game.Combat, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestTwoResultsAtOnceBothCount(t *testing.T) {
 	for _, id := range []string{first, second} {
 		go func(id string) {
 			_, err := db.Settle(context.Background(), Result{MatchID: id, CharacterID: character, Place: 1, HumanPlace: 1,
-				Class: "warrior", Gold: 10}, game.Combat)
+				Class: "warrior", Gold: 10}, game.Combat, time.Now())
 			done <- err
 		}(id)
 	}
@@ -143,7 +143,7 @@ func TestASettleLevelsWithTheGamesCurve(t *testing.T) {
 	// enough experience to leave two levels and keep ten
 	xp := c.NextXP(1) + c.NextXP(2) + 10
 	if _, err := db.Settle(context.Background(), Result{MatchID: id, CharacterID: character, Place: 2, HumanPlace: 1,
-		Class: "warrior", XP: xp}, c); err != nil {
+		Class: "warrior", XP: xp}, c, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	after := row(t, db, account, character)
@@ -174,7 +174,7 @@ func TestASnapshotFromBeforeTheMatchIsRefused(t *testing.T) {
 		t.Fatalf("the drop's save: %v %v", wrote, err)
 	}
 	if _, err := db.Settle(ctx, Result{MatchID: id, CharacterID: character, Place: 1, HumanPlace: 1,
-		Class: "warrior", Gold: 99}, game.Combat); err != nil {
+		Class: "warrior", Gold: 99}, game.Combat, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	// the same snapshot, arriving after the result
@@ -188,13 +188,20 @@ func TestASnapshotFromBeforeTheMatchIsRefused(t *testing.T) {
 	if after := row(t, db, account, character); after.Gold != old.Gold+99 {
 		t.Fatalf("gold %d, want %d", after.Gold, old.Gold+99)
 	}
+	// and a save made after the match is not refused because the clocks disagree: the
+	// result stamps the server's clock, the same one every other save stamps
+	later := old
+	later.Gold = 7
+	if wrote, err := db.SaveCharacter(ctx, later, time.Now().Add(time.Second)); err != nil || !wrote {
+		t.Fatalf("a save from after the match was refused: wrote %v err %v", wrote, err)
+	}
 }
 
 // A result for a character that no longer exists is refused before anything is written.
 func TestASettleForAGoneCharacterWritesNothing(t *testing.T) {
 	db, game := openTestDB(t)
 	id := aMatch(t, db)
-	_, err := db.Settle(context.Background(), Result{MatchID: id, CharacterID: -1, Place: 1, HumanPlace: 1, Class: "warrior"}, game.Combat)
+	_, err := db.Settle(context.Background(), Result{MatchID: id, CharacterID: -1, Place: 1, HumanPlace: 1, Class: "warrior"}, game.Combat, time.Now())
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("got %v, want ErrNotFound", err)
 	}

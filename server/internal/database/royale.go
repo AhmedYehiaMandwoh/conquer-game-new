@@ -51,9 +51,11 @@ func (db *DB) CloseMatch(ctx context.Context, id string, ended time.Time) error 
 // The character row is locked while it is read, so two results arriving together cannot
 // lose one of the two increments, and the level curve is the game's own (config.Combat),
 // so an account levelled here and a player levelled in a zone cannot drift apart.
-// saved_at is set inside the transaction: a snapshot taken before the match is then
-// refused by the save guard instead of overwriting the prize.
-func (db *DB) Settle(ctx context.Context, r Result, curve config.Combat) (paid bool, err error) {
+// saved_at is written inside the transaction, and with the same clock every other save
+// uses: a snapshot taken before the match is then refused by the save guard instead of
+// overwriting the prize, and a save made after the match is not refused because two
+// clocks disagree.
+func (db *DB) Settle(ctx context.Context, r Result, curve config.Combat, at time.Time) (paid bool, err error) {
 	err = pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
 		var level, xp, points int
 		if err := tx.QueryRow(ctx, `SELECT level, xp, points FROM characters WHERE id = $1 FOR UPDATE`, r.CharacterID).
@@ -77,7 +79,7 @@ func (db *DB) Settle(ctx context.Context, r Result, curve config.Combat) (paid b
 		// NULL, which is what "full" means here.
 		_, err = tx.Exec(ctx, `UPDATE characters SET gold = gold + $2, level = $3, xp = $4, points = points + $5,
 			hp = CASE WHEN $6 > 0 THEN NULL ELSE hp END, mp = CASE WHEN $6 > 0 THEN NULL ELSE mp END,
-			saved_at = now() WHERE id = $1`, r.CharacterID, r.Gold, level, xp, gained, gained)
+			saved_at = $7 WHERE id = $1`, r.CharacterID, r.Gold, level, xp, gained, gained, at)
 		paid = err == nil
 		return err
 	})

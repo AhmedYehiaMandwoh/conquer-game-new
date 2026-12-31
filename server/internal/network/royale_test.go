@@ -201,7 +201,7 @@ func TestAResultIsPaidOnce(t *testing.T) {
 	if paid.Gold != before.Gold+40 || paid.Level <= before.Level {
 		t.Fatalf("the prize did not arrive: %+v, was %+v", paid, before)
 	}
-	again, err := st.db.Settle(context.Background(), r, st.cfg.Combat)
+	again, err := st.db.Settle(context.Background(), r, st.cfg.Combat, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
