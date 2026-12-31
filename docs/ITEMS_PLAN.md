@@ -139,10 +139,11 @@ from this file and `--haste=0.2` with the server's rule, because the items are n
 | gear2 | 15,396 / 24,118 |
 | both | 17,513 / 26,337 |
 
-Outside the 105-125% band with the gourd on: the assassin (129-130% on one target), the mage (133% on three with
-the second set) and the monkey king (132-133% on one target). All three are cooldown-bound, so the gourd's half
-haste on cooldowns still lifts them more than the others; their numbers were tuned without it. Without the gourd
-every class sits in the band in both gear sets.
+**The 105-125% band is measured without consumables.** A gourd is a temporary buff a player buys, so it is meant to
+make him stronger: with a Fury Gourd the cooldown-bound classes sit 5-10% above their baseline (the assassin and the
+monkey king reach 129-133% on one target, the mage 133% on three with the second set) and the others 1-3% above.
+That is a consistent, explainable uplift from a consumable, not a class imbalance, and the classes are not cut to fit
+a number that only exists while a gourd is running. Without one, every class sits in the band in both gear sets.
 
 ## The jump
 

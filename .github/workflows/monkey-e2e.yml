@@ -10,6 +10,8 @@ on:
       - "client/assets/characters/**"
       - "server/config/content.json"
       - "tools/e2e/monkey_tour.sh"
+      - "tools/e2e/one_tour.sh"
+      - "client/scripts/tour.gd"
       - ".github/workflows/monkey-e2e.yml"
 
 permissions: {contents: read}
@@ -51,6 +53,23 @@ jobs:
           docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
             sh /work/tools/e2e/monkey_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
             tour "mk${{ github.run_id }}" "Mk${{ github.run_id }}"
+      - name: The six copies, in front of him and behind
+        run: |
+          docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+            sh /work/tools/e2e/one_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
+            tour "mk${{ github.run_id }}" "Mk${{ github.run_id }}" monkey_king copies
+      - name: The jump on all four classes
+        run: |
+          for class in warrior mage archer assassin; do
+            docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+              sh /work/tools/e2e/one_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
+              make "jk${{ github.run_id }}" "J${{ github.run_id }}$class" "$class" jump || exit 1
+            docker exec tr-e2e-db psql -qU postgres -c \
+              "UPDATE characters SET level = 12 WHERE name = 'J${{ github.run_id }}$class'" || exit 1
+            docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+              sh /work/tools/e2e/one_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
+              tour "jk${{ github.run_id }}" "J${{ github.run_id }}$class" "$class" jump || exit 1
+          done
       - name: Server log
         if: always()
         run: docker logs tr-e2e-server 2>&1 | tail -80
