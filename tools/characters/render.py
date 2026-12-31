@@ -71,7 +71,7 @@ CAST = {
     "monkey_king_m_long": ("pillar", 1, 1000, (500, 640)), "monkey_king_f_long": ("pillar", 1, 1000, (500, 640)),
     "warrior_m_helm": ("pole", 1, 660, (330, 440)), "warrior_f_helm": ("blade", 1, 560, (280, 380)),
     **{n: ("town", 1, 380, (190, 290)) for n in human.TOWN}, "training_dummy": ("dummy", 1, 560, (280, 330)),
-    "thorn_boar": ("beast", 1.05, 480, (240, 290), .72, 70), "grey_wolf": ("beast", 1.12, 560, (280, 330), .84, 74), "sand_scorpion": ("beast", .95, 640, (320, 370), .8, 92),
+    "moon_fox": ("beast", .92, 560, (280, 330), .74, 66), "shadow_panther": ("beast", 1.12, 660, (330, 390), .78, 84), "grey_wolf": ("beast", 1.12, 560, (280, 330), .84, 74), "sand_scorpion": ("beast", .95, 640, (320, 370), .8, 92),
     "ember_tiger": ("beast", 1.25, 720, (360, 420), .86, 92), "dusk_bear": ("beast", 1.45, 900, (450, 530), 1.3, 120),
 }
 REACH = {"walk": .6}  # the jog clip crouches deeply; run taller

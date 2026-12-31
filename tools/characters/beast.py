@@ -26,6 +26,7 @@ def mix(a, b, t):
 class Beast:
     """rig: handle turned and scaled by the renderer; arm: the armature, moved inside it by the gaits."""
     cape, edges = None, {}
+    lift = 0                                    # degrees a tail is carried above its rest
 
     def __init__(self, path, mesh_name, turn=0, level=2, islands=0):
         bpy.ops.wm.open_mainfile(filepath=f"{DIR}/{path}", use_scripts=False)
@@ -118,7 +119,10 @@ class Beast:
         me = self.body.data
         lo = [min(v.co[i] for v in me.vertices) for i in range(3)]
         at = me.color_attributes.new("coat", "BYTE_COLOR", "CORNER")     # the only kind strands can read
-        c = [[*color([(v.co[i] - lo[i]) / self.size[i] for i in range(3)], v.normal, v.co), 1] for v in me.vertices]
+        c = []
+        for v in me.vertices:
+            self.now = v.index                  # for coats that treat some vertices apart
+            c.append([*color([(v.co[i] - lo[i]) / self.size[i] for i in range(3)], v.normal, v.co), 1])
         for k in me.loops:
             at.data[k.index].color = c[k.vertex_index]
         me.color_attributes.active_color = at
@@ -152,7 +156,10 @@ class Beast:
         b, me = self.body, self.body.data
         lo = [min(v.co[i] for v in me.vertices) for i in range(3)]
         g, d = b.vertex_groups.new(name="furlen"), b.vertex_groups.new(name="furden")
-        L = [length([(v.co[i] - lo[i]) / self.size[i] for i in range(3)], v.normal) for v in me.vertices]
+        L = []
+        for v in me.vertices:
+            self.now = v.index
+            L.append(length([(v.co[i] - lo[i]) / self.size[i] for i in range(3)], v.normal))
         top = max(L)
         for v, k in zip(me.vertices, L):
             g.add([v.index], max(.02, k / top), "REPLACE")
@@ -196,7 +203,8 @@ class Beast:
     def eyes(self, y, z, r, color, bone, glow=1.2):
         m, dark = material("eye", color, 0, .2, 0, 1, .05, emit=glow), material("pupil", "050505", 0, .1)
         for s in (1, -1):
-            c, k = self.side_hit(y, z, s)
+            c, k = min((self.side_hit(y, z, q) for q in (1, -1)), key=lambda h: abs(h[0].x))
+            c, k = Vector((abs(c.x) * s, c.y, c.z)), Vector((abs(k.x) * s, k.y, k.z))      # alike on both sides
             for rr, off, mat in ((r, -.35, m), (r * .5, .32, dark)):
                 bpy.ops.mesh.primitive_uv_sphere_add(radius=rr, segments=16, ring_count=10, location=c + k * off * r)
                 o = bpy.context.object
@@ -217,6 +225,8 @@ class Beast:
         """Rotates a bone by degrees about the body axes: x pitches (positive: nose down, foot back), y rolls, z yaws."""
         if bone not in self.rest:
             return
+        if bone == "Tail1":
+            x += self.lift
         q = Quaternion((0, 0, 1), math.radians(z)) @ Quaternion((0, 1, 0), math.radians(y)) @ Quaternion((1, 0, 0), math.radians(x))
         r = self.rest[bone]
         self.arm.pose.bones[bone].rotation_quaternion = r.inverted() @ q @ r
@@ -400,36 +410,109 @@ def tiger():
     return b
 
 
-def boar():
-    b = Beast("boar_0.blend", "boar_mesh.000", turn=math.pi)
-    for p in b.arm.pose.bones:
-        for c in list(p.constraints):
-            p.constraints.remove(c)
-    scaled(b, .56)
-    b.map = dict(spine=["Hips", "body.001", "body.002"], neck=["body.002"], head="head", jaw="nose", tail=["tail.001", "tail.002", "tail.003"],
-                 front=["body.001_*.001", "body.001_*.003", "body.001_*.002"], back=["body_*.001", "body_*.003", "body_*.002"])
-    b.gait = dict(neck=3, tail=6, stride=30, lead=.2, rear=.5, flex=3, rear_up=.45, hug=.8)
+def tail_part(b):
+    """The vertices that follow the tail, and the point it grows from."""
+    names = {g.index for g in b.body.vertex_groups if g.name.startswith("Tail")}
+    own = {v.index for v in b.body.data.vertices if sum(g.weight for g in v.groups if g.group in names) > .5}
+    return own, b.arm.data.bones["Tail1"].head_local.copy()
+
+
+def fox():
+    """A moon fox: silver white, long ears, three heavy tails whose tips burn blue."""
+    b = Beast("wolf/wolf.blend", "Wolf", islands=5)
+    parent_tail(b.arm, "Bone")
+    scaled(b, .36)
+    b.relax(.22, .5, .7)
+    me = b.body.data
+    lo = [min(v.co[i] for v in me.vertices) for i in range(3)]
+    own, root = tail_part(b)
+    bones = [b.arm.data.bones[f"Tail{i}"] for i in range(1, 8) if f"Tail{i}" in b.arm.data.bones]
+    axis = [(x.head_local.copy(), x.tail_local.copy()) for x in bones]
+    base = max((v.co.z for v in me.vertices if (v.co.y - lo[1]) / b.size[1] < .2 and abs(v.co.x) < .02), default=1.25)
+    for v in me.vertices:
+        q = (v.co.y - lo[1]) / b.size[1]
+        if v.index in own:                      # a fuller brush, thickest past its middle
+            near = min(((h + (t - h) * max(0, min(1, (v.co - h).dot(t - h) / (t - h).length_squared))) for h, t in axis), key=lambda c: (c - v.co).length)
+            far = min(1, (near - root).length / (axis[-1][1] - root).length)
+            v.co = near + (v.co - near) * (1.1 + 1.0 * math.sin(math.pi * min(1, far * .8 + .1)))
+            continue
+        v.co.x *= .84                           # a slender body and a narrow face
+        if q < .15:
+            v.co.x *= 1 - .34 * smooth(.13, .03, q)
+        if q < .27 and v.co.z > base:           # ears
+            v.co.z = base + (v.co.z - base) * 1.75
+            v.co.x *= 1.12
+    count = len(me.vertices)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    faces = [f for f in bm.faces if all(v.index in own for v in f.verts)]
+    for turn in (-40, 40):                      # two more tails, moved by the same bones
+        more = bmesh.ops.duplicate(bm, geom=faces)["geom"]
+        vs = [g for g in more if isinstance(g, bmesh.types.BMVert)]
+        bmesh.ops.rotate(bm, verts=vs, cent=root, matrix=Matrix.Rotation(math.radians(turn), 3, "Y"))
+    bm.to_mesh(me)
+    bm.free()
+    b.size = [max(v.co[i] for v in me.vertices) - min(v.co[i] for v in me.vertices) for i in range(3)]
+    own |= set(range(count, len(me.vertices)))
+    b.lift = 74
+    me.update()
+    bpy.context.view_layer.update()             # the eyes are placed by looking at this new shape
+    ends = [axis[-1][1]]
+    b.map, b.gait = WOLF_RIG, dict(neck=2, tail=-8, stride=33, lead=.12, rear=.45, flex=6, rear_up=1, hug=.7)
     b.bind()
-    brown, dark, tan = lin("6b4a30")[:3], lin("2a1c15")[:3], lin("8f6b48")[:3]
+    snow, silver, blue, night = lin("e9ecf2")[:3], lin("9fb0c8")[:3], lin("2f7fe0")[:3], lin("223454")[:3]
+    reach = (ends[0] - root).length
 
     def coat(p, n, co):
-        k = coat_noise(co, 7) * .3
-        c = mix(tan, brown, smooth(.35, .6, p[2] + k * .5))
-        c = mix(c, dark, smooth(.75, .95, p[2] + k * .4 + .1 * n.z))
-        c = mix(c, dark, smooth(.3, .16, p[2]))
-        return mix(c, lin("5b3a34")[:3], smooth(.05, .015, p[1]))
+        k = coat_noise(co, 6) * .14
+        c = mix(snow, silver, .75 * smooth(.70, .95, p[2] + k + .10 * n.z) if p[1] > .2 else .35 * smooth(.2, .8, n.z))
+        if b.now in own:
+            return mix(snow, blue, smooth(.45, .85, (co - root).length / reach + k * .5))
+        c = mix(c, night, .85 * smooth(.20, .07, p[2]))          # dark socks
+        if p[1] < .27 and co.z > base:
+            c = mix(c, blue, .8 * smooth(.02, .14, co.z - base))
+        return mix(c, night, smooth(.035, .015, p[1]))
     b.paint(coat)
-    b.skin(.7)
+    b.skin()
 
     def length(p, n):
-        ridge = smooth(.17, .06, abs(p[0] - .5)) * smooth(.12, .2, p[1]) * smooth(.75, .45, p[1]) * smooth(.75, .85, p[2])
-        return 0.0 if p[1] < .04 else .01 if p[1] < .14 or p[2] < .28 else .045 + .2 * ridge
-    b.fur(length, 20000, rough=.06, size=.012, comb=.75)
-    b.eyes(-.63, .82, .024, "ff8a1c", "head")
-    bone = material("tusk", "d8cba4", 0, .35, .2, 30, .25)
-    for s in (1, -1):
-        b.spike((s * .07, -.84, .52), (s * .17, -.95, .76), .026, bone, "head", (s * .05, -.05, 0))
-        b.spike((s * .07, -.76, .52), (s * .14, -.84, .66), .018, bone, "head", (s * .04, -.03, 0))
+        if p[1] < .13:
+            return .010
+        if b.now in own:
+            return .055
+        if p[2] < .2:
+            return .010
+        return .024 + .06 * smooth(.16, .28, p[1]) * smooth(.52, .32, p[1])
+    b.fur(length, 30000, size=.011)
+    b.eyes(-.8, 1.19, .019, "38b4ff", "Head", 2.2)
+    return b
+
+
+def panther():
+    """A shadow panther: ink black with a cold sheen and ember eyes."""
+    b = Beast("tiger/tiger.blend", "Tiger", islands=5)
+    parent_tail(b.arm, "Bone")
+    scaled(b, .37)
+    b.relax(.16, .56, .66, 900)
+    for v in b.body.data.vertices:
+        v.co.x *= .90
+    b.size[0] *= .90
+    b.body.data.update()
+    bpy.context.view_layer.update()
+    b.map, b.gait = WOLF_RIG, dict(neck=1, tail=-3, stride=34, lead=.14, rear=.45, flex=6.5, rear_up=1.1, hug=.7)
+    b.bind()
+    ink, steel = lin("13131a")[:3], lin("343a52")[:3]
+
+    def coat(p, n, co):
+        k = coat_noise(co, 4)
+        c = mix(ink, steel, .75 * smooth(.62, .98, p[2] + .1 * k + .12 * n.z))
+        return mix(c, lin("060608")[:3], .8 * smooth(.03, .012, p[1]))
+    b.paint(coat)
+    b.skin(.6)
+    b.fur(lambda p, n: .006 if p[1] < .1 or p[2] < .22 else .013 + .012 * smooth(.1, .17, p[1]) * smooth(.3, .2, p[1]), 34000, size=.009)
+    b.eyes(-1.13, 1.0, .021, "ff5a14", "Head", 2.6)
+    fangs(b, -1.2, .79, .055, .11)
     return b
 
 
@@ -586,4 +669,4 @@ def scorpion():
     return b
 
 
-BEASTS = {"thorn_boar": boar, "grey_wolf": wolf, "sand_scorpion": scorpion, "ember_tiger": tiger, "dusk_bear": bear}
+BEASTS = {"moon_fox": fox, "shadow_panther": panther, "grey_wolf": wolf, "sand_scorpion": scorpion, "ember_tiger": tiger, "dusk_bear": bear}

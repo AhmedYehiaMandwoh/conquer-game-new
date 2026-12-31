@@ -16,8 +16,9 @@ R="rpg_sound_pack/RPG Sound Pack"; P=80-CC0-RPG-SFX_0; C=80-CC0-creature-SFX_0; 
 music city asianoriental1_0.ogg & music field asianoriental2_0.ogg & music battle battleThemeA.mp3 & music birds park_ambience_birds.wav "-t 90 -ac 1" & wait
 i=0; for f in swing swing2 swing3; do i=$((i+1)); sfx swing_$i "$R/battle/$f.wav" .8; done
 for i in 1 2 3; do sfx hit_$i "$P/blade_0$i.ogg" .9; sfx clash_$i "$W/sword.$i.ogg" 1; sfx wood_$i "$P/wood_0$i.ogg" .8; sfx coin_$i "$P/item_coins_0$i.ogg" 1; sfx fire_$i "$P/spell_fire_0$i.ogg" 2
-  sfx boar_$i "$C/grunt_0$i.ogg" 1.4; sfx scorpion_$i "$C/bug_0$i.ogg" 1.2; sfx bear_$i "$P/creature_roar_0$i.ogg" 2.4 "asetrate=44100*.82,aresample=44100"; sfx tiger_$i "$C/roar_0$i.ogg" 1.8; sfx hurt_$i "$C/hurt_0$i.ogg" .8; done
+  sfx panther_$i "$C/roar_0$i.ogg" 1.6 "asetrate=44100*.80,aresample=44100"; sfx scorpion_$i "$C/bug_0$i.ogg" 1.2; sfx bear_$i "$P/creature_roar_0$i.ogg" 2.4 "asetrate=44100*.82,aresample=44100"; sfx tiger_$i "$C/roar_0$i.ogg" 1.8; sfx hurt_$i "$C/hurt_0$i.ogg" .8; done
 sfx wolf_1 "$C/barking_01.ogg" 1.2; sfx wolf_2 "$C/barking_02.ogg" 1.2; sfx wolf_3 "$R/NPC/misc/wolfman.wav" 1.6; sfx howl "$C/howl.ogg" 3
+for i in 1 2; do sfx fox_$i "$C/barking_0$i.ogg" .7 "asetrate=44100*1.7,aresample=44100"; done; sfx fox_3 "$C/barking_01.ogg" .6 "asetrate=44100*1.95,aresample=44100"
 sfx beast_die "$P/creature_die_01.ogg" 1.8; sfx bow "$R/battle/swing3.wav" .5 "asetrate=44100*1.5,aresample=44100"; sfx arrow_hit "$P/wood_04.ogg" .4
 sfx bolt "$R/battle/magic1.wav" 1.4; sfx cast "$R/battle/spell.wav" 1.8; sfx frost "$X/glass_01.ogg" 1.4; sfx heal "$P/spell_01.ogg" 2; sfx buff "$P/spell_02.ogg" 2; sfx leap "$R/inventory/cloth-heavy.wav" .7; sfx land "$X/slam_01.ogg" .5
 sfx step_stone "$T/stone01.ogg" .35; sfx step_grass "$T/leaves01.ogg" .35; sfx step_wood "$T/wood01.ogg" .35; sfx step_sand "$T/gravel.ogg" .35
