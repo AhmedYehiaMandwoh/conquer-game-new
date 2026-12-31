@@ -200,7 +200,8 @@ type (
 		MS    int    `json:"ms"`
 	}
 	Buff struct {
-		Skill string `json:"skill"`
+		Skill string `json:"skill,omitempty"`
+		Item  string `json:"item,omitempty"` // a food or a gourd, drawn with the item's icon
 		MS    int    `json:"ms"`
 	}
 	// Stance says how far a player's weapon reaches right now, in tiles. Sent when it changes.

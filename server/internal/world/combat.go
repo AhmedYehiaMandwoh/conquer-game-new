@@ -268,6 +268,28 @@ func (z *Zone) regenerate(p *Player, now time.Time) {
 	p.Out.Send("stats", p.stats(c))
 }
 
+// nourish gives what the food and the gourd restore a second, in a fight as well as out of one.
+// It is separate from the rest that comes with peace, which a fight takes away.
+func (z *Zone) nourish(p *Player, now time.Time) {
+	hp, mp := 0.0, 0.0
+	for _, b := range p.buffs {
+		if b.item != "" {
+			it := z.game.Content.Items[b.item]
+			hp, mp = hp+it.RegenHP, mp+it.RegenMP
+		}
+	}
+	if (hp <= 0 && mp <= 0) || !p.alive() || now.Before(p.nourishAt) {
+		return
+	}
+	p.nourishAt = now.Add(time.Second)
+	hurt := p.HP < p.MaxHP
+	p.HP, p.MP = min(p.MaxHP, p.HP+int(math.Ceil(hp))), min(p.MaxMP, p.MP+int(math.Ceil(mp)))
+	if hurt {
+		z.broadcast(0, "health", p.health())
+	}
+	p.Out.Send("stats", p.stats(&z.game.Combat))
+}
+
 // Attack makes a player fight a monster until told otherwise.
 func (z *Zone) Attack(id, target int64) {
 	z.do(func() {

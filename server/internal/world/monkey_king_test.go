@@ -53,7 +53,7 @@ func TestTheStaffSetsTheReach(t *testing.T) {
 	z.do(func() { // Grow the Staff adds its own reach for as long as it lasts
 		p.Own.Gear["weapon"] = "pole_3"
 		p.derive(z.game)
-		p.buffs = []buff{{"staff_grow", time.Now().Add(300 * time.Millisecond)}}
+		p.buffs = []buff{{skill: "staff_grow", until: time.Now().Add(300 * time.Millisecond)}}
 		p.derive(z.game)
 		if math.Abs(p.reach-6.0) > 1e-6 {
 			t.Errorf("with Grow the Staff: %.2f, want 6.0", p.reach)

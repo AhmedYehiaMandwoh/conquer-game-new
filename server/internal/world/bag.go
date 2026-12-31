@@ -168,6 +168,10 @@ func (z *Zone) Use(id int64, slot int) {
 			p.notice("A smith can temper your weapon with this.")
 			return
 		}
+		if it.Eaten() {
+			z.consume(p, slot, s.Item, it, now)
+			return
+		}
 		if it.Slot != "potion" {
 			z.equip(p, slot, s.Item, it)
 			return
@@ -188,6 +192,30 @@ func (z *Zone) Use(id int64, slot int) {
 		p.Out.Send("stats", p.stats(&z.game.Combat))
 		z.broadcast(0, "health", p.health())
 	})
+}
+
+// consume eats a food or drinks a gourd. One of each works at a time: a second replaces the first,
+// and both end when he falls.
+func (z *Zone) consume(p *Player, slot int, name string, it config.Item, now time.Time) {
+	if len(it.Classes) > 0 && !slices.Contains(it.Classes, p.Info.Class) {
+		p.notice("Your class cannot use " + it.Name + ".")
+		return
+	}
+	if p.Info.Level < it.Level {
+		p.notice(it.Name + " needs a higher level.")
+		return
+	}
+	kept := []buff{}
+	for _, b := range p.buffs {
+		if b.item == "" || z.game.Content.Items[b.item].Slot != it.Slot {
+			kept = append(kept, b)
+		}
+	}
+	p.buffs = append(kept, buff{item: name, until: now.Add(time.Duration(it.Lasts * float64(time.Second)))})
+	p.Own.take(slot, 1)
+	p.sendBag()
+	p.sendBuffs(now)
+	z.refit(p)
 }
 
 func (z *Zone) equip(p *Player, slot int, name string, it config.Item) {

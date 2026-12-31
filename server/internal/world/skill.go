@@ -12,7 +12,8 @@ const castPause = 450 * time.Millisecond // between two skills
 const strikeGap = 90 * time.Millisecond  // between two blows of one run
 
 type buff struct {
-	skill string
+	skill string // a buff skill, empty for an item's help
+	item  string // a food or a gourd, empty for a skill's help
 	until time.Time
 }
 
@@ -39,7 +40,7 @@ func (p *Player) drop(g *config.Game) {
 func (p *Player) sendBuffs(now time.Time) {
 	list := []protocol.Buff{}
 	for _, b := range p.buffs {
-		list = append(list, protocol.Buff{Skill: b.skill, MS: int(b.until.Sub(now) / time.Millisecond)})
+		list = append(list, protocol.Buff{Skill: b.skill, Item: b.item, MS: int(b.until.Sub(now) / time.Millisecond)})
 	}
 	p.Out.Send("buffs", list)
 }
@@ -63,7 +64,7 @@ func (z *Zone) expire(p *Player, now time.Time) {
 // The strongest copy on the field wins, so the ultimate does not stack with the skill it grew from.
 func (p *Player) clones(g *config.Game, now time.Time) (n int, share, gap float64) {
 	for _, b := range p.buffs {
-		if now.Before(b.until) {
+		if b.item == "" && now.Before(b.until) {
 			if s := g.Content.Skills[b.skill]; s.Count > n {
 				n, share, gap = s.Count, s.Share, s.Stagger
 			}
@@ -139,7 +140,7 @@ func (z *Zone) Cast(id int64, skill string, target int64) {
 					kept = append(kept, b)
 				}
 			}
-			p.buffs = append(kept, buff{skill, now.Add(time.Duration(s.Duration * float64(time.Second)))})
+			p.buffs = append(kept, buff{skill: skill, until: now.Add(time.Duration(s.Duration * float64(time.Second)))})
 			p.sendBuffs(now)
 			z.refit(p)
 			if s.Count > 0 {
@@ -260,9 +261,9 @@ func within(ax, ay, bx, by, half float64) bool {
 	return math.Acos(math.Max(-1, math.Min(1, c))) <= half
 }
 
-// spend pays for a skill and starts its cooldown.
+// spend pays for a skill and starts its cooldown, which haste shortens.
 func (z *Zone) spend(p *Player, name string, s config.Skill, now time.Time) {
-	wait := time.Duration(s.Cooldown * float64(time.Second))
+	wait := time.Duration(s.Cooldown / (1 + p.haste(z.game)) * float64(time.Second))
 	p.MP -= s.MP
 	p.ready[name], p.castAt = now.Add(wait), now.Add(castPause)
 	p.Out.Send("cooldown", protocol.Cooldown{Skill: name, MS: int(wait / time.Millisecond)})

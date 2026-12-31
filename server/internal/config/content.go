@@ -12,7 +12,7 @@ var GearSlots = []string{"weapon", "helmet", "armor", "necklace", "ring", "boots
 
 type Item struct {
 	Name    string   `json:"name"`
-	Slot    string   `json:"slot"` // a gear slot, "potion" or "material"
+	Slot    string   `json:"slot"` // a gear slot, "potion", "material", "food" or "gourd"
 	Price   int      `json:"price"`
 	Level   int      `json:"level"`
 	Text    string   `json:"text"`
@@ -27,7 +27,14 @@ type Item struct {
 	MP      int      `json:"mp,omitempty"`
 	HealHP  int      `json:"heal_hp,omitempty"`
 	HealMP  int      `json:"heal_mp,omitempty"`
+	RegenHP float64  `json:"regen_hp,omitempty"`   // health a second while a food lasts, in a fight too
+	RegenMP float64  `json:"regen_mp,omitempty"`   // mana a second, likewise
+	Haste   float64  `json:"haste,omitempty"`      // attack and skill cooldowns divided by 1+haste
+	Lasts   float64  `json:"duration_s,omitempty"` // seconds a food or a gourd keeps working
 }
+
+// Eaten reports whether an item is consumed for a while rather than worn or drunk at once.
+func (i Item) Eaten() bool { return i.Slot == "food" || i.Slot == "gourd" }
 
 // Skill kinds: strike hits the target, blast an area around it, sweep an area
 // around the caster, leap jumps to the target first, buff and heal help the caster.
@@ -153,7 +160,9 @@ func (g *Game) loadContent(path string) error {
 		return !slices.ContainsFunc(items, func(i string) bool { _, ok := c.Items[i]; return !ok })
 	}
 	for name, i := range c.Items {
-		if i.Name == "" || i.Price < 0 || i.Level < 1 || (i.Slot != "potion" && i.Slot != "material" && !slices.Contains(GearSlots, i.Slot)) {
+		worn := slices.Contains(GearSlots, i.Slot)
+		kept := i.Slot == "potion" || i.Slot == "material" || worn
+		if i.Name == "" || i.Price < 0 || i.Level < 1 || (!kept && !i.Eaten()) || (i.Eaten() && i.Lasts <= 0) {
 			return bad("item", name)
 		}
 	}

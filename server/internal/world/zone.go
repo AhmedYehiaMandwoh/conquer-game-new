@@ -139,6 +139,7 @@ func (z *Zone) step(last *time.Time) {
 		z.slamLanding(p, now)
 		z.run(p, now)
 		z.regenerate(p, now)
+		z.nourish(p, now)
 	}
 	if z.direct != nil {
 		z.direct(now)

@@ -25,13 +25,14 @@ type unit struct {
 	airHigh                      float64 // the top of the arc, in px
 	interval                     time.Duration
 
-	path     []Vec
-	target   int64 // unit being fought, 0 for none
-	repathAt time.Time
-	swingAt  time.Time // earliest next swing
-	foughtAt time.Time
-	regenAt  time.Time
-	diedAt   time.Time
+	path      []Vec
+	target    int64 // unit being fought, 0 for none
+	repathAt  time.Time
+	swingAt   time.Time // earliest next swing
+	foughtAt  time.Time
+	regenAt   time.Time
+	nourishAt time.Time // the next tick of what food and drink give a second
+	diedAt    time.Time
 }
 
 func (u *unit) alive() bool { return u.HP > 0 }
@@ -157,20 +158,37 @@ func (p *Player) derive(g *config.Game) {
 		reach += it.Reach
 	}
 	p.attack *= 1 + g.Content.Forge.Attack*float64(p.Own.Forge)
+	haste := 0.0
 	for _, b := range p.buffs {
+		if b.item != "" { // a food or a gourd: shares of attack and defence, and plain points of the rest
+			it := g.Content.Items[b.item]
+			p.attack, p.defense = p.attack*(1+it.Attack), p.defense*(1+it.Defense)
+			p.crit, quick, haste = p.crit+it.Crit, quick+it.Speed, haste+it.Haste
+			continue
+		}
 		s := g.Content.Skills[b.skill]
 		p.attack, p.defense, p.crit, quick = p.attack*(1+s.Attack), p.defense*(1+s.Defense), p.crit+s.Crit, quick+s.Speed
 		reach += s.Reach
 	}
 	p.full = p.Speed * quick
 	p.pace(&g.Movement)
-	p.reach, p.interval = reach, time.Duration(k.AttackMS)*time.Millisecond
+	p.reach, p.interval = reach, time.Duration(float64(k.AttackMS)/(1+haste))*time.Millisecond
 	if p.HP < 0 || p.HP > p.MaxHP {
 		p.HP = p.MaxHP
 	}
 	if p.MP < 0 || p.MP > p.MaxMP {
 		p.MP = p.MaxMP
 	}
+}
+
+// haste is how much faster the food and the gourd in hand make him strike and cast.
+func (p *Player) haste(g *config.Game) (h float64) {
+	for _, b := range p.buffs {
+		if b.item != "" {
+			h += g.Content.Items[b.item].Haste
+		}
+	}
+	return h
 }
 
 // NextXP is the experience needed to leave a level; 0 at the maximum level.
