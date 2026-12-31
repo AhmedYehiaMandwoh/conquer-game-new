@@ -126,6 +126,14 @@ static func warm(start := false) -> void:
 static func character(name: String) -> SpriteFrames:
 	if _cache.has(name):
 		return _cache[name].frames
+	if not ResourceLoader.exists("res://assets/characters/%s.json" % name):
+		# a class whose art has not landed yet plays as the first class that has it
+		var fallback := model(CLASSES[0], 0)
+		if fallback == name:
+			push_error("no art for %s" % name)
+			return SpriteFrames.new()
+		push_warning("no art for %s, showing %s" % [name, fallback])
+		return character(fallback)
 	var meta := read_json("res://assets/characters/%s.json" % name)
 	var path := "res://assets/characters/%s.webp" % name
 	var reading := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
@@ -135,11 +143,17 @@ static func character(name: String) -> SpriteFrames:
 	frames.remove_animation(&"default")
 	for kind: String in meta.anims:
 		var a: Dictionary = meta.anims[kind]
+		# the atlas says how many frames there are; the json only sets the pace. Counting
+		# the json's frames here made a mismatch silently change how long the animation lasts.
+		var count: int = (a.cells[0] as Array).size() if a.get("cells") and not a.cells.is_empty() else int(a.frames)
+		if int(a.frames) != count:
+			push_warning("%s %s: %d frames in the atlas, %d in the json" % [name, kind, count, a.frames])
+		var speed: float = float(count) / float(a.seconds) if float(a.get("seconds", 0.0)) > 0.0 else 1.0
 		for dir in 8:
 			var anim := "%s_%d" % [kind, dir]
 			frames.add_animation(anim)
 			frames.set_animation_loop(anim, a.loop)
-			frames.set_animation_speed(anim, a.frames / a.seconds)
+			frames.set_animation_speed(anim, speed)
 			for c: Array in a.cells[dir]:
 				var tex := AtlasTexture.new()
 				tex.atlas = sheet
