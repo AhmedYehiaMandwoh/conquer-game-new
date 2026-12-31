@@ -1,5 +1,9 @@
 name: render-sprites
-# Renders one class's sprites on CPU runners, then packs the atlas and commits it.
+# Fallback sprite pipeline, not the primary art source: another tool produces the
+# character art and atlases. This renders one class on CPU runners and, by default,
+# only publishes the result as artifacts. `commit` defaults to false, so nothing on
+# main is touched unless someone asks for it; only then does the pack job write the
+# atlas into the tree, and it never runs when the file already exists on main.
 # Slow by nature: the work is split into two matrix halves of four directions, and
 # the frame render is the long step (Cycles, 48 samples, every animation frame).
 on:
@@ -14,6 +18,11 @@ on:
         required: false
         default: ""
         type: string
+      commit:
+        description: Commit the packed atlas to main. Default false keeps this pipeline from overwriting the art on main.
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: write
 concurrency:
@@ -68,11 +77,25 @@ jobs:
         run: |
           python3 -m pip install --quiet pillow
           python3 tools/characters/pack.py "${{ inputs.class }}"
-      - name: Commit the sprites
+      - name: Publish the atlas as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-${{ inputs.class }}
+          path: client/assets/characters
+          if-no-files-found: error
+      - name: Refuse to replace art that is already on main
+        if: inputs.commit
+        run: |
+          if git ls-files --error-unmatch "client/assets/characters/${{ inputs.class }}.webp" >/dev/null 2>&1; then
+            echo "client/assets/characters/${{ inputs.class }}.webp is already tracked on main; this fallback pipeline does not overwrite it." >&2
+            exit 1
+          fi
+      - name: Commit the atlas
+        if: inputs.commit
         run: |
           git config user.name "Twin Realms render"
           git config user.email "render@users.noreply.github.com"
-          git add client/assets/characters builds/char
+          git add client/assets/characters
           git diff --cached --quiet || git commit -m "Render ${{ inputs.class }} sprites on CPU"
           git pull --rebase
           git push
