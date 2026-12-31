@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -258,8 +259,12 @@ func TestFoodAndGourdEndWithAFall(t *testing.T) {
 	})
 }
 
-// The plan the art side shipped is the source: every item in it is in the content with the
-// numbers it was given, and every shop that was asked to stock it does.
+// The plan the art side shipped is the source for the items: every item in it is in the content
+// with the numbers it was given, and every shop that was asked to stock it does.
+//
+// Only the items and the shops are read. The same file carries the skills and the jump, which
+// belong to another agent and are theirs to change: a new power or cooldown there must never fail
+// the item build, so those sections are not decoded at all.
 func TestThePlanIsAllInTheContent(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, nil)
@@ -283,11 +288,8 @@ func TestThePlanIsAllInTheContent(t *testing.T) {
 			t.Errorf("%s never reached the content", name)
 			continue
 		}
-		if got.Slot != want.Slot || got.Price != want.Price || got.Level != want.Level || got.Name != want.Name {
+		if !reflect.DeepEqual(got, want) { // every field, so a stat cannot drift quietly
 			t.Errorf("%s: %+v, the plan says %+v", name, got, want)
-		}
-		if got.Eaten() && got.Lasts != want.Lasts {
-			t.Errorf("%s lasts %v s, the plan says %v", name, got.Lasts, want.Lasts)
 		}
 	}
 	for shop, goods := range plan.Shops {
