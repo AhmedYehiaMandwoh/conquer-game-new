@@ -153,7 +153,9 @@ static func character(name: String) -> SpriteFrames:
 		var plain := name.trim_suffix("_long")
 		if plain != name and ResourceLoader.exists("res://assets/characters/%s.json" % plain):
 			push_warning("no manifest for %s, showing %s" % [name, plain])
-			return character(plain)
+			var frames := character(plain)
+			_cache[name] = _cache[plain]  # said once, not on every dress
+			return frames
 		var fallback := model(CLASSES[0], 0)
 		if fallback == name:
 			push_error("no manifest for %s and nothing to fall back to" % name)
