@@ -672,10 +672,15 @@ func _monkey() -> void:
 		return
 	w().target_id = int(dummy.info.id)
 	await until(func() -> bool: return not String(me._sprite.animation).begins_with("attack"), 4.0)
+	# stop swinging, or an ordinary blow lands in the middle of the slam and is
+	# mistaken for it
+	w().request_move(me.tile)
+	await wait(0.6)
+	w().target_id = int(dummy.info.id)
 	var before := float(dummy.info.hp)
-	var began := Time.get_ticks_msec()
 	w().cast("pillar_slam")
 	check("the staff is planted for the slam", await until(func() -> bool: return String(me._sprite.animation).begins_with("slam_windup"), 6.0))
+	var began := Time.get_ticks_msec()
 	await wait(0.35)
 	await shot("m1_windup")
 	var planted := String(me._sprite.animation)
