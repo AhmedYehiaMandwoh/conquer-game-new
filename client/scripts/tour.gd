@@ -678,30 +678,34 @@ func _monkey() -> void:
 		return
 	# First cast: measured, with nothing in the way. Saving a picture freezes the
 	# client for the better part of a second, so no picture is taken here.
-	var run := await _monkey_slam(me, dummy, false)
+	var run := await _monkey_slam(me, dummy)
 	check("the staff is planted for the slam", run.planted)
 	check("the wind-up is drawn as its own animation", run.windup)
 	check("the strike follows the wind-up", run.struck != "")
 	check("the blow is drawn as the slam", run.landed.begins_with("slam") and not run.landed.begins_with("slam_windup"))
-	if frames.has_animation(run.landed):
-		var count := frames.get_frame_count(run.landed)
-		var want := int(round(Sprites.hit("monkey_king_m", "slam") * float(maxi(1, count - 1))))
-		check("the damage lands on the hit frame (saw %d, the manifest says %d)" % [run.frame, want], absi(run.frame - want) <= 1)
-	else:
-		check("the blow is drawn as the slam", false)
+	# The frame the blow is drawn on can only be as sharp as the runner's own frame rate:
+	# an animation frame lasts 50ms here while the runner draws one frame every 80ms or
+	# more, so the hit frame is often skipped outright. The slack below is two drawn
+	# frames, and the line above the check prints what was actually seen.
+	var drop := frames.get_frame_count("slam_0") / frames.get_animation_speed("slam_0")
+	var anim_frame := drop / float(maxi(1, frames.get_frame_count("slam_0"))) * 1000.0
+	var slack := maxi(1, int(ceil(2.0 * run.step / anim_frame)))
+	var want := int(round(Sprites.hit("monkey_king_m", "slam") * float(maxi(1, frames.get_frame_count("slam_0") - 1))))
+	print("SLAM drawn frame %d of %d (the manifest's hit frame is %d), a drawn frame every %.0fms against a %.0fms animation frame, damage told %.2fs after the blow" % [run.frame, frames.get_frame_count("slam_0"), want, run.step, anim_frame, run.late])
+	check("the damage lands on the hit frame (saw %d, the manifest says %d, +-%d at %.0fms a frame)" % [run.frame, want, slack, run.step], absi(run.frame - want) <= slack)
 	check("the blow is told within a blink of landing (%.2fs late)" % run.late, run.late <= 0.5)
 	var warm := float(s().skill("pillar_slam").get("warmup_s", 0.0))
 	check("the wind-up lasts the server's %.2fs (took %.2fs)" % [warm, run.took], warm <= 0.0 or absf(run.took - warm) < 0.35)
 	# Second cast: the three pictures, taken where they belong.
 	while s().cooldown("pillar_slam") > 0.0:
 		await get_tree().process_frame
-	var again := await _monkey_slam(me, dummy, true)
-	check("the pictures were taken", again.shots == 3)
+	var shots := await _monkey_pictures(me, dummy)
+	check("the pictures were taken (%d of 3)" % shots, shots == 3)
 
 
-## One slam, watched frame by frame. With pictures on, it stops for each of them.
-func _monkey_slam(me: Actor, dummy: Actor, pictures: bool) -> Dictionary:
-	var run := {"planted": false, "windup": false, "struck": "", "landed": "", "frame": -1, "took": 0.0, "late": 0.0, "shots": 0}
+## One slam, watched frame by frame, with nothing in the way of the measurement.
+func _monkey_slam(me: Actor, dummy: Actor) -> Dictionary:
+	var run := {"planted": false, "windup": false, "struck": "", "landed": "", "frame": -1, "took": 0.0, "late": 0.0, "step": 0.0}
 	w().target_id = int(dummy.info.id)
 	await until(func() -> bool: return not String(me._sprite.animation).begins_with("attack"), 4.0)
 	w().request_move(me.tile)  # an ordinary blow must not land in the middle of this
@@ -711,26 +715,23 @@ func _monkey_slam(me: Actor, dummy: Actor, pictures: bool) -> Dictionary:
 	w().cast("pillar_slam")
 	run.planted = await until(func() -> bool: return String(me._sprite.animation).begins_with("slam_windup"), 6.0)
 	run.windup = String(me._sprite.animation).begins_with("slam_windup")
-	if pictures:
-		await wait(0.3)
-		await shot("m1_windup")
-		run.shots += 1
 	var began := Time.get_ticks_msec()
 	var started := -1
 	var seen: Array = []  # every drawn frame of the slam, [ms since it began, animation, frame]
+	var steps: Array = []  # how long a drawn frame lasts, so the check knows its own sharpness
+	var last := began
 	for i in 900:
 		await get_tree().process_frame
 		var now := String(me._sprite.animation)
 		var ms := Time.get_ticks_msec()
+		steps.append(ms - last)
+		last = ms
 		if now.begins_with("slam") and not now.begins_with("slam_windup"):
 			if started < 0:
 				started = ms
 			seen.append([ms - started, now, me._sprite.frame])
 			if run.struck == "":
 				run.struck = now
-				if pictures:
-					await shot("m2_strike")
-					run.shots += 1
 		if float(dummy.info.hp) < before:
 			# The client is told the blow is coming and plays the slam so that its hit frame
 			# falls on the server's damage moment. The damage packet itself can arrive after
@@ -750,11 +751,37 @@ func _monkey_slam(me: Actor, dummy: Actor, pictures: bool) -> Dictionary:
 				run.frame = int(best[2])
 				run.late = float(ms - (started + at)) / 1000.0
 				run.took = float(started + at - began) / 1000.0
-			if pictures:
-				await shot("m3_damage")
-				run.shots += 1
+			steps.sort()
+			run.step = float(steps[int(steps.size() / 2.0)]) if not steps.is_empty() else 0.0
 			break
 	return run
+
+
+## The three pictures, each taken on the thing it names: the wind-up, the blow, the damage.
+func _monkey_pictures(me: Actor, dummy: Actor) -> int:
+	var shots := 0
+	w().target_id = int(dummy.info.id)
+	await until(func() -> bool: return not String(me._sprite.animation).begins_with("attack"), 4.0)
+	w().request_move(me.tile)
+	await wait(0.6)
+	w().target_id = int(dummy.info.id)
+	var before := float(dummy.info.hp)
+	w().cast("pillar_slam")
+	if await until(func() -> bool: return String(me._sprite.animation).begins_with("slam_windup"), 6.0):
+		await wait(0.3)
+		await shot("m1_windup")
+		shots += 1
+	if await until(func() -> bool: return String(me._sprite.animation).begins_with("slam") and not String(me._sprite.animation).begins_with("slam_windup"), 4.0):
+		await wait(0.05)
+		await shot("m2_strike")
+		shots += 1
+	var hit := float(dummy.info.hp) < before
+	if not hit:
+		hit = await until(func() -> bool: return float(dummy.info.hp) < before, 4.0)
+	if hit:
+		await shot("m3_damage")
+		shots += 1
+	return shots
 
 
 ## How far into the slam the manifest puts the hit frame, in milliseconds.
@@ -764,6 +791,7 @@ func _slam_hit_ms(me: Actor) -> int:
 		return 0
 	var drop := sf.get_frame_count("slam_0") / sf.get_animation_speed("slam_0")
 	return int(round(Sprites.hit(me.model(), "slam") * drop * 1000.0))
+
 
 
 func _copies() -> void:
