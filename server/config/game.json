@@ -144,7 +144,7 @@
   "corpse_s": 4,
   "jump_range": 14,
   "jump_speed": 17,
-  "jump_cooldown_s": 0.3,
+  "jump_cooldown_s": 0.1,
   "loot_owner_s": 12,
   "loot_stay_s": 60,
   "sell_percent": 30,

@@ -157,6 +157,32 @@ func TestPotion(t *testing.T) {
 	})
 }
 
+// A jump asked for in the air is kept, the newest one, and carried out as soon as the legs are free.
+// Walking somewhere else forgets it: one click must jump, and one order must not be two.
+func TestJumpKeptForTheLanding(t *testing.T) {
+	t.Parallel()
+	z := testZone(t, nil)
+	p, out := hero(z, 1, "warrior", z.Map.Spawn)
+	from := z.Map.Spawn
+	z.Jump(1, Vec{from.X, from.Y + 6})
+	z.Jump(1, Vec{from.X + 6, from.Y}) // in the air: kept, not dropped
+	until(t, "the jump that waited for the landing", func() (ok bool) {
+		z.do(func() { ok = out.count("jump") == 2 })
+		return
+	})
+	until(t, "him landing", func() (ok bool) { z.do(func() { ok = p.air == 0 }); return })
+	z.Jump(1, Vec{from.X, from.Y + 6})
+	until(t, "the third jump", func() (ok bool) { z.do(func() { ok = out.count("jump") == 3 }); return })
+	z.Jump(1, Vec{from.X + 6, from.Y})
+	z.Move(1, Vec{from.X, from.Y + 3}) // another order forgets the jump he asked for in the air
+	until(t, "him walking on", func() (ok bool) { z.do(func() { ok = p.air == 0 }); return })
+	z.do(func() {
+		if n := out.count("jump"); n != 3 {
+			t.Errorf("%d jumps, want 3: a jump asked for in the air is kept, and a walk order drops it", n)
+		}
+	})
+}
+
 func TestJump(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, nil)

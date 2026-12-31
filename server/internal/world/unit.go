@@ -129,6 +129,7 @@ type Player struct {
 	potionAt time.Time
 	jumpAt   time.Time
 	then     *Vec // where to walk after landing
+	want     *Vec // a jump asked for while the legs were busy: the newest one, carried out as soon as allowed
 	buffs    []buff
 	slam     *slam // a blow winding up, if any
 	home     *Home // set while visiting an arena

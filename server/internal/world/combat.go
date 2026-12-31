@@ -298,7 +298,7 @@ func (z *Zone) Attack(id, target int64) {
 			return
 		}
 		z.cancelSlam(p)
-		p.target, p.repathAt, p.queued, p.errand = target, time.Time{}, "", errand{}
+		p.target, p.repathAt, p.queued, p.errand, p.want = target, time.Time{}, "", errand{}, nil
 	})
 }
 

@@ -33,7 +33,7 @@ type slam struct {
 
 // drop clears everything a fall interrupts.
 func (p *Player) drop(g *config.Game) {
-	p.queued, p.errand, p.then, p.air, p.slam = "", errand{}, nil, 0, nil
+	p.queued, p.errand, p.then, p.air, p.slam, p.want = "", errand{}, nil, 0, nil, nil
 	if len(p.buffs) > 0 {
 		p.buffs = nil
 		p.derive(g)

@@ -135,6 +135,7 @@ func (z *Zone) step(last *time.Time) {
 		moving := len(p.path) > 0
 		p.advance(dt)
 		z.land(p, now)
+		z.leapWaiting(p, now)
 		z.tire(p, moving, dt, now)
 		z.expire(p, now)
 		z.fight(&p.unit, now)
@@ -256,8 +257,8 @@ func (z *Zone) Move(id int64, to Vec) {
 			p.then = &to
 			return
 		}
-		z.cancelSlam(p) // walking away from a wind-up takes it back
-		p.target, p.queued, p.errand = 0, "", errand{}
+		z.cancelSlam(p)                                             // walking away from a wind-up takes it back
+		p.target, p.queued, p.errand, p.want = 0, "", errand{}, nil // another order forgets the jump
 		z.walk(&p.unit, to)
 	})
 }

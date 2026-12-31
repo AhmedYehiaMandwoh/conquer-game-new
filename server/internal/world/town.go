@@ -199,19 +199,31 @@ func (z *Zone) FinishQuest(id int64, quest string) {
 	})
 }
 
-// Jump leaps towards a point. A new jump has to wait for the landing.
+// Jump leaps towards a point. A jump asked for in the air, or before the legs are ready, is kept
+// and carried out as soon as it is allowed: one click on the button does not have to be repeated.
+// The newest ask wins, and walking or fighting somewhere else forgets it.
 func (z *Zone) Jump(id int64, to Vec) {
 	if math.IsNaN(to.X) || math.IsNaN(to.Y) || math.IsInf(to.X, 0) || math.IsInf(to.Y, 0) {
 		return
 	}
 	z.act(id, func(p *Player) {
-		c, now := &z.game.Combat, time.Now()
+		if !z.leap(p, to, time.Now()) {
+			w := to
+			p.want = &w // the legs are busy: keep it for the moment they are free
+		}
+	})
+}
+
+// leap carries out a jump now, if the legs allow it. It reports whether he jumped.
+func (z *Zone) leap(p *Player, to Vec, now time.Time) bool {
+	{
+		c := &z.game.Combat
 		if p.air > 0 || now.Before(p.jumpAt) {
-			return
+			return false
 		}
 		land, ok := z.Map.Leap(p.Pos, to, c.JumpRange)
 		if !ok {
-			return
+			return false
 		}
 		z.cancelSlam(p)
 		p.target, p.queued, p.errand, p.then = 0, "", errand{}, nil
@@ -222,8 +234,19 @@ func (z *Zone) Jump(id int64, to Vec) {
 			high = c.HeightBase + c.HeightPerTile*d
 		}
 		p.air, p.leap, p.airHigh, p.path = air, d/air, high, []Vec{land}
-		z.broadcast(0, "jump", protocol.Jump{ID: id, From: protocol.Point{p.Pos.X, p.Pos.Y}, To: protocol.Point{land.X, land.Y}, MS: int(air * 1000), Height: high})
-	})
+		z.broadcast(0, "jump", protocol.Jump{ID: p.Info.ID, From: protocol.Point{p.Pos.X, p.Pos.Y}, To: protocol.Point{land.X, land.Y}, MS: int(air * 1000), Height: high})
+		return true
+	}
+}
+
+// leapWaiting carries out a jump that was asked for while the legs were busy, as soon as they are free.
+func (z *Zone) leapWaiting(p *Player, now time.Time) {
+	if p.want == nil || p.air > 0 || now.Before(p.jumpAt) {
+		return
+	}
+	to := *p.want
+	p.want = nil
+	z.leap(p, to, now) // nowhere to land any more, and the ask is simply gone
 }
 
 func (z *Zone) land(p *Player, now time.Time) {
