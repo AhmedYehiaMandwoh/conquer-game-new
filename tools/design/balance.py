@@ -61,6 +61,13 @@ def hit(atk, dfn, power):
     return power * atk * atk / (atk + dfn)
 
 
+def worth(s, targets):
+    """What one cast of a skill is worth: its power on every target it reaches."""
+    if s["kind"] in ("sweep", "cleave") or s.get("radius", 0) > 0:
+        return s.get("power", 0) * targets
+    return s.get("power", 0)
+
+
 def fight(name, k, targets):
     """Damage one player deals in SECONDS against `targets` dummies of defense 4."""
     atk, dfn, hp, mp, reach = sheet(name, k)
@@ -75,11 +82,13 @@ def fight(name, k, targets):
         for n, s in skills.items():
             if ready[n] > t or s.get("mp", 0) > mp or s["level"] > LEVEL:
                 continue
+            if s["kind"] == "cleave" and targets == 1:
+                continue  # a player would not sweep a single target
             if s["kind"] in ("buff", "heal") and s.get("count"):
                 continue  # cast below, before the swing
             if s["kind"] in ("buff", "heal"):
                 continue  # not damage: a buff that only raises attack is ignored
-            if best is None or s.get("power", 0) > skills[best].get("power", 0):
+            if best is None or worth(s, targets) > worth(skills[best], targets):
                 best = n
         if t >= swing:
             for n, s in skills.items():   # clones are worth casting as soon as they are ready
@@ -92,7 +101,7 @@ def fight(name, k, targets):
                 mp -= s["mp"]
                 ready[best] = t + s["cooldown_s"]
                 hits = targets if s.get("radius", 0) > 0 else 1
-                if s["kind"] == "sweep":
+                if s["kind"] in ("sweep", "cleave"):
                     hits = targets
                 share = 1 + (clone_share * clone_count if t < clone_until else 0)
                 total += hit(atk, 4, s["power"]) * hits * share

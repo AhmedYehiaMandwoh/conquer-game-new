@@ -177,8 +177,7 @@ type (
 		MS   int   `json:"ms"`
 	}
 	Hit struct {
-		ID     int64 `json:"id"`           // the target
-		By     int64 `json:"by,omitempty"` // the copy that struck, when it was not the player himself
+		ID     int64 `json:"id"` // the target
 		Damage int   `json:"damage"`
 		Crit   bool  `json:"crit,omitempty"`
 		HP     int   `json:"hp"`
@@ -205,6 +204,14 @@ type (
 	Stance struct {
 		ID    int64   `json:"id"`
 		Reach float64 `json:"reach"`
+	}
+	// Copy is one blow from a copy of a player: its own number, on the target he struck.
+	Copy struct {
+		ID     int64 `json:"id"` // the player the copy belongs to
+		By     int64 `json:"by"` // which copy
+		Target int64 `json:"target"`
+		Damage int   `json:"damage"`
+		HP     int   `json:"hp"` // the target's remaining health
 	}
 	// Clones says how many copies of a player are striking with him, and for how much longer.
 	Clones struct {
@@ -282,8 +289,6 @@ type (
 		Crit   bool  `json:"crit,omitempty"`
 		HP     int   `json:"hp"` // the target's remaining health
 		MS     int   `json:"ms"` // time until the attacker may swing again
-		// Hits are what copies of the attacker added to the same swing; By names the copy.
-		Hits []Hit `json:"hits,omitempty"`
 	}
 	Health struct {
 		ID    int64 `json:"id"`

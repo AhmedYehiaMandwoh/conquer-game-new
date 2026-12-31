@@ -30,6 +30,7 @@ var _hover_drop: Drop
 var _stalls: Array[Rect2] = []
 var _calm := 0.0
 var _marks := {}  ## id -> SlamMark, the warnings the server has not taken back
+var _ghosts := {}  ## player id -> the copies of him on the field
 var running := false  ## what the server was told about the running key
 
 signal defeated(actor: Actor)
@@ -118,6 +119,7 @@ func effect(kind: String, at: Vector2, radius: float, follow: Node2D = null) -> 
 
 
 func despawn(id: int) -> void:
+	clear_copies(id)
 	if id == target_id:
 		target_id = 0
 	if actors.has(id):
@@ -147,11 +149,51 @@ func stance(data: Dictionary) -> void:
 		a.set_reach(float(data.reach))
 
 
-## Copies of the Monkey King are on the field, or gone.
+## Where the copies of the Monkey King stand around him, in tiles. Six at most.
+const COPIES := [Vector2(1.1, 0.2), Vector2(-0.4, 1.1), Vector2(-1.1, -0.2), Vector2(0.4, -1.1), Vector2(1.0, -0.9), Vector2(-1.0, 0.9)]
+
+
+## Copies of the Monkey King are on the field, or gone. They live in the same sorted layer as every
+## actor, so the ground never covers them and they pass in front of and behind people like anyone else.
 func clones(data: Dictionary) -> void:
-	var a: Actor = actors.get(int(data.id))
-	if a:
-		a.set_clones(int(data.n))
+	var id := int(data.id)
+	clear_copies(id)
+	var a: Actor = actors.get(id)
+	if a == null or int(data.n) <= 0:
+		return
+	var made: Array[AnimatedSprite2D] = []
+	for i in mini(int(data.n), COPIES.size()):
+		var g := AnimatedSprite2D.new()
+		g.centered = false
+		g.sprite_frames = a._sprite.sprite_frames
+		g.offset = a._sprite.offset
+		g.modulate = Color(1.0, 0.86, 0.5, 0.55)
+		g.set_meta("ring", COPIES[i])
+		g.position = a.position + Iso.to_screen(COPIES[i])
+		_sorted.add_child(g)
+		made.append(g)
+	_ghosts[id] = made
+
+
+func clear_copies(id: int) -> void:
+	for g: AnimatedSprite2D in _ghosts.get(id, []):
+		g.queue_free()
+	_ghosts.erase(id)
+
+
+## The copies keep his place, his pose and his frame, one ring of them around him.
+func _follow_copies() -> void:
+	for id: int in _ghosts:
+		var a: Actor = actors.get(id)
+		if a == null:
+			continue
+		for g: AnimatedSprite2D in _ghosts[id]:
+			g.position = a.position + Iso.to_screen(g.get_meta("ring"))
+			g.sprite_frames = a._sprite.sprite_frames
+			g.animation = a._sprite.animation
+			g.frame = a._sprite.frame
+			g.offset = a._sprite.offset
+			g.visible = a.is_alive()
 
 
 ## A blow is coming: draw where it will land, or take the warning away when it is cancelled.
@@ -248,6 +290,8 @@ func skill(data: Dictionary) -> void:
 		if s.kind == "sweep":
 			from.spin(0.65)
 			delay = 0.2
+		elif s.kind == "cleave":
+			delay = from.cleave(minf(float(data.ms), 700.0) / 1000.0)
 		else:
 			delay = from.swing(to if to else from, minf(float(data.ms), 700.0))
 	var show := func() -> void:
@@ -259,11 +303,7 @@ func skill(data: Dictionary) -> void:
 			_skill_sound(s, _far(from))
 			for h: Dictionary in data.hits:
 				var v: Actor = actors.get(int(h.id))
-				if v == null:
-					continue
-				if h.has("by"):
-					copies(h, v)
-				else:
+				if v:
 					_land(v, {"target": h.id, "damage": h.damage, "hp": h.hp, "crit": h.crit} if h.has("crit") else {"target": h.id, "damage": h.damage, "hp": h.hp}, from)
 		if s.kind in ["strike", "blast"] and s["class"] in ["mage", "archer"] and is_instance_valid(to):
 			var b := Bolt.new()
@@ -340,16 +380,15 @@ func _land(to: Actor, data: Dictionary, from: Actor = null) -> void:
 		_growl(to, -8.0)
 	var text := ("CRIT -%d" if crit else "-%d") % int(data.damage)
 	float_text(to.position + Vector2(randf_range(-26, 26), -190), text, Color("ff6a5a") if mine else Color("ff7a4a") if crit else Color.WHITE, 21 if crit else 17)
-	for h: Dictionary in data.get("hits", []):  # the copies' share of the same swing
-		copies(h, to)
-
-
-## A copy's blow: its own number, in the copies' colour, and the health the server says is left.
-func copies(h: Dictionary, to: Actor) -> void:
-	if not is_instance_valid(to) or not to.is_alive():
+## One copy's blow, one after another after his own: its own number, in the copies' colour, on the
+## target he struck, with the health the server says is left.
+func copy(data: Dictionary) -> void:
+	var to: Actor = actors.get(int(data.target))
+	if to == null or not to.is_alive():
 		return
-	to.set_health(int(h.hp))
-	float_text(to.position + Vector2(randf_range(-34, 34), -150), "-%d" % int(h.damage), Color(1.0, 0.86, 0.5), 13)
+	to.set_health(int(data.hp))
+	to.struck()
+	float_text(to.position + Vector2(randf_range(-34, 34), -150), "-%d" % int(data.damage), Color(1.0, 0.86, 0.5), 13)
 
 
 func float_text(at: Vector2, text: String, color: Color, size := 18) -> void:
@@ -637,6 +676,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_follow_copies()
 	if me():
 		_run_key()
 	# keep walking toward the cursor while the button is held

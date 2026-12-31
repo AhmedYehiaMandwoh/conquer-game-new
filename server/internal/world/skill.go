@@ -60,15 +60,27 @@ func (z *Zone) expire(p *Player, now time.Time) {
 
 // clones is how many copies are striking with him, and what share of his blow each one adds.
 // The strongest copy on the field wins, so the ultimate does not stack with the skill it grew from.
-func (p *Player) clones(g *config.Game, now time.Time) (n int, share float64) {
+func (p *Player) clones(g *config.Game, now time.Time) (n int, share, gap float64) {
 	for _, b := range p.buffs {
 		if now.Before(b.until) {
 			if s := g.Content.Skills[b.skill]; s.Count > n {
-				n, share = s.Count, s.Share
+				n, share, gap = s.Count, s.Share, s.Stagger
 			}
 		}
 	}
-	return n, share
+	if gap <= 0 {
+		gap = .09 // a chain that reads as a chain, even from a skill that forgot to say
+	}
+	return n, share, gap
+}
+
+// copyBlow is one copy's blow, waiting its turn in the chain that follows the player's own strike.
+type copyBlow struct {
+	owner  int64
+	by     int64
+	target int64
+	damage int
+	at     time.Time
 }
 
 // cloneID is an id no player and no monster uses, so a copy's blow can be told apart on the wire.
@@ -129,6 +141,17 @@ func (z *Zone) Cast(id int64, skill string, target int64) {
 			z.spend(p, skill, s, now)
 			z.burst(p, skill, s, 0, p.Pos, nil, now)
 			return
+		case "cleave":
+			at, found := z.aim(p)
+			if !found {
+				p.notice("There is no enemy within reach.")
+				return
+			}
+			z.halt(&p.unit)
+			p.errand = errand{}
+			z.spend(p, skill, s, now)
+			z.arc(p, skill, s, at, now)
+			return
 		}
 		if m := z.monsters[target]; m == nil || !m.alive() {
 			target = p.target
@@ -147,6 +170,62 @@ func (z *Zone) Cast(id int64, skill string, target int64) {
 		}
 		p.target, p.queued, p.errand, p.repathAt = target, skill, errand{}, time.Time{}
 	})
+}
+
+// aim is where a sweeping blow points: the monster he is fighting, or the closest one he can reach.
+func (z *Zone) aim(p *Player) (Vec, bool) {
+	if m := z.monsters[p.target]; m != nil && m.alive() {
+		return m.Pos, true
+	}
+	best := p.reach + swingLead
+	var at Vec
+	found := false
+	for _, m := range z.monsters {
+		if d := m.Pos.dist(p.Pos); m.alive() && d <= best {
+			best, at, found = d, m.Pos, true
+		}
+	}
+	return at, found
+}
+
+// arc sweeps everything in front of the player, as far as his weapon reaches. Anything outside the arc
+// or beyond the reach takes nothing. The copies follow the same blows, each after its own stagger.
+func (z *Zone) arc(p *Player, name string, s config.Skill, aim Vec, now time.Time) {
+	half := s.Angle / 2 * math.Pi / 180
+	dx, dy := aim.X-p.Pos.X, aim.Y-p.Pos.Y
+	var hits []protocol.Hit
+	var hurt []*unit
+	for _, m := range z.monsters {
+		if !m.alive() {
+			continue
+		}
+		d := m.Pos.dist(p.Pos)
+		if d > p.reach+swingLead {
+			continue // beyond the staff
+		}
+		if d > .2 && !within(dx, dy, m.Pos.X-p.Pos.X, m.Pos.Y-p.Pos.Y, half) {
+			continue // behind him, or outside the arc
+		}
+		h := z.harm(&p.unit, &m.unit, s.Power, now)
+		hits = append(hits, h)
+		z.queueCopies(p, &m.unit, h, now)
+		hurt = append(hurt, &m.unit)
+	}
+	p.swingAt = now.Add(p.interval)
+	z.announce(p, name, 0, p.Pos, nil, hits)
+	for _, v := range hurt {
+		z.settle(&p.unit, v, now)
+	}
+}
+
+// within reports whether the direction (bx, by) lies inside an arc of `half` radians around (ax, ay).
+func within(ax, ay, bx, by, half float64) bool {
+	la, lb := math.Hypot(ax, ay), math.Hypot(bx, by)
+	if la == 0 || lb == 0 {
+		return true
+	}
+	c := (ax*bx + ay*by) / (la * lb)
+	return math.Acos(math.Max(-1, math.Min(1, c))) <= half
 }
 
 // spend pays for a skill and starts its cooldown.
@@ -205,7 +284,7 @@ func (z *Zone) cancelSlam(p *Player) bool {
 
 // sendClones tells every screen how many copies stand around this player, and for how much longer.
 func (z *Zone) sendClones(p *Player, now time.Time) {
-	n, _ := p.clones(z.game, now)
+	n, _, _ := p.clones(z.game, now)
 	ms := 0
 	for _, b := range p.buffs {
 		if s := z.game.Content.Skills[b.skill]; s.Count > 0 && now.Before(b.until) {
@@ -215,26 +294,43 @@ func (z *Zone) sendClones(p *Player, now time.Time) {
 	z.broadcast(0, "clones", protocol.Clones{ID: p.Info.ID, N: n, MS: ms})
 }
 
-// cloneStrikes lets every live copy add its share of a blow, each as its own hit so a player can see
-// them land. What the copies take counts towards his share of the kill.
-func (z *Zone) cloneStrikes(p *Player, v *unit, h protocol.Hit, now time.Time, hits []protocol.Hit) []protocol.Hit {
-	n, share := p.clones(z.game, now)
+// queueCopies arms one blow per copy, each a stagger after the last, every one of them bound to the
+// target he just struck. A copy never chooses a target of its own, and never reaches past his own blow.
+func (z *Zone) queueCopies(p *Player, v *unit, h protocol.Hit, now time.Time) {
+	n, share, gap := p.clones(z.game, now)
 	if n == 0 || h.Damage <= 0 || !v.alive() {
-		return hits
+		return
 	}
+	damage := max(1, int(math.Round(float64(h.Damage)*share)))
 	for i := 0; i < n; i++ {
-		damage := max(1, int(math.Round(float64(h.Damage)*share)))
-		dealt := min(damage, v.HP)
-		v.HP -= dealt
-		if m := z.monsters[v.Info.ID]; m != nil {
-			m.hurtBy[p.Info.ID] += dealt
+		z.copies = append(z.copies, copyBlow{owner: p.Info.ID, by: cloneID(p.Info.ID, i), target: v.Info.ID,
+			damage: damage, at: now.Add(time.Duration(float64(i+1) * gap * float64(time.Second)))})
+	}
+}
+
+// landCopies lets the queued copies strike, one after another. A copy whose target has fallen or gone
+// does nothing: the chain only ever lands on what the player himself struck.
+func (z *Zone) landCopies(now time.Time) {
+	kept := z.copies[:0]
+	for _, c := range z.copies {
+		if now.Before(c.at) {
+			kept = append(kept, c)
+			continue
 		}
-		hits = append(hits, protocol.Hit{ID: v.Info.ID, By: cloneID(p.Info.ID, i), Damage: damage, HP: v.HP})
-		if !v.alive() {
-			break
+		p, m := z.players[c.owner], z.monsters[c.target]
+		if p == nil || !p.alive() || m == nil || !m.alive() {
+			continue
+		}
+		dealt := min(c.damage, m.HP)
+		m.HP -= dealt
+		m.hurtBy[p.Info.ID] += dealt // what the copies take feeds his share of the kill
+		m.foughtAt = now
+		z.broadcast(0, "copy", protocol.Copy{ID: p.Info.ID, By: c.by, Target: m.Info.ID, Damage: c.damage, HP: m.HP})
+		if !m.alive() {
+			z.settle(&p.unit, &m.unit, now)
 		}
 	}
-	return hits
+	z.copies = kept
 }
 
 func (z *Zone) announce(p *Player, skill string, target int64, at Vec, leap *protocol.Point, hits []protocol.Hit) {
@@ -278,7 +374,7 @@ func (z *Zone) burst(p *Player, name string, s config.Skill, target int64, at Ve
 		if m.alive() && (id == target || (s.Radius > 0 && m.Pos.dist(at) <= s.Radius)) {
 			h := z.harm(&p.unit, &m.unit, s.Power, now)
 			hits = append(hits, h)
-			hits = z.cloneStrikes(p, &m.unit, h, now, hits)
+			z.queueCopies(p, &m.unit, h, now)
 			hurt = append(hurt, &m.unit)
 		}
 	}

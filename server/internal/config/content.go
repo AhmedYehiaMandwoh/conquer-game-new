@@ -48,11 +48,13 @@ type Skill struct {
 	Defense  float64 `json:"defense,omitempty"`
 	Crit     float64 `json:"crit,omitempty"`
 	Speed    float64 `json:"speed,omitempty"`
-	Heal     float64 `json:"heal,omitempty"`     // share of full health
-	Reach    float64 `json:"reach,omitempty"`    // tiles a buff adds
-	Warmup   float64 `json:"warmup_s,omitempty"` // wind-up before the blow lands
-	Count    int     `json:"count,omitempty"`    // copies of the caster the buff puts on the field
-	Share    float64 `json:"share,omitempty"`    // of the caster's blow, for each copy
+	Heal     float64 `json:"heal,omitempty"`      // share of full health
+	Reach    float64 `json:"reach,omitempty"`     // tiles a buff adds
+	Warmup   float64 `json:"warmup_s,omitempty"`  // wind-up before the blow lands
+	Count    int     `json:"count,omitempty"`     // copies of the caster the buff puts on the field
+	Share    float64 `json:"share,omitempty"`     // of the caster's blow, for each copy
+	Angle    float64 `json:"angle,omitempty"`     // degrees of a cleave's arc
+	Stagger  float64 `json:"stagger_s,omitempty"` // between two copies' blows
 }
 
 type Quest struct {
@@ -156,8 +158,10 @@ func (g *Game) loadContent(path string) error {
 	for name, s := range c.Skills {
 		_, ok := g.Classes[s.Class]
 		aimed := s.Kind == "strike" || s.Kind == "blast" || s.Kind == "leap"
-		if !ok || s.MP < 0 || s.Cooldown <= 0 || s.Level < 1 || (!aimed && s.Kind != "sweep" && s.Kind != "buff" && s.Kind != "heal") ||
-			((aimed || s.Kind == "sweep") && s.Power <= 0) || (s.Kind == "buff" && s.Duration <= 0) || (s.Kind == "heal" && s.Heal <= 0) {
+		arc := s.Kind == "cleave" // everything in front, as far as the weapon reaches
+		if !ok || s.MP < 0 || s.Cooldown <= 0 || s.Level < 1 || (!aimed && !arc && s.Kind != "sweep" && s.Kind != "buff" && s.Kind != "heal") ||
+			((aimed || arc || s.Kind == "sweep") && s.Power <= 0) || (arc && (s.Angle <= 0 || s.Angle > 360)) ||
+			(s.Kind == "buff" && s.Duration <= 0) || (s.Kind == "heal" && s.Heal <= 0) {
 			return bad("skill", name)
 		}
 	}

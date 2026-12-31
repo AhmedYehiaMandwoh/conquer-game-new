@@ -70,18 +70,38 @@ carries the telegraph), so the slam reuses that shape rather than inventing one.
 
 ### 3. The clones
 
-`clone_call` (level 3): pull hairs, blow, and two copies of the King stand around him for 9 seconds. The
-ultimate brings four for 9 seconds.
+`clone_call` (level 3): pull hairs, blow, and five copies of the King stand around him for 9 seconds. The
+ultimate brings six.
 
 - They strike whenever **he** strikes something inside the staff's reach, so the trigger is his hit, not a
   separate attack loop of their own. There is no clone AI, no pathing and no second combat model.
-- Each clone adds `share` of his hit (0.16, or 0.12 for the ultimate's four) as its own entry in the same
-  `hits[]` list, so every copy shows its own number on the target.
+- Each copy adds `share` of his hit (0.065, or 0.08 for the ultimate's six) and they strike **one after
+  another**, `stagger_s` apart, each as its own `copy` frame with its own number on the target. Six copies at
+  90 ms is a chain of half a second, which reads as a flurry rather than one heavy blow.
+- Every queued blow is bound to the target he himself struck. If that target falls, the copies still waiting
+  do nothing: a copy never picks a target of its own, and never reaches something he did not touch.
 - They cannot be targeted, damaged or killed, and they do not pull beasts. They are damage and theatre, not
   pets. That is what keeps them cheap to build and impossible to break.
 - They end when the buff ends, when he dies, or when he leaves the map.
 - Mana is the clock: 14 for two, 40 for the ultimate, out of a pool that does not regenerate while he is
   fighting (the server only regenerates 5 seconds after the last blow).
+
+### 4. The cleave
+
+`reaping_arc` (level 4) answers the one thing the class could not do: hit a pack that is spread out. The
+staff sweeps through everything **in front of him, as far as the staff reaches**, which is the same reach the
+stance and Grow the Staff already set, so a longer staff covers a wider pack.
+
+- The arc is `angle` degrees, 120, centred on the direction he is facing the fight: the monster he is
+  attacking, or the nearest one he can reach if he has no target.
+- Range is his reach at that moment, 3.0 to 6.0 tiles, plus the same quarter tile of swing lead every blow
+  gets. Nothing outside the arc or beyond the reach takes anything.
+- The server resolves it like every other skill: it rolls each hit, spends the mana, starts the cooldown.
+- The copies follow it, one staggered blow per enemy he hit.
+
+It sits next to Sweeping Staff rather than replacing it. Sweeping Staff is 360 degrees at 3.2 tiles and hits
+harder (1.4); Reaping Arc is a 120 degree cone that reaches the full staff. Close in, spin. Spread out,
+sweep the arc.
 
 ## The numbers
 
@@ -103,9 +123,10 @@ Skills, `server/config/content.json`, all six under `skills`:
 | `staff_jab` | Staff Jab | 1 | strike | 5 | 3 | 1.25 | | range 0, so it uses the staff |
 | `staff_grow` | Grow the Staff | 2 | buff | 10 | 18 | | | `duration_s` 12, `reach` 1.4 |
 | `pillar_slam` | Pillar Slam | 3 | blast | 20 | 14 | 2.6 | 4.5 | `warmup_s` 1.2 |
-| `clone_call` | Hair Clones | 3 | buff | 14 | 18 | | | `duration_s` 9, `count` 2, `share` 0.16 |
+| `clone_call` | Hair Clones | 3 | buff | 14 | 18 | | | `duration_s` 9, `count` 5, `share` 0.065, `stagger_s` 0.09 |
+| `reaping_arc` | Reaping Arc | 4 | cleave | 14 | 5 | 0.8 | | `angle` 120, range is the staff's reach |
 | `sweeping_staff` | Sweeping Staff | 3 | sweep | 13 | 7 | 1.4 | 3.2 | |
-| `heaven_pillar` | Heaven-Raising Pillar | 6 | blast | 40 | 30 | 2.9 | 6.0 | `warmup_s` 1.6, `duration_s` 9, `count` 4, `share` 0.12 |
+| `heaven_pillar` | Heaven-Raising Pillar | 6 | blast | 40 | 30 | 2.9 | 6.0 | `warmup_s` 1.6, `duration_s` 9, `count` 6, `share` 0.08, `stagger_s` 0.09 |
 
 Same shape as the other four classes: one level 1 strike, one level 2, three at level 3, one ultimate at 6.
 
@@ -122,6 +143,14 @@ with the gear `tools/e2e/seed.sh` gives a character, against the training dummy'
 
 Over the levels: 80% of a warrior's single-target damage at 1, 95% at 3, 120% at 12, 116% at 30. Against three
 targets he is the best class in the game from level 6 onwards.
+
+Reaping Arc, at level 12 with `pole_3` against the dummy: a normal swing is 156, so the arc takes **125 from
+every enemy in the cone** against **195 from Staff Jab on one**. In a minute of fighting three enemies in
+front of him, twelve casts of the arc total about 4,500 across the pack, against about 3,900 for a minute of
+Jab on a single enemy. Per enemy it is a third softer; across a pack it is a sixth more, and it is spread, so
+three enemies die together instead of one at a time. `tools/design/balance.py` cannot show that comparison,
+because it has no geometry: in its world every enemy is always in range, so the wider Sweeping Staff always
+looks better.
 
 What the table cannot show, and why it is not alarming: it assumes every class is in range for the whole
 minute. The warrior spends part of every fight walking to the next beast; the King starts hitting from 4.6
@@ -151,7 +180,7 @@ What the existing system already carries, with no change at all:
 - `staff_grow`, `clone_call`: `buff` and `buffs` already announce a timed effect and expire it.
 - cooldowns, mana, level gates and "no enemy nearby" already work for any class in the config.
 
-What is new. Four frames and one field, all server to client. A client that does not know them ignores them,
+What is new. Four frames, all server to client. A client that does not know them ignores them,
 so `protocol.Version` does not move for this class alone (`fix/0.4.0-verify` already takes 5 for other
 reasons; if that lands first, the Monkey King needs no further bump).
 
@@ -160,7 +189,7 @@ reasons; if that lands first, the Monkey King needs no further bump).
 | `stance` | `id`, `reach` (tiles) | reach changes: gear, buff start and end, entering a map | other players must see the staff grow, and the client needs the number to pick the long atlas |
 | `clones` | `id`, `n`, `ms` | clones appear, change count, end | nothing else on the wire says how many copies stand around him |
 | `mark` | `id`, `by`, `kind` (`circle`), `at`, `radius`, `ms` | the slam's cast, 1.2 s before it lands | the wind-up has to be visible to everyone, not only to him |
-| `Hit.by` | clone id, optional | inside the `hits[]` of a `skill` or `attack` frame | each clone's share needs its own number on the target |
+| `copy` | `id` (the player), `by` (the copy), `target`, `damage`, `hp` | one per copy, a stagger apart | each copy's blow needs its own moment and its own number |
 
 The slam's landing itself is the ordinary `skill` frame with its `hits[]`, so nothing new is needed for the
 blow, and `TestEverySkillWorks` keeps working unchanged because it waits for exactly that frame.
@@ -238,8 +267,11 @@ Working, and covered by tests in `server/internal/world/monkey_king_test.go`:
   caster does not move in between.
 - the interruption: a hit during the wind-up sends `mark` with `ms` 0, refunds half the mana, keeps the
   cooldown spent, and no blow lands. So do a move, a jump, an attack, a cast, a talk and a pickup.
-- the copies: `clone_call` sends `clones` with `n` 2, one jab comes back with his hit plus two more carrying
-  `by`, each for 16% of his blow, and the `clones` frame goes back to 0 when they go.
+- the copies: `clone_call` sends `clones` with `n` 5, and one jab is followed by five `copy` frames, one
+  every 90 ms, each with its own number, all of them attributed to him and counted in his share of the kill.
+  A copy whose target has fallen does nothing.
+- the cleave: three enemies in the arc all take damage, one behind him and one beyond the staff take none,
+  mana and cooldown hold, and each target takes less than a Staff Jab.
 - mana and cooldowns still refuse what they always refused.
 
 Written, and not run: there is no Godot and no Docker here, so the client has been read and edited but never

@@ -161,13 +161,13 @@ func TestAHitTakesTheWindUpBack(t *testing.T) {
 	})
 }
 
-func TestCopiesStrikeWhenHeStrikes(t *testing.T) {
+func TestCopiesStrikeOneAfterAnother(t *testing.T) {
 	z := testZone(t, func(c *config.Game) {
 		cl := c.Content.Skills["clone_call"]
-		cl.Duration = 1.0
+		cl.Duration, cl.Count, cl.Share, cl.Stagger = 4.0, 6, 0.08, 0.06
 		c.Content.Skills["clone_call"] = cl
 		for k, m := range c.Monsters {
-			m.HP, m.Attack = 1_000_000, 1
+			m.HP, m.Attack, m.Passive, m.Sight = 1_000_000, 1, true, 0
 			c.Monsters[k] = m
 		}
 	})
@@ -180,35 +180,180 @@ func TestCopiesStrikeWhenHeStrikes(t *testing.T) {
 		p.MP = p.MaxMP
 	})
 	z.Cast(1, "clone_call", 0)
-	until(t, "two copies", func() bool {
+	until(t, "six copies", func() bool {
 		c, _ := out.latest("clones").(protocol.Clones)
-		return c.N == 2
+		return c.N == 6
 	})
 	z.do(func() {
 		p.MP, p.castAt, p.swingAt, p.ready = p.MaxMP, time.Time{}, time.Time{}, map[string]time.Time{}
 	})
+	var before int
+	z.do(func() { before = z.monsters[id].HP })
 	z.Cast(1, "staff_jab", id)
-	until(t, "his blow and theirs", func() bool {
-		sk, _ := out.latest("skill").(protocol.Skill)
-		return len(sk.Hits) >= 3
-	})
+	until(t, "his own blow", func() bool { return out.count("skill") > 0 })
+	z.do(func() { p.target, p.queued = 0, "" }) // stop him swinging again, so the count is exact
 	sk, _ := out.latest("skill").(protocol.Skill)
-	if sk.Hits[0].By != 0 {
-		t.Error("the first hit should be his own")
+	if len(sk.Hits) != 1 {
+		t.Fatalf("his blow carries %d hits, want one: the copies are their own frames", len(sk.Hits))
 	}
-	want := max(1, int(math.Round(float64(sk.Hits[0].Damage)*0.16)))
-	for _, h := range sk.Hits[1:] {
-		if h.By == 0 {
-			t.Error("a copy's hit carries no by")
-		}
-		if h.Damage != want {
-			t.Errorf("a copy hit for %d, want %d", h.Damage, want)
-		}
+	if n := out.count("copy"); n != 0 {
+		t.Fatalf("%d copies struck in the same instant as him", n)
 	}
-	until(t, "the copies go", func() bool {
-		c, _ := out.latest("clones").(protocol.Clones)
-		return c.N == 0
+	until(t, "the first copy", func() bool { return out.count("copy") > 0 })
+	if n := out.count("copy"); n >= 6 {
+		t.Errorf("%d copies landed together, want them one at a time", n)
+	}
+	until(t, "all six", func() bool { return out.count("copy") == 6 })
+	last, _ := out.latest("copy").(protocol.Copy)
+	want := max(1, int(math.Round(float64(sk.Hits[0].Damage)*0.08)))
+	if last.Damage != want {
+		t.Errorf("a copy hit for %d, want %d", last.Damage, want)
+	}
+	if last.ID != 1 {
+		t.Errorf("a copy's blow is not attributed to the player: %+v", last)
+	}
+	if last.By != cloneID(1, 5) {
+		t.Errorf("the last blow came from %d, want the sixth copy %d", last.By, cloneID(1, 5))
+	}
+	z.do(func() {
+		total := sk.Hits[0].Damage + 6*last.Damage
+		if got := before - z.monsters[id].HP; got != total {
+			t.Errorf("the target lost %d, want %d", got, total)
+		}
+		if got := z.monsters[id].hurtBy[1]; got != total {
+			t.Errorf("his share of the kill is %d, want %d", got, total)
+		}
 	})
+}
+
+func TestTheCleaveTakesThePackInFront(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		c.Combat.Spread, c.Combat.CritPerAgility = 0, 0 // the numbers below are then exact
+		for k, m := range c.Monsters {
+			m.HP, m.Attack, m.Passive, m.Sight = 1_000_000, 1, true, 0
+			c.Monsters[k] = m
+		}
+	})
+	var ids []int64
+	z.do(func() {
+		for id := range z.monsters {
+			ids = append(ids, id)
+		}
+	})
+	if len(ids) < 5 {
+		t.Fatalf("the map has %d monsters, want five for this", len(ids))
+	}
+	p, out := hero(z, 1, "monkey_king", Vec{30, 20})
+	armed(z, p, "pole_1") // reach 3.0: three in front, one behind, one too far
+	var at Vec
+	z.do(func() {
+		at = p.Pos
+		for _, m := range z.monsters { // everything else well out of the way
+			m.Pos = Vec{at.X - 60, at.Y - 60}
+		}
+	})
+	front := []Vec{{at.X + 2.4, at.Y}, {at.X + 2.0, at.Y + 1.2}, {at.X + 2.0, at.Y - 1.2}}
+	behind, beyond := Vec{at.X - 2.4, at.Y}, Vec{at.X + 3.6, at.Y}
+	for i, v := range front {
+		z.do(func() { z.monsters[ids[i]].Pos = v })
+	}
+	z.do(func() {
+		z.monsters[ids[3]].Pos = behind
+		z.monsters[ids[4]].Pos = beyond
+		p.Info.Level = 10
+		p.derive(z.game)
+		p.MP = p.MaxMP
+		p.target = ids[0] // so the arc points straight ahead
+	})
+	before := map[int64]int{}
+	z.do(func() {
+		for _, id := range ids[:5] {
+			before[id] = z.monsters[id].HP
+		}
+	})
+	z.Cast(1, "reaping_arc", 0)
+	until(t, "the arc", func() bool { return out.count("skill") > 0 })
+	sk, _ := out.latest("skill").(protocol.Skill)
+	if len(sk.Hits) != 3 {
+		t.Fatalf("%d monsters were hit, want the three in front", len(sk.Hits))
+	}
+	z.do(func() {
+		for i, id := range ids[:5] {
+			lost := before[id] - z.monsters[id].HP
+			switch {
+			case i < 3 && lost <= 0:
+				t.Errorf("the monster at %v in the arc took nothing", front[i])
+			case i >= 3 && lost != 0:
+				t.Errorf("the monster %d outside the arc took %d", i, lost)
+			}
+		}
+	})
+}
+
+func TestTheCleaveCostsManaAndWaitsItsTurn(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		for k, m := range c.Monsters {
+			m.HP, m.Attack, m.Passive, m.Sight = 1_000_000, 1, true, 0
+			c.Monsters[k] = m
+		}
+	})
+	id, spot := dummy(t, z)
+	p, out := hero(z, 1, "monkey_king", near(z, spot, 1.0))
+	armed(z, p, "pole_3")
+	z.do(func() {
+		p.Info.Level = 10
+		p.derive(z.game)
+		p.MP = p.MaxMP
+		p.target = id
+	})
+	z.Cast(1, "reaping_arc", 0)
+	until(t, "the arc", func() bool { return out.count("skill") > 0 })
+	n := out.count("skill")
+	z.Cast(1, "reaping_arc", 0) // still cooling down
+	time.Sleep(200 * time.Millisecond)
+	if out.count("skill") != n {
+		t.Error("cleaved inside the cooldown")
+	}
+	z.do(func() { p.MP, p.castAt, p.swingAt, p.ready = 0, time.Time{}, time.Time{}, map[string]time.Time{} })
+	z.Cast(1, "reaping_arc", 0)
+	time.Sleep(200 * time.Millisecond)
+	if out.count("skill") != n {
+		t.Error("cleaved without mana")
+	}
+}
+
+func TestTheCleaveHitsSofterThanTheJab(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		c.Combat.Spread, c.Combat.CritPerAgility = 0, 0
+		for k, m := range c.Monsters {
+			m.HP, m.Attack, m.Passive, m.Sight = 1_000_000, 1, true, 0
+			c.Monsters[k] = m
+		}
+	})
+	id, spot := dummy(t, z)
+	p, out := hero(z, 1, "monkey_king", near(z, spot, 1.0))
+	armed(z, p, "pole_3")
+	z.do(func() {
+		p.Info.Level = 10
+		p.derive(z.game)
+		p.MP = p.MaxMP
+	})
+	z.Cast(1, "staff_jab", id)
+	until(t, "the jab", func() bool { return out.count("skill") > 0 })
+	jab, _ := out.latest("skill").(protocol.Skill)
+	z.do(func() {
+		p.MP, p.castAt, p.swingAt, p.target, p.ready = p.MaxMP, time.Time{}, time.Time{}, id, map[string]time.Time{}
+	})
+	z.Cast(1, "reaping_arc", 0)
+	until(t, "the arc", func() bool { return out.count("skill") == 2 })
+	arc, _ := out.latest("skill").(protocol.Skill)
+	if len(arc.Hits) == 0 || len(jab.Hits) == 0 {
+		t.Fatal("nothing was hit")
+	}
+	if arc.Hits[0].Damage >= jab.Hits[0].Damage {
+		t.Errorf("the cleave hits for %d, the jab for %d: the cleave must be softer on each target",
+			arc.Hits[0].Damage, jab.Hits[0].Damage)
+	}
 }
 
 func TestManaAndCooldownStillHold(t *testing.T) {

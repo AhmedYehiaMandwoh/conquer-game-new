@@ -28,6 +28,7 @@ static func allowed(kind: String) -> Array:
 
 
 ## Even appearances are men, odd ones are women. A staff that has grown is a different drawing.
+## A class whose atlas has not been rendered yet wears the warrior's body, so it can be played first.
 static func model(kind: String, appearance: int, helm := false, reach := 0.0) -> String:
 	var k: String = kind if kind in CLASSES else CLASSES[0]
 	var look := appearance
@@ -37,6 +38,8 @@ static func model(kind: String, appearance: int, helm := false, reach := 0.0) ->
 	var name := "%s_%s%s" % [k, "f" if look % 2 else "m", "_helm" if helm and k == "warrior" else ""]
 	if kind == "monkey_king" and reach >= LONG_REACH:
 		name += "_long"
+	if not FileAccess.file_exists("res://assets/characters/%s.json" % name):
+		return "warrior_f" if appearance % 2 else "warrior_m"
 	return name
 
 

@@ -115,13 +115,10 @@ func (z *Zone) fight(u *unit, now time.Time) {
 func (z *Zone) swing(u, v *unit, now time.Time) {
 	h := z.harm(u, v, 1, now)
 	u.swingAt = now.Add(u.interval)
-	a := protocol.Attack{ID: u.Info.ID, Target: h.ID, Damage: h.Damage, Crit: h.Crit, HP: h.HP, MS: int(u.interval / time.Millisecond)}
+	z.broadcast(0, "attack", protocol.Attack{ID: u.Info.ID, Target: h.ID, Damage: h.Damage, Crit: h.Crit, HP: h.HP, MS: int(u.interval / time.Millisecond)})
 	if p := z.players[u.Info.ID]; p != nil {
-		if a.Hits = z.cloneStrikes(p, v, h, now, nil); len(a.Hits) > 0 {
-			a.HP = v.HP
-		}
+		z.queueCopies(p, v, h, now)
 	}
-	z.broadcast(0, "attack", a)
 	z.settle(u, v, now)
 }
 

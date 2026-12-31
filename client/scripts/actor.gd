@@ -51,7 +51,6 @@ var _drawn := Vector2.ZERO
 var _combo := 0  ## which blow of the combo came last
 var _swung := -100000
 var reach := 0.0  ## how far his weapon reaches, as the server last said
-var _ghosts: Array[AnimatedSprite2D] = []  ## copies of the Monkey King, drawn but not simulated
 
 signal stepped
 signal landed
@@ -283,22 +282,15 @@ func set_reach(r: float) -> void:
 		_show()
 
 
-## Copies of him that strike when he strikes. They are drawn, not simulated: the server owns their damage.
-func set_clones(n: int) -> void:
-	for g: AnimatedSprite2D in _ghosts:
-		g.queue_free()
-	_ghosts.clear()
-	var ring := [Vector2(1.1, 0.2), Vector2(-0.4, 1.1), Vector2(-1.1, -0.2), Vector2(0.4, -1.1)]
-	for i in mini(n, ring.size()):
-		var g := AnimatedSprite2D.new()
-		g.centered = false
-		g.sprite_frames = _sprite.sprite_frames
-		g.offset = _sprite.offset
-		g.position = Iso.to_screen(ring[i])
-		g.modulate = Color(1.0, 0.86, 0.5, 0.55)
-		g.z_index = -1
-		add_child(g)
-		_ghosts.append(g)
+## One sweep through everything in front. The atlas is the manifest: if it has no cleave of its own,
+## the turn every staff already has stands in for it.
+func cleave(seconds: float) -> float:
+	_path.clear()
+	var kind := "cleave" if _sprite.sprite_frames.has_animation("cleave_0") else "attack2"
+	var length := _perform(kind, seconds, true)
+	_combo = 1
+	_swung = Time.get_ticks_msec()
+	return length * 0.45
 
 
 ## The staff slam in two parts. The wind-up (rising onto the staff) fills the server's
@@ -416,12 +408,6 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	_angle = rotate_toward(_angle, _heading, TURN_SPEED * delta)
 	_show()
-	for g: AnimatedSprite2D in _ghosts:  # the copies breathe, walk and swing with him
-		g.sprite_frames = _sprite.sprite_frames
-		g.animation = _sprite.animation
-		g.frame = _sprite.frame
-		g.offset = _sprite.offset
-		g.visible = is_alive()
 	var up := height()
 	var small := 1.0 - 0.4 * minf(1.0, up / 150.0)  # the higher, the smaller and fainter the shadow below
 	_shadow.transform = Transform2D(SHADOW.x * small, SHADOW.y * small, Vector2.ZERO)

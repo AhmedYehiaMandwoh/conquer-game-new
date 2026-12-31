@@ -184,6 +184,9 @@ func _on_message(kind: String, data: Variant) -> void:
 		"clones":
 			if _world:
 				_world.clones(data)
+		"copy":
+			if _world:
+				_world.copy(data)
 		"mark":
 			if _world:
 				_world.mark(data)

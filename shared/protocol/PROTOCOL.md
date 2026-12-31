@@ -39,14 +39,15 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `auth_ok` | `token`, `characters[]` |
 | `world_enter` | `self_id`, `stats`, `map` (without spawn data), `entities[]`, `drops[]`, `bag`, `quests`, `catalog` (`items`, `skills`, `quests`, `rules`) |
 | `spawn` | entity: character fields, `hp`, `max_hp`, `x`, `y`, `speed`, optional `path`; players add `gait` (`walk`, `run`, `jump`), `air_ms` while leaping, `helm`, `guild` and `reach` (tiles their weapon reaches), monsters `monster` and `boss`, townspeople `npc`; only players have positive ids. Replaces any entity with the same id |
-| `attack` | one swing and its outcome: `id`, `target`, `damage`, `crit`, `hp` left, `ms` until the next swing, and `hits[]` for the copies that struck with him (`id` of the target, `by` the copy, `damage`, `hp`) |
+| `attack` | one swing and its outcome: `id`, `target`, `damage`, `crit`, `hp` left, `ms` until the next swing |
 | `jump` | `id`, `from`, `to`, `ms` in the air |
-| `skill` | `id`, `skill`, `target`, `at`, optional `leap`, `hits[]` (`id`, `damage`, `crit`, `hp`, and `by` when a copy struck), `ms` |
+| `skill` | `id`, `skill`, `target`, `at`, optional `leap`, `hits[]` (`id`, `damage`, `crit`, `hp`), `ms` |
 | `stamina` | the owner's breath: `value`, `max`, `spent` (walks until it recovers). Not sent while disabled in `game.json` |
 | `cooldown` | `skill` (`potion` for potions), `ms` |
 | `buffs` | the owner's running effects: `[{skill, ms}]` |
 | `stance` | how far that player's weapon reaches now: `id`, `reach` in tiles. Sent when it changes |
 | `clones` | the copies striking with that player: `id`, `n`, `ms` left. Sent when the number changes |
+| `copy` | one copy's blow, a stagger after the player's own: `id` (the player), `by` (the copy), `target`, `damage`, `hp` left. The copies feed his share of the kill |
 | `mark` | a blow that has not landed yet: `id`, `by`, `kind` (`circle`), `at`, `radius`, `ms` until it lands. `ms` 0 takes the warning away, which is how a cancelled wind-up is told |
 | `drop`, `drop_gone`, `got` | something on the ground: `id`, `item` or `gold`, `n`, `x`, `y`, `owner` |
 | `bag` | `gold`, `slots[]`, `gear` |

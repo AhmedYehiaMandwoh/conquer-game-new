@@ -61,6 +61,7 @@ type Zone struct {
 	lastID   int64 // monsters and townsfolk use negative ids
 	lastDrop int64
 	lastMark int64               // warnings of blows that have not landed yet
+	copies   []copyBlow          // the copies' blows that have not landed yet
 	direct   func(now time.Time) // steers an arena, nil in the open world
 }
 
@@ -125,6 +126,7 @@ func (z *Zone) step(last *time.Time) {
 		z.stroll(n, now)
 	}
 	z.sweepDrops(now)
+	z.landCopies(now)
 	for _, p := range z.players {
 		moving := len(p.path) > 0
 		p.advance(dt)
