@@ -77,6 +77,20 @@ func _touch_down(a: Actor) -> void:
 	_sorted.add_child(d)
 
 
+## Places something on the ground, under everyone's feet.
+func add_below(n: Node2D) -> void:
+	add_child(n)
+	move_child(n, _sorted.get_index())
+
+
+func add_sorted(n: Node2D) -> void:
+	_sorted.add_child(n)
+
+
+func effect(kind: String, at: Vector2, radius: float, follow: Node2D = null) -> void:
+	_air.add_child(Fx.make(kind, at, radius, Vector2.RIGHT, follow))
+
+
 func despawn(id: int) -> void:
 	if id == target_id:
 		target_id = 0
@@ -596,4 +610,4 @@ func _mood(delta: float) -> void:
 	_calm = maxf(0.0, _calm - delta)
 	var t := me().tile
 	var city := t.x < 52.0 and t.y < 52.0
-	Sound.music("battle" if _calm > 0.0 else "city" if city else "field", true)
+	Sound.music("battle" if _calm > 0.0 or map.get("instance", false) else "city" if city else "field", true)

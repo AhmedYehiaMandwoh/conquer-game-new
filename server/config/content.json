@@ -297,6 +297,14 @@
    "text": "",
    "hp": 50,
    "mp": 60
+  },
+  "star_iron": {
+   "name": "Star Iron",
+   "slot": "material",
+   "price": 60,
+   "level": 1,
+   "text": "Fallen metal, still warm. Smith Garo tempers weapons with it.",
+   "stack": 99
   }
  },
  "skills": {
@@ -815,7 +823,8 @@
      "blades_2",
      "blades_3"
     ],
-    "lines": []
+    "lines": [],
+    "forge": true
    },
    {
     "id": "tailor",
@@ -975,7 +984,7 @@
     ],
     "wander": 4,
     "lines": [
-     "The portal? It has been asleep for years."
+     "The portal is awake again! Warden Idris lets challengers through, alone or with friends."
     ]
    },
    {
@@ -994,6 +1003,64 @@
     "lines": [
      "Watch your step near the water."
     ]
+   },
+   {
+    "id": "trial_keeper",
+    "name": "Warden Idris",
+    "title": "Co-Solo Trial",
+    "role": "trial",
+    "model": "guard",
+    "x": 43.5,
+    "y": 31.5,
+    "face": [
+     -1,
+     0
+    ],
+    "lines": [
+     "The court beyond the portal tests anyone, alone or together."
+    ]
+   }
+  ]
+ },
+ "forge": {
+  "item": "star_iron",
+  "attack": 0.04,
+  "steps": [
+   {
+    "n": 2,
+    "gold": 60
+   },
+   {
+    "n": 3,
+    "gold": 120
+   },
+   {
+    "n": 4,
+    "gold": 220
+   },
+   {
+    "n": 6,
+    "gold": 380
+   },
+   {
+    "n": 8,
+    "gold": 600
+   },
+   {
+    "n": 10,
+    "gold": 900
+   },
+   {
+    "n": 13,
+    "gold": 1300
+   },
+   {
+    "n": 16,
+    "gold": 1800
+   },
+   {
+    "n": 20,
+    "gold": 2500
    }
   ]
  }

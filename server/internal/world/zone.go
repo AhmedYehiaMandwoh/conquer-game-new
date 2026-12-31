@@ -34,6 +34,13 @@ func (z *Zone) snapshot(p *Player) Snapshot {
 	if p.air > 0 && len(p.path) > 0 {
 		s.Pos = p.path[0] // never store a spot above a roof
 	}
+	if p.home != nil { // visiting an arena
+		s.MapID, s.Pos = p.home.Map, p.home.Pos
+		if !p.alive() {
+			s.HP, s.MP = p.MaxHP, p.MaxMP
+		}
+		return s
+	}
 	if !p.alive() { // leaving while fallen counts as reviving
 		s.Pos, s.HP, s.MP = z.Map.Spawn, p.MaxHP, p.MaxMP
 	}
@@ -53,6 +60,7 @@ type Zone struct {
 	drops    map[int64]*drop
 	lastID   int64 // monsters and townsfolk use negative ids
 	lastDrop int64
+	direct   func(now time.Time) // steers an arena, nil in the open world
 }
 
 func NewZone(m *Map, game *config.Game, onSave func([]Snapshot)) (*Zone, error) {
@@ -61,10 +69,14 @@ func NewZone(m *Map, game *config.Game, onSave func([]Snapshot)) (*Zone, error) 
 			return nil, fmt.Errorf("map %s: bad monster spawn %+v", m.ID, s)
 		}
 	}
-	z := &Zone{Map: m, game: game, onSave: onSave, inbox: make(chan func(), 256), stopped: make(chan struct{}),
-		players: map[int64]*Player{}, monsters: map[int64]*monster{}, npcs: map[int64]*npc{}, drops: map[int64]*drop{}}
+	z := newZone(m, game, onSave)
 	z.populate()
 	return z, z.settleTown()
+}
+
+func newZone(m *Map, game *config.Game, onSave func([]Snapshot)) *Zone {
+	return &Zone{Map: m, game: game, onSave: onSave, inbox: make(chan func(), 256), stopped: make(chan struct{}),
+		players: map[int64]*Player{}, monsters: map[int64]*monster{}, npcs: map[int64]*npc{}, drops: map[int64]*drop{}}
 }
 
 func (z *Zone) Run(ctx context.Context) {
@@ -122,6 +134,9 @@ func (z *Zone) step(last *time.Time) {
 		z.run(p, now)
 		z.regenerate(p, now)
 	}
+	if z.direct != nil {
+		z.direct(now)
+	}
 }
 
 // do runs f on the zone goroutine and waits. It reports false once the zone stopped.
@@ -157,6 +172,7 @@ func (z *Zone) Join(p *Player) bool {
 		id := p.Info.ID
 		p.breath = z.game.Movement.Stamina.Max
 		p.derive(z.game)
+		p.Own.collectOwed(&z.game.Content)
 		z.players[id] = p
 		msg := protocol.WorldEnter{SelfID: id, Stats: p.stats(&z.game.Combat), Map: z.Map,
 			Bag: p.Own.view(), Quests: p.Own.quests(), Catalog: z.game.Content.Catalog(&z.game.Combat)}
@@ -178,6 +194,7 @@ func (z *Zone) Join(p *Player) bool {
 		if z.game.Movement.Stamina.Enabled {
 			z.showBreath(p, time.Now())
 		}
+		p.resume(time.Now())
 		z.broadcast(id, "spawn", p.entity())
 	})
 }

@@ -4,6 +4,7 @@ extends Node
 ## --tour=play     a new character: jump, shop, map, fight, quest, chat, windows
 ## --tour=skills   next to the training dummies: every learned skill
 ## --tour=move     walking, running, breath, jumps, clicks on the interface, walls and awnings
+## --tour=trial:solo, trial:lead, trial:join, trial:fail    the Co-Solo Trial from the keeper to the smith
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
 
@@ -51,6 +52,8 @@ func begin() -> void:
 		await _skills()
 	elif what == "move":
 		await _move()
+	elif what.begins_with("trial:"):
+		await _trial(what.substr(6))
 	elif what == "combo":
 		await _blows()
 	elif what.begins_with("hunt:"):
@@ -515,6 +518,122 @@ func _rest_after(to: Vector2, next: Vector2) -> float:
 		for i in 9:
 			await get_tree().process_frame
 	return (Time.get_ticks_msec() - from) / 1000.0
+
+
+func t() -> Trial:
+	return main._trial
+
+
+func _trial(part: String) -> void:
+	check("walk to the portal", await travel(Vector2(41.8, 31.6), 45.0))
+	await wait(0.6)
+	var keeper := npc("trial")
+	await click_world(keeper.position + Vector2(0, -80))
+	check("the warden opens the board", await until(func() -> bool: return t().board.visible, 8.0))
+	await wait(0.3)
+	await shot("t1_board")
+	var gold := int(s().bag.gold)
+	var gear := str(s().bag.gear)
+	match part:
+		"solo", "fail":
+			await click(middle(find_button(t().board, "Solo")))
+		"lead":
+			await click(middle(find_button(t().board, "Co-op (2-3 players)")))
+			check("a companion joins", await until(func() -> bool: return find_button(t().board, "Start") != null, 60.0))
+			await wait(0.4)
+			await shot("t2_group")
+			await click(middle(find_button(t().board, "Start")))
+		"join":
+			check("a group is waiting", await until(func() -> bool: return find_button(t().board, "Join") != null, 60.0))
+			await click(middle(find_button(t().board, "Join")))
+	check("the arena opens", await until(func() -> bool: return t().inside() and w().map.id == "trial_court", 30.0))
+	await wait(1.0)
+	await shot("t3_lobby")
+	if part == "fail":
+		check("defeat", await until(func() -> bool: return t().state.get("state", "") == "failed", 290.0))
+		await shot("t4_defeat")
+		check("back in the city", await until(func() -> bool: return w().map.id == "twin_city" and t().board != null and t().board.visible, 12.0))
+		await wait(0.6)
+		await shot("t5_again")
+		check("nothing was lost", int(s().bag.gold) == gold and str(s().bag.gear) == gear and float(s().stats.hp) == float(s().stats.max_hp))
+		await click(middle(find_button(t().board, "Try again")))
+		check("try again starts anew", await until(func() -> bool: return t().inside() and t().state.get("state", "") == "lobby", 10.0))
+		await wait(1.0)
+		await click(middle(find_button(t().view, "Leave trial")))
+		check("leaving works", await until(func() -> bool: return w().map.id == "twin_city", 6.0))
+		return
+	var seen := {}
+	var jumped := 0
+	var pictures := {}
+	var frames := _frames.size()
+	var end := Time.get_ticks_msec() + 330000
+	while Time.get_ticks_msec() < end and t().inside() and t().state.get("state", "") not in ["rewards", "failed", "return"]:
+		var st := String(t().state.get("state", ""))
+		seen[st] = true
+		var me := w().me()
+		if not pictures.has(st) and st in ["wave1", "wave2", "miniboss"] and w().actors.values().any(func(a: Actor) -> bool: return a.is_monster() and a.is_alive() and a.tile.distance_to(me.tile) < 4.0):
+			pictures[st] = true
+			await shot("t4_" + st)
+		var danger: TrialMark = null
+		for m: TrialMark in t()._marks.values():
+			if is_instance_valid(m) and m._age > 0.35 and Geometry2D.is_point_in_polygon(me.position - m.position, m.shape(1.1)):
+				danger = m
+		if danger:
+			if not pictures.has("mark " + st):
+				pictures["mark " + st] = true
+				await shot("t5_mark_" + st)
+			var way := (me.tile - Vector2(20, 20)).normalized().rotated(randf_range(1.8, 4.4)) * 5.0
+			_ctrl = true
+			await click_world(Iso.to_screen(me.tile + way))
+			_ctrl = false
+			if await until(func() -> bool: return w().me().is_flying(), 0.4):
+				jumped += 1
+				await until(func() -> bool: return not w().me().is_flying(), 1.5)
+			continue
+		if float(s().stats.hp) < float(s().stats.max_hp) * 0.45:
+			await key(KEY_F1)
+		var target: Actor = w().actors.get(w().target_id)
+		if target == null or not target.is_alive() or target.has_meta("dead"):
+			var best: Actor
+			for a: Actor in w().actors.values():
+				if a.is_monster() and a.is_alive() and not a.has_meta("dead") and (best == null or a.tile.distance_to(me.tile) < best.tile.distance_to(me.tile)):
+					best = a
+			if best:
+				var at := best.position + Vector2(0, -50)
+				if Rect2(Vector2(330, 130), Vector2(1250, 740)).has_point(get_viewport().canvas_transform * at):
+					await click_world(at)
+				else:
+					w().request_attack(best)
+		elif randf() < 0.3:
+			await key([KEY_1, KEY_2, KEY_4][randi() % 3])
+		await wait(0.2)
+	var used := _frames.slice(frames)
+	used.sort()
+	print("TRIAL states %s, jumps %d, median frame %.1f ms, worst 1%% %.1f ms" % [seen.keys(), jumped, used[used.size() / 2] * 1000.0, used[int(used.size() * 0.99)] * 1000.0])
+	check("every stage was played", seen.has("wave1") and seen.has("wave2") and seen.has("miniboss"))
+	check("jumped out of marks", jumped > 0)
+	check("victory", await until(func() -> bool: return t().view != null and t().view._result != null and t().state.state == "rewards", 6.0))
+	await wait(0.8)
+	await shot("t6_reward")
+	check("gold arrived", int(s().bag.gold) > gold)
+	check("star iron arrived", s().amount("star_iron") >= 2)
+	var home := find_button(t().view, "Return to Twin City")
+	if home:
+		await click(middle(home))
+	check("back in the city", await until(func() -> bool: return w().map.id == "twin_city", 6.0))
+	await wait(1.0)
+	await shot("t7_home")
+	check("walk to the smith", await travel(Vector2(32.0, 43.4), 40.0))
+	await wait(0.4)
+	await click_world(npc("shop", "Weapons").position + Vector2(0, -80))
+	check("the smith tempers", await until(func() -> bool: return hud().windows.is_open("shop") and find_button(hud().windows._win.shop, "Temper") != null, 8.0))
+	await wait(0.4)
+	await shot("t8_smith")
+	var attack := int(s().stats.attack)
+	await click(middle(find_button(hud().windows._win.shop, "Temper")))
+	check("the weapon got better", await until(func() -> bool: return int(s().bag.get("forge", 0)) == 1 and int(s().stats.attack) > attack, 3.0))
+	await wait(0.4)
+	await shot("t9_tempered")
 
 
 func anim_now(a: Actor) -> String:

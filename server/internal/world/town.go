@@ -112,7 +112,7 @@ func (z *Zone) run(p *Player, now time.Time) {
 func (z *Zone) greet(p *Player, n *npc, now time.Time) {
 	z.halt(&n.unit)
 	n.next = now.Add(12 * time.Second) // stays to listen
-	p.Out.Send("dialog", protocol.Dialog{ID: n.Info.ID, Lines: n.def.Lines, Shop: n.def.Shop})
+	p.Out.Send("dialog", protocol.Dialog{ID: n.Info.ID, Lines: n.def.Lines, Shop: n.def.Shop, Forge: n.def.Forge})
 }
 
 func (z *Zone) quest(id string) (int, *config.Quest) {

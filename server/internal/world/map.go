@@ -40,6 +40,8 @@ type Map struct {
 	Objects []Object           `json:"objects"`
 	// Spawns stay on the server; build moves them out of the client's copy.
 	Spawns []Spawn `json:"spawns,omitempty"`
+	// Instance maps are copied for each party instead of being part of the open world.
+	Instance bool `json:"instance,omitempty"`
 
 	spawns []Spawn
 

@@ -208,11 +208,26 @@ def gear():
         p.use_smooth = False
 
 
+def ore():
+    """A lump of fallen iron with glowing crystal points."""
+    import random
+    r = random.Random(7)
+    rock, glow = material("rock", "4a4f5c", .7, .42, .8, 14, .8), material("glow", "f06a10", .1, .2, .2, 20, .1)
+    glow.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (1, .16, .01, 1)
+    glow.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = .55
+    bump = lambda a, b: 1 + .16 * math.sin(a * 3 + b * 2) + .1 * math.sin(a * 5 - b * 4)
+    grid("lump", lambda u, v: V((math.sin(u * 6.28318) * math.sin(v * 3.1416) * .42, -math.cos(u * 6.28318) * math.sin(v * 3.1416) * .36, .3 - math.cos(v * 3.1416) * .28)) * bump(u * 6.28318, v * 3.1416), 14, 9, rock, closed=True)
+    for x, z, h, lean in ((-.16, .42, .5, -.3), (.05, .48, .66, .05), (.22, .38, .44, .42), (-.02, .3, .4, -.05)):
+        w = .1 + h * .05
+        o = lathe([(0, .001), (0, w), (h * .7, w * .8), (h, .001)], glow, 6)
+        o.location, o.rotation_euler = (x, -.12 - r.random() * .1, z - .12), (.25, lean, 0)
+
+
 ICONS = {f"{k}_{i + 1}": (lambda k=k, i=i: weapon(k, i)) for k in ("glaive", "staff", "bow", "blades") for i in range(3)}
 ICONS |= {"helmet_iron": lambda: helmet(False), "helmet_plumed": lambda: helmet(True), "armor_padded": lambda: torso(False), "armor_scale": lambda: torso(True),
           "boots_hide": lambda: boots(False), "boots_wind": lambda: boots(True), "ring_bone": lambda: band("bone"), "ring_jade": lambda: band("jade"), "ring_ember": lambda: band("ember"),
           "necklace_fang": lambda: necklace(False), "necklace_jade": lambda: necklace(True), "potion_hp": lambda: potion("c8141c", False), "potion_mp": lambda: potion("1c58d8", False),
-          "potion_hp2": lambda: potion("e0301c", True), "potion_mp2": lambda: potion("2a7af0", True), "gold": coins,
+          "potion_hp2": lambda: potion("e0301c", True), "potion_mp2": lambda: potion("2a7af0", True), "gold": coins, "star_iron": ore,
           "menu_character": lambda: helmet(False, "d8a038"), "menu_skills": lambda: scroll(3, False), "menu_inventory": bag, "menu_quest": scroll, "menu_guild": banner, "menu_system": gear}
 for name in only or ICONS:
     human.reset()

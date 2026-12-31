@@ -8,4 +8,9 @@
 - [ ] **6 Polish**: performance, security review (music, sound and skill effects work)
 - [ ] **7 Release**: installer, release checklist
 
+0.4.0 adds running, safer jumps, the Co-Solo Trial (`docs/TRIAL.md`) and weapon tempering.
+
+Known gaps in 0.4.0: joining a group and leaving a retried trial through the real client were fixed after they failed,
+but have not been played again; the full client tours of 0.3.0 were not repeated with the trial in place.
+
 Reconnection (milestone 4) and the Windows export (milestone 7) already work.

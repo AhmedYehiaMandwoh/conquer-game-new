@@ -13,11 +13,13 @@ var _login: LoginScreen
 var _characters: CharacterScreen
 var _ui := CanvasLayer.new()
 var _root := Control.new()
+var _trial := Trial.new()
 var _notice := UiSkin.label("", 14, Color("ffd97a"))
 
 
 func _ready() -> void:
 	add_child(_ui)
+	add_child(_trial)
 	_root.theme = UiSkin.build()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,6 +111,9 @@ func _on_message(kind: String, data: Variant) -> void:
 				_characters.signed_out.connect(func() -> void: Net.send("logout"))
 			_characters.show_characters(data.characters)
 		"world_enter":
+			var lines: Array[Dictionary] = []
+			if _hud:
+				lines = _hud._lines  # the way into an arena keeps the talk
 			_clear()
 			_character = int(data.self_id)
 			_world = World.new()
@@ -120,7 +125,9 @@ func _on_message(kind: String, data: Variant) -> void:
 			_world.setup(data)
 			_hud = Hud.new()
 			_full(_hud)
+			_hud._lines = lines
 			_hud.setup(_world, _session)
+			_trial.attach(_world, _hud)
 			Net.send("guild", {"action": "info"})
 			_hud.leave_requested.connect(func() -> void:
 				_character = 0
@@ -142,7 +149,7 @@ func _on_message(kind: String, data: Variant) -> void:
 		"die":
 			if _world:
 				_world.die(int(data.id))
-				if int(data.id) == _world.self_id:
+				if int(data.id) == _world.self_id and not _trial.inside():
 					_hud.fallen()
 		"health":
 			if _world:
@@ -188,7 +195,7 @@ func _on_message(kind: String, data: Variant) -> void:
 				Sound.any("coin")
 				_hud.say("system", "%s %d %s for %d gold." % ["Bought" if int(data.n) > 0 else "Sold", absi(int(data.n)), _session.item(data.item).name, absi(int(data.gold))])
 		"dialog":
-			if _hud:
+			if _hud and not _trial.greeted(data):
 				_hud.windows.dialog(data)
 		"quest_done":
 			if _hud:
@@ -200,6 +207,13 @@ func _on_message(kind: String, data: Variant) -> void:
 		"guild_invite":
 			if _hud:
 				_hud.windows.invited(data)
+		"tempered":
+			if _hud:
+				Sound.any("clash", 0.0, -3.0)
+				_world.effect("aura", _world.me().position, 1.5, _world.me())
+				_hud.say("system", "Your weapon is now tempered +%d." % int(data.level))
+		"trial", "trial_board", "trial_mark", "trial_blow", "trial_calm", "trial_roar", "trial_over":
+			_trial.receive(kind, data)
 		"kicked":
 			_final_notice = data.message
 		"error":

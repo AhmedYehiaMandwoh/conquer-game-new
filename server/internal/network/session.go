@@ -40,7 +40,9 @@ type session struct {
 	character int64
 	name      string
 	talk      bucket
-	zone      *world.Zone
+
+	place sync.Mutex // guards zone: a trial moves players from other goroutines
+	zone  *world.Zone
 }
 
 // Send queues a frame. A client too slow to drain its queue is dropped.
@@ -175,8 +177,8 @@ func (s *session) handle(m protocol.Envelope) {
 		}
 		s.kick("logout", "Signed out.")
 	case "move", "run", "jump", "attack", "cast", "revive", "spend", "talk", "pickup", "use", "discard", "unequip", "swap",
-		"buy", "sell", "quest_accept", "quest_finish", "chat", "guild":
-		if s.zone == nil {
+		"buy", "sell", "temper", "quest_accept", "quest_finish", "chat", "guild", "trial":
+		if s.here() == nil {
 			s.fail("state", "Not in the world.")
 			return
 		}
@@ -191,69 +193,77 @@ func (s *session) play(m protocol.Envelope) {
 	switch m.Type {
 	case "move":
 		if r, ok := decode[protocol.MoveRequest](s, m); ok {
-			s.zone.Move(s.character, world.Vec{X: r.X, Y: r.Y})
+			s.here().Move(s.character, world.Vec{X: r.X, Y: r.Y})
 		}
 	case "run":
 		if r, ok := decode[protocol.RunRequest](s, m); ok {
-			s.zone.Hurry(s.character, r.On)
+			s.here().Hurry(s.character, r.On)
 		}
 	case "attack":
 		if r, ok := decode[protocol.AttackRequest](s, m); ok {
-			s.zone.Attack(s.character, r.ID)
+			s.here().Attack(s.character, r.ID)
 		}
 	case "spend":
 		if r, ok := decode[protocol.SpendRequest](s, m); ok {
-			s.zone.Spend(s.character, r.Attribute)
+			s.here().Spend(s.character, r.Attribute)
 		}
 	case "revive":
-		s.zone.Revive(s.character)
+		s.here().Revive(s.character)
 	case "jump":
 		if r, ok := decode[protocol.MoveRequest](s, m); ok {
-			s.zone.Jump(s.character, world.Vec{X: r.X, Y: r.Y})
+			s.here().Jump(s.character, world.Vec{X: r.X, Y: r.Y})
 		}
 	case "cast":
 		if r, ok := decode[protocol.CastRequest](s, m); ok {
-			s.zone.Cast(s.character, r.Skill, r.Target)
+			s.here().Cast(s.character, r.Skill, r.Target)
 		}
 	case "talk":
 		if r, ok := decode[protocol.AttackRequest](s, m); ok {
-			s.zone.Talk(s.character, r.ID)
+			s.here().Talk(s.character, r.ID)
 		}
 	case "pickup":
 		if r, ok := decode[protocol.AttackRequest](s, m); ok {
-			s.zone.Pickup(s.character, r.ID)
+			s.here().Pickup(s.character, r.ID)
 		}
 	case "use":
 		if r, ok := decode[protocol.SlotRequest](s, m); ok {
-			s.zone.Use(s.character, r.Slot)
+			s.here().Use(s.character, r.Slot)
 		}
 	case "discard":
 		if r, ok := decode[protocol.SlotRequest](s, m); ok {
-			s.zone.Discard(s.character, r.Slot)
+			s.here().Discard(s.character, r.Slot)
 		}
 	case "unequip":
 		if r, ok := decode[protocol.UnequipRequest](s, m); ok {
-			s.zone.Unequip(s.character, r.Gear)
+			s.here().Unequip(s.character, r.Gear)
 		}
 	case "swap":
 		if r, ok := decode[protocol.SwapRequest](s, m); ok {
-			s.zone.Swap(s.character, r.From, r.To)
+			s.here().Swap(s.character, r.From, r.To)
 		}
 	case "buy":
 		if r, ok := decode[protocol.TradeRequest](s, m); ok {
-			s.zone.Buy(s.character, r.NPC, r.Item, r.N)
+			s.here().Buy(s.character, r.NPC, r.Item, r.N)
 		}
 	case "sell":
 		if r, ok := decode[protocol.TradeRequest](s, m); ok {
-			s.zone.Sell(s.character, r.NPC, r.Slot, r.N)
+			s.here().Sell(s.character, r.NPC, r.Slot, r.N)
+		}
+	case "temper":
+		if r, ok := decode[protocol.TradeRequest](s, m); ok {
+			s.here().Temper(s.character, r.NPC)
+		}
+	case "trial":
+		if r, ok := decode[protocol.TrialRequest](s, m); ok && s.srv.trials != nil {
+			s.srv.trials.Handle(s, r)
 		}
 	case "quest_accept":
 		if r, ok := decode[protocol.QuestRequest](s, m); ok {
-			s.zone.AcceptQuest(s.character, r.ID)
+			s.here().AcceptQuest(s.character, r.ID)
 		}
 	case "quest_finish":
 		if r, ok := decode[protocol.QuestRequest](s, m); ok {
-			s.zone.FinishQuest(s.character, r.ID)
+			s.here().FinishQuest(s.character, r.ID)
 		}
 	case "chat":
 		s.chat(m)
@@ -396,7 +406,7 @@ func (s *session) enter(m protocol.Envelope) {
 	if !ok {
 		return
 	}
-	if s.zone != nil {
+	if s.here() != nil {
 		s.fail("state", "Already in the world.")
 		return
 	}
@@ -435,7 +445,10 @@ func (s *session) enter(m protocol.Envelope) {
 	}
 	p.Guild = world.Guild{ID: g.ID, Name: g.Name}
 	if z.Join(p) {
-		s.zone, s.character, s.name = z, c.ID, c.Name
+		s.character, s.name = c.ID, c.Name
+		s.place.Lock()
+		s.zone = z
+		s.place.Unlock()
 		s.srv.mu.Lock()
 		s.srv.playing[c.ID] = s
 		s.srv.mu.Unlock()
@@ -444,15 +457,20 @@ func (s *session) enter(m protocol.Envelope) {
 }
 
 func (s *session) leave() {
-	if s.zone == nil {
+	if s.here() == nil {
 		return
 	}
 	s.srv.mu.Lock()
 	delete(s.srv.playing, s.character)
 	delete(s.srv.invites, s.character)
 	s.srv.mu.Unlock()
+	s.place.Lock()
 	snap, ok := s.zone.Leave(s.character)
 	s.zone = nil
+	s.place.Unlock()
+	if s.srv.trials != nil {
+		s.srv.trials.Drop(s.character)
+	}
 	if !ok {
 		return
 	}

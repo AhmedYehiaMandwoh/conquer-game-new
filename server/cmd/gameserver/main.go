@@ -14,6 +14,7 @@ import (
 	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/database"
 	"twinrealms/server/internal/network"
+	"twinrealms/server/internal/trial"
 	"twinrealms/server/internal/world"
 )
 
@@ -62,6 +63,9 @@ func run() error {
 	}
 	zones := map[string]*world.Zone{}
 	for id, m := range maps {
+		if m.Instance {
+			continue
+		}
 		z, err := world.NewZone(m, cfg, save)
 		if err != nil {
 			return err
@@ -73,6 +77,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	rules, err := trial.Load(config.Env("TRIAL_CONFIG", "config/trial.json"), cfg)
+	if err != nil {
+		return err
+	}
+	hall, err := trial.New(zoneCtx, rules, cfg, maps[rules.Map], zones[rules.City], save)
+	if err != nil {
+		return err
+	}
+	srv.OpenTrials(hall)
 	h := &http.Server{Addr: config.Env("LISTEN_ADDR", ":7777"), Handler: srv.Handler(), ReadHeaderTimeout: 5 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- h.ListenAndServe() }()

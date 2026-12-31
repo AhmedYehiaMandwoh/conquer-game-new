@@ -11,6 +11,7 @@ var shop_id := 0  ## merchant being visited
 
 var _win := {}
 var _goods: Array = []
+var _tempers := false  ## the merchant is a smith
 var _talker := {}
 var _bag: Array[Slot] = []
 var _gold: Label
@@ -81,6 +82,8 @@ func _on_changed(what: String) -> void:
 	for pair: Array in [["stats", "character"], ["bag", "character"], ["bag", "inventory"], ["stats", "skills"], ["quests", "quest"], ["quests", "talk"], ["guild_info", "guild"]]:
 		if pair[0] == what and _win[pair[1]].visible:
 			_fill(pair[1])
+	if what == "bag" and _tempers and _win.shop.visible:
+		_fill("shop")
 
 
 func _process(_delta: float) -> void:
@@ -244,6 +247,7 @@ func dialog(data: Dictionary) -> void:
 	if data.get("shop"):
 		shop_id = int(data.id)
 		_goods = data.shop
+		_tempers = data.get("forge", false)
 		_win.talk.shut()
 		show_window("shop")
 		show_window("inventory")
@@ -298,6 +302,8 @@ func _shop() -> void:
 	var keeper: Actor = hud.world.actors.get(shop_id)
 	if keeper:
 		w.retitle("%s   %s" % [keeper.info.name, keeper.info.npc.title])
+	if _tempers:
+		_temper(w)
 	var scroll := ScrollContainer.new()
 	var fit := _goods.filter(func(n: String) -> bool: return not session.item(n).get("classes") or session.kind in session.item(n).classes)
 	scroll.custom_minimum_size = Vector2(520, minf(560, fit.size() * 71))
@@ -326,6 +332,34 @@ func _shop() -> void:
 			row.add_child(b)
 		list.add_child(row)
 	w.body.add_child(UiSkin.label("Right-click something in your bag to sell it.", 9.5, Color("cbb98f")))
+
+
+## The smith's offer to strengthen the weapon.
+func _temper(w: Win) -> void:
+	var f: Dictionary = session.catalog.forge
+	var done := int(session.bag.get("forge", 0))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	var s := Slot.make(hud, "show", 0, 64)
+	s.show_item(f.item, session.amount(f.item))
+	row.add_child(s)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", 0)
+	row.add_child(text)
+	w.body.add_child(row)
+	if done >= f.steps.size():
+		text.add_child(UiSkin.label("Weapon tempered +%d" % done, 11, UiSkin.GOLD))
+		text.add_child(UiSkin.label("It cannot get any better.", 9.5))
+		return
+	var step: Dictionary = f.steps[done]
+	var able: bool = session.amount(f.item) >= int(step.n) and int(session.bag.gold) >= int(step.gold)
+	text.add_child(UiSkin.label("Temper weapon to +%d   (+%d%% attack)" % [done + 1, roundi(f.attack * 100 * (done + 1))], 11, UiSkin.GOLD))
+	text.add_child(UiSkin.label("%d / %d %s   %d Gold" % [session.amount(f.item), int(step.n), session.item(f.item).name, int(step.gold)], 9.5, UiSkin.PALE if able else Color("ff8a70")))
+	var b := UiSkin.button("Temper", func() -> void: Net.send("temper", {"npc": shop_id}))
+	b.focus_mode = FOCUS_NONE
+	b.disabled = not able
+	row.add_child(b)
 
 
 func buy(item: String, n: int) -> void:

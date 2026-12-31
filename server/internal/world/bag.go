@@ -30,6 +30,8 @@ type Belongings struct {
 	Gear   map[string]string `json:"gear"`
 	Active map[string]int    `json:"active"` // quest -> kills
 	Done   []string          `json:"done"`
+	Forge  int               `json:"forge,omitempty"` // how often the weapon was tempered
+	Owed   map[string]int    `json:"owed,omitempty"`  // rewards waiting for room in the bag
 }
 
 // Restore reads stored belongings. Without any it hands out the starter kit.
@@ -71,12 +73,12 @@ func Restore(g *config.Game, class string, gold int, state []byte) (b Belongings
 }
 
 func (b *Belongings) clone() Belongings {
-	return Belongings{b.Gold, slices.Clone(b.Bag), maps.Clone(b.Gear), maps.Clone(b.Active), slices.Clone(b.Done)}
+	return Belongings{b.Gold, slices.Clone(b.Bag), maps.Clone(b.Gear), maps.Clone(b.Active), slices.Clone(b.Done), b.Forge, maps.Clone(b.Owed)}
 }
 
 func (b *Belongings) view() any {
 	c := b.clone()
-	return map[string]any{"gold": c.Gold, "slots": c.Bag, "gear": c.Gear}
+	return map[string]any{"gold": c.Gold, "slots": c.Bag, "gear": c.Gear, "forge": c.Forge}
 }
 
 func (b *Belongings) quests() protocol.Quests {
@@ -154,6 +156,10 @@ func (z *Zone) Use(id int64, slot int) {
 			return
 		}
 		it, now := z.game.Content.Items[s.Item], time.Now()
+		if it.Slot == "material" {
+			p.notice("A smith can temper your weapon with this.")
+			return
+		}
 		if it.Slot != "potion" {
 			z.equip(p, slot, s.Item, it)
 			return

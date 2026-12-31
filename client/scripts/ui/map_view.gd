@@ -73,7 +73,7 @@ func _draw() -> void:
 		var at := to_view(a.tile)
 		if a.is_npc():
 			var job: String = a.info.npc.role
-			_dot(at, r if job != "talk" else r * 0.7, Color("ffd23a") if job == "quest" else Color("5ad0ff") if job == "shop" else Color("e8dcc0"))
+			_dot(at, r if job != "talk" else r * 0.7, Color("ffd23a") if job == "quest" else Color("5ad0ff") if job == "shop" else Color("ff9a4a") if job == "trial" else Color("e8dcc0"))
 			if whole and a.info.npc.title != "" and job != "talk":
 				draw_string_outline(font, at + Vector2(-100, -10), a.info.name, HORIZONTAL_ALIGNMENT_CENTER, 200, 14, 5, Color(0.04, 0.02, 0.03))
 				draw_string(font, at + Vector2(-100, -10), a.info.name, HORIZONTAL_ALIGNMENT_CENTER, 200, 14, Color("ffe9b0"))

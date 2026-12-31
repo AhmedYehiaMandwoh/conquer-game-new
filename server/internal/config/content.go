@@ -12,7 +12,7 @@ var GearSlots = []string{"weapon", "helmet", "armor", "necklace", "ring", "boots
 
 type Item struct {
 	Name    string   `json:"name"`
-	Slot    string   `json:"slot"` // a gear slot, or "potion"
+	Slot    string   `json:"slot"` // a gear slot, "potion" or "material"
 	Price   int      `json:"price"`
 	Level   int      `json:"level"`
 	Text    string   `json:"text"`
@@ -67,7 +67,7 @@ type NPC struct {
 	ID     string     `json:"id"`
 	Name   string     `json:"name"`
 	Title  string     `json:"title"`
-	Role   string     `json:"role"` // quest, shop or talk
+	Role   string     `json:"role"` // quest, shop, talk or trial
 	Model  string     `json:"model"`
 	X      float64    `json:"x"`
 	Y      float64    `json:"y"`
@@ -75,6 +75,7 @@ type NPC struct {
 	Wander float64    `json:"wander"`
 	Lines  []string   `json:"lines"`
 	Shop   []string   `json:"shop"`
+	Forge  bool       `json:"forge"` // tempers weapons
 }
 
 // Loot is an item and its chance to drop, written ["item", 0.1].
@@ -102,17 +103,30 @@ type Start struct {
 	Bag   int               `json:"bag"`
 }
 
+// Forge is the tempering of weapons.
+type Forge struct {
+	Item   string      `json:"item"`
+	Attack float64     `json:"attack"` // gained per step, .03 is three percent
+	Steps  []ForgeStep `json:"steps"`
+}
+
+type ForgeStep struct {
+	N    int `json:"n"`
+	Gold int `json:"gold"`
+}
+
 type Content struct {
 	Start  Start            `json:"start"`
 	Items  map[string]Item  `json:"items"`
 	Skills map[string]Skill `json:"skills"`
 	Quests []Quest          `json:"quests"` // told in this order
 	NPCs   map[string][]NPC `json:"npcs"`   // by map
+	Forge  Forge            `json:"forge"`
 }
 
 // Catalog is the part of the content every client needs.
 func (c *Content) Catalog(r *Combat) any {
-	return map[string]any{"items": c.Items, "skills": c.Skills, "quests": c.Quests,
+	return map[string]any{"items": c.Items, "skills": c.Skills, "quests": c.Quests, "forge": c.Forge,
 		"rules": map[string]any{"jump_range": r.JumpRange, "sell_percent": r.SellPercent, "guild_cost": r.GuildCost, "guild_level": r.GuildLevel}}
 }
 
@@ -130,7 +144,7 @@ func (g *Game) loadContent(path string) error {
 		return !slices.ContainsFunc(items, func(i string) bool { _, ok := c.Items[i]; return !ok })
 	}
 	for name, i := range c.Items {
-		if i.Name == "" || i.Price < 0 || i.Level < 1 || (i.Slot != "potion" && !slices.Contains(GearSlots, i.Slot)) {
+		if i.Name == "" || i.Price < 0 || i.Level < 1 || (i.Slot != "potion" && i.Slot != "material" && !slices.Contains(GearSlots, i.Slot)) {
 			return bad("item", name)
 		}
 	}
@@ -149,7 +163,7 @@ func (g *Game) loadContent(path string) error {
 	}
 	for _, list := range c.NPCs {
 		for _, n := range list {
-			if n.ID == "" || n.Model == "" || !known(n.Shop...) || (n.Role != "quest" && n.Role != "shop" && n.Role != "talk") {
+			if n.ID == "" || n.Model == "" || !known(n.Shop...) || (n.Role != "quest" && n.Role != "shop" && n.Role != "talk" && n.Role != "trial") {
 				return bad("npc", n.ID)
 			}
 		}
@@ -163,6 +177,9 @@ func (g *Game) loadContent(path string) error {
 		if m.Gold[0] < 0 || m.Gold[1] < m.Gold[0] {
 			return bad("gold of", name)
 		}
+	}
+	if f := c.Forge; len(f.Steps) > 0 && (!known(f.Item) || f.Attack <= 0) {
+		return bad("forge", f.Item)
 	}
 	if c.Start.Bag < 1 || c.Start.Gold < 0 {
 		return bad("start", "bag")

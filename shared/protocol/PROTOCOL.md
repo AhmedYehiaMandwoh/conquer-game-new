@@ -25,6 +25,8 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `quest_accept`, `quest_finish` | `id`, next to the quest giver | `quests` |
 | `chat` | `channel`: `world` or `guild`, `text` | `chat` |
 | `guild` | `action`: `info`, `create`, `invite`, `accept`, `decline`, `leave` or `kick`, and `name` | `guild_info` |
+| `trial` | `action`: `board`, `solo`, `create`, `join` (with the group `id`), `leave`, `start`, `retry` or `home` | `trial_board`, or `world_enter` of the arena or the city |
+| `temper` | `npc`: a smith | `tempered`, `bag`, `stats` |
 | `spend` | `attribute`: `strength`, `agility`, `vitality` or `spirit` | `stats` |
 | `revive` | | after the delay in `game.json`: `spawn` at the city, `stats` |
 | `leave_world` | | `auth_ok` |
@@ -46,7 +48,13 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `bag` | `gold`, `slots[]`, `gear` |
 | `traded` | `item`, `n` (negative when sold), `gold` |
 | `look` | `id`, `helm`, `guild` when someone's appearance changes |
-| `dialog` | `id`, `lines[]`, `shop[]` |
+| `dialog` | `id`, `lines[]`, `shop[]`, `forge` when the merchant tempers weapons |
+| `tempered` | `level` of the weapon |
+| `trial_board` | `minutes`, `party`, `level`, expected `gold`, `xp`, `items`, `groups[]`, `mine` |
+| `trial` | the running trial: `run`, `state`, `title`, `hint`, `left`, `total`, `limit_ms`, `wait_ms`, `party[]`, `boss`, `phase`. Sent when something changes |
+| `trial_mark` | a coming blow: `id`, `by`, `kind` (`circle`, `cone`, `rush`), `at`, `dir`, `radius`, `ms` until it lands |
+| `trial_blow`, `trial_calm`, `trial_roar` | the mark landed (`id`, `by`, `hits[]`); it was cancelled; the boss entered its second phase |
+| `trial_over` | the result: `won`, `solo`, `text`, `seconds`, `falls`, `flawless`, `gold`, `xp`, `items`, `mentor` |
 | `quests`, `quest_done` | `active` (kills per quest), `done[]` |
 | `chat` | `channel` (`world`, `guild`, `system`), `from`, `text` |
 | `guild_info`, `guild_invite` | the member list; `guild`, `from` |

@@ -467,7 +467,8 @@ func use_slot(s: Slot, many := false) -> void:
 
 func _use(at: int) -> void:
 	var it := session.item(session.bag.slots[at].item)
-	Sound.play("drink" if it.slot == "potion" else "equip", 0.0, -4.0)
+	if it.slot != "material":
+		Sound.play("drink" if it.slot == "potion" else "equip", 0.0, -4.0)
 	Net.send("use", {"slot": at})
 
 
@@ -526,7 +527,9 @@ func _notification(what: int) -> void:
 func describe_item(name: String, place := "") -> String:
 	var i := session.item(name)
 	var out: String = i.name
-	if i.slot != "potion":
+	if i.slot == "material":
+		out += "\nMaterial"
+	elif i.slot != "potion":
 		out += "\n%s   Level %d" % [String(i.slot).capitalize(), int(i.level)]
 	if i.get("classes"):
 		out += "   %s only" % String(i.classes[0]).capitalize()
@@ -541,7 +544,7 @@ func describe_item(name: String, place := "") -> String:
 		out += "\n" + i.text
 	var sale := int(i.price) * int(session.catalog.rules.sell_percent) / 100
 	match place:
-		"bag": out += "\nSells for %d gold" % sale + ("\nRight-click to sell, Shift for all" if windows.trading() else "\nRight-click to %s" % ("drink" if i.slot == "potion" else "wear"))
+		"bag": out += "\nSells for %d gold" % sale + ("\nRight-click to sell, Shift for all" if windows.trading() else "" if i.slot == "material" else "\nRight-click to %s" % ("drink" if i.slot == "potion" else "wear"))
 		"gear": out += "\nRight-click to take off"
 	return out
 

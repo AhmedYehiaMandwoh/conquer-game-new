@@ -9,21 +9,25 @@ var _drag := false
 
 static func make(title: String, width: float) -> Win:
 	var w := Win.new()
-	w.custom_minimum_size.x = width
-	w.visible = false
-	w.mouse_filter = Control.MOUSE_FILTER_STOP
+	w.dress(title, width)
+	return w
+
+
+func dress(title: String, width: float) -> void:
+	custom_minimum_size.x = width
+	visible = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
-	w.add_child(column)
+	add_child(column)
 	var top := HBoxContainer.new()
 	column.add_child(top)
-	w._title = UiSkin.label(title, 14, UiSkin.GOLD)
-	w._title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(w._title)
-	top.add_child(UiSkin.icon("close", "Close", w.shut))
-	w.body.add_theme_constant_override("separation", 10)
-	column.add_child(w.body)
-	return w
+	_title = UiSkin.label(title, 14, UiSkin.GOLD)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(_title)
+	top.add_child(UiSkin.icon("close", "Close", shut))
+	body.add_theme_constant_override("separation", 10)
+	column.add_child(body)
 
 
 func retitle(text: String) -> void:

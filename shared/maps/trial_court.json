@@ -1,0 +1,1404 @@
+{
+ "id": "trial_court",
+ "name": "Trial Court",
+ "music": "battle",
+ "instance": true,
+ "width": 40,
+ "height": 40,
+ "legend": {
+  "g": {
+   "tile": "grass",
+   "blocked": true
+  },
+  "s": {
+   "tile": "stone"
+  },
+  "p": {
+   "tile": "paving"
+  },
+  "w": {
+   "tile": "water",
+   "blocked": true
+  }
+ },
+ "spawn": {
+  "x": 20.5,
+  "y": 27.5
+ },
+ "tiles": [
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggwwwwwwwwwwwwwwwwwwwwwwggggggggg",
+  "gggggggggwwwwwwwwwwwwwwwwwwwwwwggggggggg",
+  "gggggggggwwwwwwwwwwwwwwwwwwwwwwggggggggg",
+  "gggggggggwwwsssssssssssssssswwwggggggggg",
+  "gggggwwwwwwwsssssssssssssssswwwwwwwggggg",
+  "gggggwwwwwwwsssssssssssssssswwwwwwwggggg",
+  "gggggwwwwwwwsssssssssssssssswwwwwwwggggg",
+  "gggggwwwssssppppppppppppppppsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssppppssssspsssswwwggggg",
+  "gggggwwwsssspsssssppppssssspsssswwwggggg",
+  "gggggwwwsssspsssssppppssssspsssswwwggggg",
+  "gggggwwwsssspsssssppppssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwsssspsssssssssssssspsssswwwggggg",
+  "gggggwwwssssppppppppppppppppsssswwwggggg",
+  "gggggwwwwwwwsssssssssssssssswwwwwwwggggg",
+  "gggggwwwwwwwsssssssssssssssswwwwwwwggggg",
+  "gggggwwwwwwwsssssssssssssssswwwwwwwggggg",
+  "gggggggggwwwsssssssssssssssswwwggggggggg",
+  "gggggggggwwwwwwwwwwwwwwwwwwwwwwggggggggg",
+  "gggggggggwwwwwwwwwwwwwwwwwwwwwwggggggggg",
+  "gggggggggwwwwwwwwwwwwwwwwwwwwwwggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg",
+  "gggggggggggggggggggggggggggggggggggggggg"
+ ],
+ "objects": [
+  {
+   "type": "stone_lantern",
+   "x": 13.5,
+   "y": 13.5
+  },
+  {
+   "type": "stone_lantern",
+   "x": 26.5,
+   "y": 13.5
+  },
+  {
+   "type": "stone_lantern",
+   "x": 13.5,
+   "y": 26.5
+  },
+  {
+   "type": "stone_lantern",
+   "x": 26.5,
+   "y": 26.5
+  },
+  {
+   "type": "crate",
+   "x": 10.5,
+   "y": 17.5
+  },
+  {
+   "type": "barrel",
+   "x": 10.5,
+   "y": 18.5
+  },
+  {
+   "type": "crate",
+   "x": 29.5,
+   "y": 22.5
+  },
+  {
+   "type": "barrel",
+   "x": 28.5,
+   "y": 22.5
+  }
+ ],
+ "scenery": [
+  {
+   "type": "wall_x",
+   "x": -10,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": -6,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": -2,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 2,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 6,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 10,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 14,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 18,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 22,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 26,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 30,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 34,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 38,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 42,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 46,
+   "y": 2
+  },
+  {
+   "type": "wall_x",
+   "x": 50,
+   "y": 2
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 4
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 8
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 12
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 16
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 20
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 24
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 28
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 32
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 36
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 40
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 44
+  },
+  {
+   "type": "wall_y",
+   "x": 2,
+   "y": 48
+  },
+  {
+   "type": "bush_flowers",
+   "x": 53.5,
+   "y": -10.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 17.5,
+   "y": -7.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 46.5,
+   "y": 17.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -12.5,
+   "y": 13.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 35.5,
+   "y": 6.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -13.5,
+   "y": -13.5
+  },
+  {
+   "type": "tree_green",
+   "x": 24.5,
+   "y": -11.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 39.5,
+   "y": 7.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -13.5,
+   "y": 29.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 25.5,
+   "y": 47.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 47.5,
+   "y": 46.5
+  },
+  {
+   "type": "tree_green",
+   "x": 8.5,
+   "y": -6.5
+  },
+  {
+   "type": "bush",
+   "x": 37.5,
+   "y": -11.5
+  },
+  {
+   "type": "bush",
+   "x": 39.5,
+   "y": 32.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -12.5,
+   "y": 43.5
+  },
+  {
+   "type": "bush",
+   "x": 45.5,
+   "y": 30.5
+  },
+  {
+   "type": "tree_green",
+   "x": 31.5,
+   "y": 53.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -9.5,
+   "y": 41.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 51.5,
+   "y": 32.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -2.5,
+   "y": 25.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 47.5,
+   "y": 6.5
+  },
+  {
+   "type": "bush",
+   "x": -7.5,
+   "y": -3.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 18.5,
+   "y": 44.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -6.5,
+   "y": -9.5
+  },
+  {
+   "type": "bush",
+   "x": 7.5,
+   "y": 41.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 39.5,
+   "y": 23.5
+  },
+  {
+   "type": "bush",
+   "x": 44.5,
+   "y": 7.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 44.5,
+   "y": 48.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 46.5,
+   "y": 37.5
+  },
+  {
+   "type": "tree_green",
+   "x": 8.5,
+   "y": 49.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 9.5,
+   "y": -2.5
+  },
+  {
+   "type": "bush",
+   "x": 20.5,
+   "y": 51.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -5.5,
+   "y": 31.5
+  },
+  {
+   "type": "tree_green",
+   "x": -9.5,
+   "y": 25.5
+  },
+  {
+   "type": "tree_green",
+   "x": 21.5,
+   "y": 48.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 8.5,
+   "y": -12.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 53.5,
+   "y": 7.5
+  },
+  {
+   "type": "tree_green",
+   "x": 32.5,
+   "y": 47.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -3.5,
+   "y": 39.5
+  },
+  {
+   "type": "tree_green",
+   "x": 52.5,
+   "y": 39.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 20.5,
+   "y": -10.5
+  },
+  {
+   "type": "bush",
+   "x": 47.5,
+   "y": 10.5
+  },
+  {
+   "type": "bush",
+   "x": 34.5,
+   "y": -4.5
+  },
+  {
+   "type": "tree_green",
+   "x": 33.5,
+   "y": -13.5
+  },
+  {
+   "type": "bush",
+   "x": 33.5,
+   "y": -9.5
+  },
+  {
+   "type": "tree_green",
+   "x": 24.5,
+   "y": -1.5
+  },
+  {
+   "type": "bush",
+   "x": 6.5,
+   "y": 34.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -2.5,
+   "y": 30.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -13.5,
+   "y": 34.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 40.5,
+   "y": 41.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 49.5,
+   "y": 23.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 34.5,
+   "y": 35.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 49.5,
+   "y": 18.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 47.5,
+   "y": -10.5
+  },
+  {
+   "type": "bush",
+   "x": 42.5,
+   "y": 17.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -8.5,
+   "y": 3.5
+  },
+  {
+   "type": "bush",
+   "x": -12.5,
+   "y": 47.5
+  },
+  {
+   "type": "tree_green",
+   "x": 17.5,
+   "y": 48.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 46.5,
+   "y": 52.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 1.5,
+   "y": -11.5
+  },
+  {
+   "type": "tree_green",
+   "x": -9.5,
+   "y": -13.5
+  },
+  {
+   "type": "tree_green",
+   "x": 45.5,
+   "y": -5.5
+  },
+  {
+   "type": "bush",
+   "x": 49.5,
+   "y": 28.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -3.5,
+   "y": -5.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -10.5,
+   "y": 28.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 40.5,
+   "y": -5.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 48.5,
+   "y": -7.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 23.5,
+   "y": 42.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -5.5,
+   "y": 13.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -4.5,
+   "y": 21.5
+  },
+  {
+   "type": "tree_green",
+   "x": 41.5,
+   "y": -2.5
+  },
+  {
+   "type": "bush",
+   "x": -2.5,
+   "y": 1.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 35.5,
+   "y": 45.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -3.5,
+   "y": 48.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -1.5,
+   "y": -9.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 11.5,
+   "y": -8.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -13.5,
+   "y": 40.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 45.5,
+   "y": -1.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 5.5,
+   "y": 6.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 6.5,
+   "y": -9.5
+  },
+  {
+   "type": "tree_green",
+   "x": 9.5,
+   "y": 45.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 22.5,
+   "y": -5.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 41.5,
+   "y": 20.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 43.5,
+   "y": 38.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -7.5,
+   "y": 17.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -7.5,
+   "y": 49.5
+  },
+  {
+   "type": "bush",
+   "x": 18.5,
+   "y": 38.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 25.5,
+   "y": -7.5
+  },
+  {
+   "type": "bush",
+   "x": -0.5,
+   "y": -2.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 13.5,
+   "y": -11.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 43.5,
+   "y": 14.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 2.5,
+   "y": -3.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 17.5,
+   "y": -3.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 33.5,
+   "y": -1.5
+  },
+  {
+   "type": "bush",
+   "x": 31.5,
+   "y": 41.5
+  },
+  {
+   "type": "bush",
+   "x": -1.5,
+   "y": 20.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 45.5,
+   "y": 41.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 6.5,
+   "y": 46.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -13.5,
+   "y": -0.5
+  },
+  {
+   "type": "tree_green",
+   "x": 24.5,
+   "y": 52.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -1.5,
+   "y": 7.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -2.5,
+   "y": 11.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 35.5,
+   "y": 50.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -11.5,
+   "y": 52.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -12.5,
+   "y": 21.5
+  },
+  {
+   "type": "bush",
+   "x": 12.5,
+   "y": 47.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 40.5,
+   "y": 36.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 8.5,
+   "y": 53.5
+  },
+  {
+   "type": "bush",
+   "x": 14.5,
+   "y": -5.5
+  },
+  {
+   "type": "bush",
+   "x": 15.5,
+   "y": 40.5
+  },
+  {
+   "type": "tree_green",
+   "x": 53.5,
+   "y": 17.5
+  },
+  {
+   "type": "tree_green",
+   "x": 52.5,
+   "y": -4.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -13.5,
+   "y": 10.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -3.5,
+   "y": 17.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 45.5,
+   "y": 34.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 29.5,
+   "y": -4.5
+  },
+  {
+   "type": "bush",
+   "x": 49.5,
+   "y": -2.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 38.5,
+   "y": 29.5
+  },
+  {
+   "type": "bush",
+   "x": 39.5,
+   "y": 16.5
+  },
+  {
+   "type": "tree_green",
+   "x": -4.5,
+   "y": 4.5
+  },
+  {
+   "type": "tree_green",
+   "x": -2.5,
+   "y": 43.5
+  },
+  {
+   "type": "tree_green",
+   "x": -13.5,
+   "y": 4.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 42.5,
+   "y": -12.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -7.5,
+   "y": 6.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 10.5,
+   "y": 40.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 36.5,
+   "y": 39.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -4.5,
+   "y": 34.5
+  },
+  {
+   "type": "tree_green",
+   "x": -9.5,
+   "y": 35.5
+  },
+  {
+   "type": "bush",
+   "x": 13.5,
+   "y": 53.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 33.5,
+   "y": 38.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 44.5,
+   "y": -8.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -10.5,
+   "y": 38.5
+  },
+  {
+   "type": "bush",
+   "x": 38.5,
+   "y": 53.5
+  },
+  {
+   "type": "tree_green",
+   "x": -5.5,
+   "y": 44.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 52.5,
+   "y": 49.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 42.5,
+   "y": 52.5
+  },
+  {
+   "type": "bush",
+   "x": 50.5,
+   "y": 43.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 30.5,
+   "y": -11.5
+  },
+  {
+   "type": "bush",
+   "x": 49.5,
+   "y": 50.5
+  },
+  {
+   "type": "tree_green",
+   "x": 28.5,
+   "y": -1.5
+  },
+  {
+   "type": "bush",
+   "x": 29.5,
+   "y": 38.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 27.5,
+   "y": 53.5
+  },
+  {
+   "type": "tree_green",
+   "x": 39.5,
+   "y": 45.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 27.5,
+   "y": -12.5
+  },
+  {
+   "type": "bush",
+   "x": 49.5,
+   "y": -13.5
+  },
+  {
+   "type": "bush",
+   "x": -1.5,
+   "y": 33.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 50.5,
+   "y": 11.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 14.5,
+   "y": 36.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -6.5,
+   "y": 24.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 42.5,
+   "y": 10.5
+  },
+  {
+   "type": "bush",
+   "x": -8.5,
+   "y": 10.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 47.5,
+   "y": 14.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 51.5,
+   "y": 46.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 42.5,
+   "y": 24.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 38.5,
+   "y": -1.5
+  },
+  {
+   "type": "tree_green",
+   "x": 50.5,
+   "y": 53.5
+  },
+  {
+   "type": "bush",
+   "x": -2.5,
+   "y": 51.5
+  },
+  {
+   "type": "bush",
+   "x": 11.5,
+   "y": 37.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 51.5,
+   "y": 36.5
+  },
+  {
+   "type": "bush",
+   "x": 46.5,
+   "y": 26.5
+  },
+  {
+   "type": "bush",
+   "x": 37.5,
+   "y": 26.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 53.5,
+   "y": 12.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -11.5,
+   "y": -9.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -5.5,
+   "y": 0.5
+  },
+  {
+   "type": "bush",
+   "x": -12.5,
+   "y": 7.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 37.5,
+   "y": 20.5
+  },
+  {
+   "type": "bush",
+   "x": 5.5,
+   "y": 37.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 28.5,
+   "y": 50.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 4.5,
+   "y": -12.5
+  },
+  {
+   "type": "tree_green",
+   "x": -1.5,
+   "y": -13.5
+  },
+  {
+   "type": "bush",
+   "x": -9.5,
+   "y": 46.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 48.5,
+   "y": 33.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -10.5,
+   "y": 16.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 15.5,
+   "y": 45.5
+  },
+  {
+   "type": "tree_green",
+   "x": -8.5,
+   "y": 20.5
+  },
+  {
+   "type": "bush",
+   "x": 22.5,
+   "y": 36.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 40.5,
+   "y": 48.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 5.5,
+   "y": -2.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 36.5,
+   "y": 13.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 36.5,
+   "y": 17.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 40.5,
+   "y": -9.5
+  },
+  {
+   "type": "bush",
+   "x": 17.5,
+   "y": 53.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -11.5,
+   "y": -3.5
+  },
+  {
+   "type": "bush",
+   "x": 27.5,
+   "y": 43.5
+  },
+  {
+   "type": "bush",
+   "x": 14.5,
+   "y": -1.5
+  },
+  {
+   "type": "tree_green",
+   "x": 22.5,
+   "y": 45.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -6.5,
+   "y": 37.5
+  },
+  {
+   "type": "bush",
+   "x": 2.5,
+   "y": -8.5
+  },
+  {
+   "type": "bush",
+   "x": 53.5,
+   "y": 29.5
+  },
+  {
+   "type": "tree_green",
+   "x": -7.5,
+   "y": 53.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 19.5,
+   "y": -13.5
+  },
+  {
+   "type": "tree_green",
+   "x": 5.5,
+   "y": 51.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -6.5,
+   "y": 28.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 20.5,
+   "y": 41.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 24.5,
+   "y": 39.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 16.5,
+   "y": -10.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 52.5,
+   "y": 20.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 53.5,
+   "y": 42.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 42.5,
+   "y": 29.5
+  },
+  {
+   "type": "bush",
+   "x": 42.5,
+   "y": 33.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 44.5,
+   "y": 44.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 37.5,
+   "y": -7.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": -8.5,
+   "y": 32.5
+  },
+  {
+   "type": "tree_green",
+   "x": 46.5,
+   "y": 21.5
+  },
+  {
+   "type": "bush",
+   "x": 38.5,
+   "y": 10.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 28.5,
+   "y": -8.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -1.5,
+   "y": 14.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": -9.5,
+   "y": -0.5
+  },
+  {
+   "type": "bush",
+   "x": 12.5,
+   "y": 43.5
+  },
+  {
+   "type": "tree_green",
+   "x": -13.5,
+   "y": -6.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 32.5,
+   "y": 5.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 11.5,
+   "y": 50.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 52.5,
+   "y": 26.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 49.5,
+   "y": 40.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 45.5,
+   "y": -13.5
+  },
+  {
+   "type": "bush",
+   "x": -9.5,
+   "y": -6.5
+  },
+  {
+   "type": "bush",
+   "x": 26.5,
+   "y": 36.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 32.5,
+   "y": 32.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -13.5,
+   "y": 18.5
+  },
+  {
+   "type": "tree_green",
+   "x": -5.5,
+   "y": -12.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": -4.5,
+   "y": 8.5
+  },
+  {
+   "type": "bush",
+   "x": -13.5,
+   "y": 24.5
+  },
+  {
+   "type": "tree_blossom2",
+   "x": 53.5,
+   "y": 23.5
+  },
+  {
+   "type": "tree_green2",
+   "x": -0.5,
+   "y": -6.5
+  },
+  {
+   "type": "bush_flowers",
+   "x": 34.5,
+   "y": 42.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 29.5,
+   "y": 46.5
+  },
+  {
+   "type": "tree_blossom",
+   "x": 20.5,
+   "y": -1.5
+  },
+  {
+   "type": "bush",
+   "x": 53.5,
+   "y": -1.5
+  },
+  {
+   "type": "bush",
+   "x": 53.5,
+   "y": 52.5
+  },
+  {
+   "type": "tree_green2",
+   "x": 50.5,
+   "y": 15.5
+  }
+ ]
+}

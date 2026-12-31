@@ -61,7 +61,7 @@ func (s *session) chat(m protocol.Envelope) {
 	switch r.Channel {
 	case "world":
 	case "guild":
-		g, _ := s.zone.Member(s.character)
+		g, _ := s.here().Member(s.character)
 		if guild = g.ID; guild == 0 {
 			s.system("You are not in a guild.")
 			return
@@ -69,7 +69,7 @@ func (s *session) chat(m protocol.Envelope) {
 	default:
 		return
 	}
-	for _, z := range s.srv.zones {
+	for _, z := range s.srv.everywhere() {
 		z.Say(guild, line)
 	}
 }
@@ -120,7 +120,7 @@ func (s *session) guild(m protocol.Envelope) {
 		case err != nil:
 			s.internal("join guild", err)
 		default:
-			s.zone.SetGuild(s.character, world.Guild{ID: inv.guild.ID, Name: inv.guild.Name})
+			s.here().SetGuild(s.character, world.Guild{ID: inv.guild.ID, Name: inv.guild.Name})
 			s.srv.guildSay(inv.guild.ID, s.name+" joined the guild.")
 			s.srv.guildInfo(ctx, inv.guild.ID, nil)
 		}
@@ -185,7 +185,7 @@ func (s *session) guild(m protocol.Envelope) {
 
 func (s *session) found(ctx context.Context, mine database.Guild, name string) {
 	c := s.srv.cfg.Combat
-	_, level := s.zone.Member(s.character)
+	_, level := s.here().Member(s.character)
 	switch {
 	case mine.ID != 0:
 		s.system("Leave your guild first.")
@@ -196,13 +196,13 @@ func (s *session) found(ctx context.Context, mine database.Guild, name string) {
 	case level < c.GuildLevel:
 		s.system("Founding a guild needs a higher level.")
 		return
-	case !s.zone.Pay(s.character, c.GuildCost):
+	case !s.here().Pay(s.character, c.GuildCost):
 		s.system("You do not have enough gold.")
 		return
 	}
 	id, err := s.srv.db.CreateGuild(ctx, s.character, name)
 	if err != nil {
-		s.zone.Pay(s.character, -c.GuildCost)
+		s.here().Pay(s.character, -c.GuildCost)
 		if errors.Is(err, database.ErrTaken) {
 			s.system("That guild name is taken.")
 		} else {
@@ -210,7 +210,7 @@ func (s *session) found(ctx context.Context, mine database.Guild, name string) {
 		}
 		return
 	}
-	s.zone.SetGuild(s.character, world.Guild{ID: id, Name: name})
+	s.here().SetGuild(s.character, world.Guild{ID: id, Name: name})
 	s.system("You founded " + name + ".")
 	s.srv.guildInfo(ctx, id, nil)
 }
@@ -222,7 +222,7 @@ func (s *session) remove(ctx context.Context, g database.Guild, id int64, name s
 		return
 	}
 	s.srv.guildSay(g.ID, name+" left the guild.")
-	for _, z := range s.srv.zones {
+	for _, z := range s.srv.everywhere() {
 		z.SetGuild(id, world.Guild{})
 	}
 	if other := s.srv.online(id); other != nil {
@@ -232,7 +232,7 @@ func (s *session) remove(ctx context.Context, g database.Guild, id int64, name s
 }
 
 func (s *Server) guildSay(guild int64, text string) {
-	for _, z := range s.zones {
+	for _, z := range s.everywhere() {
 		z.Say(guild, protocol.Chat{Channel: "guild", Text: text})
 	}
 }
@@ -270,7 +270,7 @@ func (s *Server) guildInfo(ctx context.Context, guild int64, to *session) {
 
 // zoneMember is safe to call from other sessions: it asks the zones, not the session.
 func (s *session) zoneMember(id int64) (g world.Guild, level int) {
-	for _, z := range s.srv.zones {
+	for _, z := range s.srv.everywhere() {
 		if g, level = z.Member(id); level > 0 {
 			return
 		}

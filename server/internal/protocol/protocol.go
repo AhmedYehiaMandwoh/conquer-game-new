@@ -80,6 +80,11 @@ type (
 	QuestRequest struct {
 		ID string `json:"id"`
 	}
+	// TrialRequest drives the Co-Solo Trial: board, solo, create, join, leave, start, retry and home.
+	TrialRequest struct {
+		Action string `json:"action"`
+		ID     string `json:"id"`
+	}
 	ChatRequest struct {
 		Channel string `json:"channel"`
 		Text    string `json:"text"`
@@ -196,6 +201,7 @@ type (
 		ID    int64    `json:"id"`
 		Lines []string `json:"lines"`
 		Shop  []string `json:"shop,omitempty"`
+		Forge bool     `json:"forge,omitempty"` // tempers weapons
 	}
 	Quests struct {
 		Active map[string]int `json:"active"` // kills so far
@@ -251,6 +257,84 @@ type (
 		Points     int     `json:"points"`
 		Speed      float64 `json:"speed"`
 		Attributes any     `json:"attributes"`
+	}
+	// Trial is the whole state of a running Co-Solo Trial, sent to its party whenever it changes.
+	Trial struct {
+		Run     string        `json:"run"`
+		State   string        `json:"state"` // lobby, wave1, wave2, miniboss, rewards, failed or return
+		Solo    bool          `json:"solo"`
+		Title   string        `json:"title"`
+		Hint    string        `json:"hint,omitempty"`
+		Resting bool          `json:"resting,omitempty"` // between two stages
+		Left    int           `json:"left"`              // foes of this stage, those still to come included
+		Total   int           `json:"total"`
+		LimitMS int           `json:"limit_ms,omitempty"`
+		WaitMS  int           `json:"wait_ms,omitempty"` // until the next state
+		Boss    int64         `json:"boss,omitempty"`
+		Phase   int           `json:"phase,omitempty"`
+		Party   []TrialMember `json:"party"`
+	}
+	TrialMember struct {
+		ID    int64  `json:"id"`
+		Name  string `json:"name"`
+		Class string `json:"class,omitempty"`
+		Level int    `json:"level"`
+		Down  bool   `json:"down,omitempty"`
+	}
+	// TrialMark warns of an attack. It covers a circle, a cone or, for a rush, a strip.
+	TrialMark struct {
+		ID     int64   `json:"id"`
+		By     int64   `json:"by"`
+		Kind   string  `json:"kind"`
+		At     Point   `json:"at"`
+		Dir    Point   `json:"dir"`
+		Radius float64 `json:"radius"` // or length
+		Width  float64 `json:"width,omitempty"`
+		Angle  float64 `json:"angle,omitempty"`
+		MS     int     `json:"ms"`
+	}
+	TrialBlow struct {
+		ID   int64 `json:"id"`
+		By   int64 `json:"by"`
+		Hits []Hit `json:"hits"`
+	}
+	TrialItem struct {
+		Item string `json:"item"`
+		N    int    `json:"n"`
+	}
+	TrialPrize struct {
+		XP    int         `json:"xp"`
+		Items []TrialItem `json:"items"`
+	}
+	TrialOver struct {
+		Run      string      `json:"run"`
+		Solo     bool        `json:"solo"`
+		Won      bool        `json:"won"`
+		Text     string      `json:"text,omitempty"`
+		Seconds  int         `json:"seconds"`
+		Falls    int         `json:"falls,omitempty"`
+		Flawless bool        `json:"flawless,omitempty"`
+		Gold     int         `json:"gold,omitempty"`
+		XP       int         `json:"xp,omitempty"`
+		Items    []TrialItem `json:"items,omitempty"`
+		Mentor   *TrialPrize `json:"mentor,omitempty"` // extra for helping a novice
+	}
+	TrialGroup struct {
+		ID      string        `json:"id"`
+		Members []TrialMember `json:"members"` // the first one leads
+	}
+	// TrialBoard is what the keeper offers.
+	TrialBoard struct {
+		Minutes      [2]int       `json:"minutes"`
+		Party        int          `json:"party"`
+		Level        int          `json:"level"`
+		Gold         int          `json:"gold"`
+		XP           int          `json:"xp"`
+		Items        []TrialItem  `json:"items"`
+		MentorGap    int          `json:"mentor_gap"`
+		MentorNovice int          `json:"mentor_novice"`
+		Mine         string       `json:"mine,omitempty"`
+		Groups       []TrialGroup `json:"groups"`
 	}
 	WorldEnter struct {
 		SelfID   int64    `json:"self_id"`

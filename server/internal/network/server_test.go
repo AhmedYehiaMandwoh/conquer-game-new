@@ -16,6 +16,7 @@ import (
 	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/database"
 	"twinrealms/server/internal/protocol"
+	"twinrealms/server/internal/trial"
 	"twinrealms/server/internal/world"
 )
 
@@ -46,6 +47,9 @@ func start(t *testing.T, tune func(*config.Game)) (string, *database.DB) {
 	zoneCtx, stopZones := context.WithCancel(context.Background())
 	zones := map[string]*world.Zone{}
 	for id, m := range maps {
+		if m.Instance {
+			continue
+		}
 		if zones[id], err = world.NewZone(m, cfg, func([]world.Snapshot) {}); err != nil {
 			t.Fatal(err)
 		}
@@ -55,6 +59,20 @@ func start(t *testing.T, tune func(*config.Game)) (string, *database.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, err := trial.Load("../../config/trial.json", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules.Gather = .5
+	hall, err := trial.New(zoneCtx, rules, cfg, maps[rules.Map], zones[rules.City], func(all []world.Snapshot) {
+		for _, s := range all {
+			SaveSnapshot(context.Background(), db, s)
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.OpenTrials(hall)
 	h := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() { cancel(); srv.Wait(); stopZones(); h.Close(); db.Close() })
 	return "ws" + strings.TrimPrefix(h.URL, "http") + "/ws", db

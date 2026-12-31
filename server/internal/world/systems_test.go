@@ -414,3 +414,46 @@ func TestBelongingsSurviveStorage(t *testing.T) {
 		t.Fatalf("removed items must not break loading: %+v %v", c, err)
 	}
 }
+
+func TestTempering(t *testing.T) {
+	t.Parallel()
+	z := testZone(t, nil)
+	id, at := townsman(z, "smith")
+	p, out := hero(z, 1, "warrior", near(z, at, 2))
+	other, _ := townsman(z, "tailor")
+	var before float64
+	z.do(func() { before = p.attack; p.Own.Gold = 1000 })
+	z.Temper(1, id) // no material
+	z.do(func() {
+		if p.Own.Forge != 0 || p.Own.Gold != 1000 {
+			t.Errorf("tempered for nothing: +%d, %d gold", p.Own.Forge, p.Own.Gold)
+		}
+		p.Own.add(&z.game.Content, "star_iron", 5)
+	})
+	z.Temper(1, other) // sells armour only
+	z.Temper(1, id)
+	z.Temper(1, id)
+	z.Temper(1, id) // the material is used up
+	z.do(func() {
+		if p.Own.Forge != 2 || p.Own.amount("star_iron") != 0 || p.Own.Gold != 1000-60-120 || p.attack <= before*1.07 {
+			t.Errorf("+%d, %d left, %d gold, attack %.1f from %.1f", p.Own.Forge, p.Own.amount("star_iron"), p.Own.Gold, p.attack, before)
+		}
+	})
+	if out.count("tempered") != 2 {
+		t.Error("the client was not told")
+	}
+	raw, _ := json.Marshal(p.Own.clone())
+	if b, err := Restore(z.game, "warrior", 0, raw); err != nil || b.Forge != 2 {
+		t.Errorf("stored as +%d, %v", b.Forge, err)
+	}
+	z.do(func() {
+		p.Own.Forge, p.Own.Gold = len(z.game.Content.Forge.Steps), 1e6
+		p.Own.add(&z.game.Content, "star_iron", 99)
+	})
+	z.Temper(1, id)
+	z.do(func() {
+		if p.Own.Forge != len(z.game.Content.Forge.Steps) || p.Own.amount("star_iron") != 99 {
+			t.Error("tempered beyond the limit")
+		}
+	})
+}

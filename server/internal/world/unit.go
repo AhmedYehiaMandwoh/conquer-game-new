@@ -122,6 +122,7 @@ type Player struct {
 	jumpAt   time.Time
 	then     *Vec // where to walk after landing
 	buffs    []buff
+	home     *Home // set while visiting an arena
 }
 
 // NewPlayer restores a character. hp or mp below zero means full.
@@ -151,6 +152,7 @@ func (p *Player) derive(g *config.Game) {
 		p.MaxHP, p.MaxMP = p.MaxHP+it.HP, p.MaxMP+it.MP
 		p.attack, p.defense, p.crit, quick = p.attack+it.Attack, p.defense+it.Defense, p.crit+it.Crit, quick+it.Speed
 	}
+	p.attack *= 1 + g.Content.Forge.Attack*float64(p.Own.Forge)
 	for _, b := range p.buffs {
 		s := g.Content.Skills[b.skill]
 		p.attack, p.defense, p.crit, quick = p.attack*(1+s.Attack), p.defense*(1+s.Defense), p.crit+s.Crit, quick+s.Speed
@@ -214,5 +216,7 @@ type monster struct {
 	home   Vec
 	hurtBy map[int64]int // damage taken from each player
 	wander time.Time
-	going  bool // walking back home, ignores everyone
+	going  bool      // walking back home, ignores everyone
+	brief  bool      // an arena's: does not come back, leaves nothing behind
+	still  time.Time // neither walks nor strikes until then
 }

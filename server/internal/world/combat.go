@@ -152,6 +152,9 @@ func (z *Zone) die(v *unit, now time.Time) {
 		z.players[v.Info.ID].drop(z.game)
 		return
 	}
+	if m.brief { // an arena pays at the end
+		return
+	}
 	z.loot(m, now)
 	// experience follows the share of damage each player dealt
 	for id, dealt := range m.hurtBy {
@@ -180,12 +183,22 @@ func (z *Zone) think(m *monster, now time.Time) {
 		if m.hurtBy != nil && since > z.game.Combat.Corpse {
 			m.hurtBy = nil // corpse removed
 			z.broadcast(0, "despawn", protocol.Despawn{ID: m.Info.ID})
+			if m.brief {
+				delete(z.monsters, m.Info.ID)
+				return
+			}
 		}
 		if since > max(m.kind.Respawn, z.game.Combat.Corpse) {
 			z.place(m)
 			z.broadcast(0, "spawn", m.entity())
 		}
 		return
+	}
+	if now.Before(m.still) {
+		return
+	}
+	if m.brief && m.Speed != m.kind.MoveSpeed { // a rush is over
+		m.Speed = m.kind.MoveSpeed
 	}
 	if m.kind.Passive {
 		if len(m.hurtBy) > 0 && now.Sub(m.foughtAt).Seconds() > z.game.Combat.RegenDelay { // mended for the next student
@@ -216,7 +229,7 @@ func (z *Zone) think(m *monster, now time.Time) {
 			return
 		}
 		z.fight(&m.unit, now)
-		if m.target == 0 {
+		if m.target == 0 && !m.brief {
 			m.going = true
 			z.walk(&m.unit, m.home)
 		}
@@ -260,7 +273,7 @@ func (z *Zone) Attack(id, target int64) {
 func (z *Zone) Revive(id int64) {
 	z.do(func() {
 		p := z.players[id]
-		if p == nil || p.alive() || time.Since(p.diedAt).Seconds() < z.game.Combat.ReviveDelay {
+		if p == nil || p.alive() || z.direct != nil || time.Since(p.diedAt).Seconds() < z.game.Combat.ReviveDelay {
 			return
 		}
 		p.Pos, p.HP, p.MP = z.Map.Spawn, p.MaxHP, p.MaxMP

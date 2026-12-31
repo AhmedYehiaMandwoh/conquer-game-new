@@ -1,0 +1,274 @@
+{
+ "city": "twin_city",
+ "map": "trial_court",
+ "party": 3,
+ "minutes": [
+  3,
+  5
+ ],
+ "limit_s": 300,
+ "gather_s": 6,
+ "rest_s": 4,
+ "rewards_s": 30,
+ "failed_s": 4,
+ "scaling": {
+  "level_hp": 0.28,
+  "level_attack": 0.18,
+  "level_defense": 0.22,
+  "party_count": 0.6,
+  "party_hp": 0.25,
+  "party_attack": 0.08,
+  "party_boss": 0.85,
+  "class_hp": {
+   "warrior": 1.0,
+   "mage": 1.05,
+   "archer": 1.12,
+   "assassin": 1.5
+  }
+ },
+ "stages": [
+  {
+   "id": "wave1",
+   "title": "Wave 1",
+   "hint": "Keep striking: three blows in a row make a combo.",
+   "packs": [
+    {
+     "at_s": 0,
+     "foes": {
+      "boar": 2
+     }
+    },
+    {
+     "at_s": 12,
+     "foes": {
+      "boar": 2
+     }
+    },
+    {
+     "at_s": 25,
+     "foes": {
+      "boar": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "wave2",
+   "title": "Wave 2",
+   "hint": "Leave the red marks before they fill. Ctrl + click jumps over them.",
+   "packs": [
+    {
+     "at_s": 0,
+     "foes": {
+      "scorpion": 2
+     }
+    },
+    {
+     "at_s": 20,
+     "foes": {
+      "wolf": 2,
+      "scorpion": 1
+     }
+    },
+    {
+     "at_s": 43,
+     "foes": {
+      "tiger": 2
+     }
+    }
+   ]
+  },
+  {
+   "id": "miniboss",
+   "title": "The Warden Beast",
+   "hint": "Watch the ground. Below half health it calls for help.",
+   "packs": [
+    {
+     "at_s": 0,
+     "foes": {
+      "warden": 1
+     }
+    }
+   ]
+  }
+ ],
+ "foes": {
+  "boar": {
+   "look": "thorn_boar",
+   "name": "Court Boar",
+   "hp": 125,
+   "attack": 7.5,
+   "defense": 4,
+   "move_speed": 3.6,
+   "range": 1.8,
+   "attack_ms": 1500
+  },
+  "wolf": {
+   "look": "grey_wolf",
+   "name": "Court Wolf",
+   "hp": 165,
+   "attack": 8,
+   "defense": 6,
+   "move_speed": 4.6,
+   "range": 1.9,
+   "attack_ms": 1500,
+   "tricks": [
+    {
+     "kind": "rush",
+     "every_s": 6,
+     "first_s": 2,
+     "range": 9,
+     "length": 8,
+     "width": 1.5,
+     "warn_s": 1.0,
+     "power": 1.8
+    }
+   ]
+  },
+  "scorpion": {
+   "look": "sand_scorpion",
+   "name": "Court Scorpion",
+   "hp": 230,
+   "attack": 8,
+   "defense": 7,
+   "move_speed": 3.4,
+   "range": 2.1,
+   "attack_ms": 1700,
+   "tricks": [
+    {
+     "kind": "circle",
+     "every_s": 5.5,
+     "first_s": 2,
+     "range": 7,
+     "radius": 2.1,
+     "warn_s": 1.2,
+     "power": 2.0
+    }
+   ]
+  },
+  "tiger": {
+   "look": "ember_tiger",
+   "name": "Court Tiger",
+   "hp": 330,
+   "attack": 9,
+   "defense": 8,
+   "move_speed": 4.8,
+   "range": 2.2,
+   "attack_ms": 1500,
+   "tricks": [
+    {
+     "kind": "cone",
+     "every_s": 5,
+     "first_s": 1.5,
+     "range": 4,
+     "length": 4.2,
+     "angle": 100,
+     "warn_s": 1.0,
+     "power": 2.0
+    }
+   ]
+  },
+  "helper": {
+   "look": "grey_wolf",
+   "name": "Warden's Wolf",
+   "hp": 85,
+   "attack": 6.5,
+   "defense": 5,
+   "move_speed": 4.6,
+   "range": 1.9,
+   "attack_ms": 1600
+  },
+  "warden": {
+   "look": "dusk_bear",
+   "name": "Warden Beast",
+   "boss": true,
+   "hp": 1900,
+   "attack": 9.6,
+   "defense": 9,
+   "move_speed": 4.0,
+   "range": 2.6,
+   "attack_ms": 1700,
+   "enrage_at": 0.5,
+   "enrage_attack": 1.15,
+   "enrage_s": 2.5,
+   "calls": {
+    "helper": 2
+   },
+   "tricks": [
+    {
+     "kind": "circle",
+     "every_s": 6,
+     "first_s": 2.5,
+     "range": 9,
+     "radius": 2.6,
+     "warn_s": 1.3,
+     "power": 1.9,
+     "phase": 1
+    },
+    {
+     "kind": "cone",
+     "every_s": 8,
+     "first_s": 5.5,
+     "range": 5,
+     "length": 5.2,
+     "angle": 110,
+     "warn_s": 1.1,
+     "power": 2.0,
+     "phase": 1
+    },
+    {
+     "kind": "rush",
+     "every_s": 8,
+     "first_s": 2,
+     "range": 14,
+     "length": 11,
+     "width": 2.4,
+     "warn_s": 1.1,
+     "power": 2.0,
+     "phase": 2
+    },
+    {
+     "kind": "circle",
+     "every_s": 7,
+     "first_s": 5,
+     "range": 14,
+     "radius": 2.3,
+     "warn_s": 1.3,
+     "power": 1.8,
+     "count": 4,
+     "phase": 2
+    }
+   ]
+  }
+ },
+ "reward": {
+  "gold": 60,
+  "gold_level": 25,
+  "xp": 120,
+  "xp_level": 70,
+  "items": [
+   [
+    "star_iron",
+    2
+   ]
+  ],
+  "flawless": [
+   [
+    "star_iron",
+    1
+   ]
+  ]
+ },
+ "mentor": {
+  "novice_level": 8,
+  "gap": 4,
+  "xp": 0.2,
+  "items": [
+   [
+    "star_iron",
+    1
+   ]
+  ]
+ },
+ "rest_heal": 0.5
+}

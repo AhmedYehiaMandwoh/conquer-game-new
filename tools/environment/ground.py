@@ -103,6 +103,12 @@ for y in span(H):
                     ex, ey = (.12, .5) if dx else (.5, .12)
                     b.box("stone", X - ex, Y - ey, -1.4, X + ex, Y + ey, -.04)
                     b.box("stone2", X - ex * 1.6 if dx else X - ex, Y - ey * 1.6 if dy else Y - ey, -.04, X + ex * 1.6 if dx else X + ex, Y + ey * 1.6 if dy else Y + ey, .1)
+            for dx in (-1, 1):
+                for dy in (-1, 1):  # corners that point into the land
+                    if at(x + dx, y + dy) == "w" and at(x + dx, y) != "w" and at(x, y + dy) != "w":
+                        X, Y = x + .5 + dx * .5, -(y + .5 + dy * .5)
+                        b.box("stone2", X - .19, Y - .19, -.04, X + .19, Y + .19, .1)
+                        b.box("stone", X - .12, Y - .12, -1.4, X + .12, Y + .12, -.04)
 b.done(.03)
 
 # grass: instanced tufts, creeping irregularly over the edge of the paving

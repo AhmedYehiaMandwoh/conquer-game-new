@@ -15,6 +15,7 @@ import (
 
 	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/database"
+	"twinrealms/server/internal/trial"
 	"twinrealms/server/internal/world"
 )
 
@@ -31,6 +32,7 @@ type Server struct {
 	playing  map[int64]*session // by character, while in the world
 	invites  map[int64]invite   // guild invitations by invited character
 	wg       sync.WaitGroup
+	trials   *trial.Hall // nil without trials
 }
 
 func New(ctx context.Context, cfg *config.Game, db *database.DB, zones map[string]*world.Zone) (*Server, error) {
@@ -46,7 +48,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /ws", s.serveWS)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		online := 0
-		for _, z := range s.zones {
+		for _, z := range s.everywhere() {
 			online += z.Count()
 		}
 		w.Header().Set("Content-Type", "application/json")

@@ -2,7 +2,7 @@
 
 An original online isometric MMORPG for Windows. Working title.
 
-**Status: Milestone 3 (0.3.0).** Accounts, up to four characters each, all four classes (man or woman), Twin City and the fields around it, walking, running (Shift), Ctrl-click jumps, real-time multiplayer, beasts, three-blow combos, 24 skills, items, equipment, shops, quests, chat, guilds, a full map, music and sound work. Parties, friends, more maps and the installer are still to come. See `docs/ROADMAP.md`.
+**Status: 0.4.0, milestone 4 under way.** Accounts, up to four characters each, all four classes (man or woman), Twin City and the fields around it, walking, running (Shift), Ctrl-click jumps, real-time multiplayer, beasts, three-blow combos, 24 skills, items, equipment, shops, quests, chat, guilds, a full map, the Co-Solo Trial, weapon tempering, music and sound work. Parties, friends, more maps and the installer are still to come. See `docs/ROADMAP.md`.
 
 ## Play
 
