@@ -172,6 +172,8 @@ full, small = icon(), icon(plain=True)
 sizes = {s: (small if s <= 40 else full).resize((s, s), Image.LANCZOS).filter(ImageFilter.UnsharpMask(.6, 70 if s <= 40 else 25, 0)) for s in (16, 20, 24, 32, 40, 48, 64, 128, 256)}
 sizes[256].save(ART / "launcher.ico", append_images=[v for s, v in sizes.items() if s < 256], sizes=[(s, s) for s in sizes])
 full.resize((512, 512), Image.LANCZOS).save(ART / "icon.png")
+(UI / "icon.ico").write_bytes((ART / "launcher.ico").read_bytes())       # the game wears the same emblem
+sizes[256].save(UI / "icon.png")
 
 
 # --- the window
