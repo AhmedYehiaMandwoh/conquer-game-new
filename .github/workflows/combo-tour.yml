@@ -8,8 +8,10 @@ name: client tours
 #     at 1280x720, with a picture of each so the row can be looked at;
 #   - the field tour: the wheel and the keys zoom and come back, a window keeps
 #     its own wheel, and one click jumps with its marker on the ground;
-#   - the hunt tour: a grey wolf is fought and felled, and the ground under it is
-#     marked and pictured.
+#   - the hunt tour: a hunter levelled to 12 fights a grey wolf, the ground under it
+#     is marked, and the mark is pictured while it falls and after the body is gone;
+#   - the deaths tour: a creature felled by a copy's blow, by the last blow of a chain,
+#     and after coming back to life with the same id.
 # Fails the job on the first check a client reports. Its own file, apart from
 # build.yml and the party e2e, so it can fail alone.
 on:
@@ -25,6 +27,7 @@ on:
       - "tools/e2e/hud_tour.sh"
       - "tools/e2e/field_tour.sh"
       - "tools/e2e/hunt_tour.sh"
+      - "tools/e2e/deaths_tour.sh"
       - ".github/workflows/combo-tour.yml"
 
 permissions: {contents: read}
@@ -64,16 +67,30 @@ jobs:
         run: |
           docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
             sh /work/tools/e2e/field_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-field
+      - name: Create the hunter
+        run: |
+          docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+            sh /work/tools/e2e/hunt_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-hunt \
+            make "h${{ github.run_id }}" "H${{ github.run_id }}"
+      - name: Level him up, so the hunt is not a coin toss
+        run: |
+          docker exec tr-e2e-db psql -qU postgres -c \
+            "UPDATE characters SET level = 12 WHERE name = 'H${{ github.run_id }}'"
       - name: A wolf falls, and the ground under it is marked
         run: |
           docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
-            sh /work/tools/e2e/hunt_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-hunt
+            sh /work/tools/e2e/hunt_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-hunt \
+            tour "h${{ github.run_id }}" "H${{ github.run_id }}"
+      - name: Every way a death arrives fells the body and marks the ground
+        run: |
+          docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+            sh /work/tools/e2e/deaths_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-deaths
       - name: Server log
         if: always()
         run: docker logs tr-e2e-server 2>&1 | tail -120
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: client-tour-evidence, path: "builds/e2e-combo\nbuilds/e2e-hud\nbuilds/e2e-field\nbuilds/e2e-hunt", if-no-files-found: ignore}
+        with: {name: client-tour-evidence, path: "builds/e2e-combo\nbuilds/e2e-hud\nbuilds/e2e-field\nbuilds/e2e-hunt\nbuilds/e2e-deaths", if-no-files-found: ignore}
       - name: Stop the throwaway stack
         if: always()
         run: sh tools/e2e/stack.sh down

@@ -121,15 +121,35 @@ class SlamMark extends Node2D:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Something with blood in it fell here: a mark under the body, gone twelve seconds after the body is.
-func bleed(a: Actor) -> void:
+## A creature fell: the sound of it, and the credit when the blow was his. Called from the fall
+## itself, so every way a death can arrive sounds and counts the same.
+func died(a: Actor) -> void:
+	if not a.is_monster():
+		return
+	Sound.play("wood_1" if a.info.monster == "training_dummy" else "beast_die", _far(a))
+	if a.last_hit_by == self_id:
+		defeated.emit(a)
+
+
+## Something with blood in it is falling: the ground is marked six tenths through the fall. The timer
+## belongs to the world, so the mark is laid even when the body is taken away before the animation ends.
+func bleed_soon(a: Actor) -> void:
 	if not a.is_monster() or String(a.info.get("monster", "")) == "training_dummy":
 		return  # only what bleeds, and the dummies are straw
+	var at := a.position
+	var full := Sprites.half(a._model) / 80.0  # scaled with the creature, as its manifest measures it
+	var body: WeakRef = weakref(a)
+	var after := 0.6 * a.death_seconds()
+	get_tree().create_timer(maxf(after, 0.05)).timeout.connect(func() -> void: _lay_blood(at, full, body))
+
+
+func _lay_blood(at: Vector2, full: float, body: WeakRef) -> void:
+	if not is_inside_tree():
+		return  # the map was left while the fall was still playing
 	var s := Sprite2D.new()
 	s.texture = load("res://assets/world/blood_%d.png" % randi_range(1, 4))
 	s.flip_h = randf() < 0.5  # the same mark twice looks like a copy
-	s.position = a.position + Vector2(0, -4)
-	var full := Sprites.half(a._model) / 80.0  # scaled with the creature, as its manifest measures it
+	s.position = at + Vector2(0, -4)
 	s.scale = Vector2(full, full) * 0.55
 	add_below(s)
 	_blood.append(s)
@@ -139,11 +159,11 @@ func bleed(a: Actor) -> void:
 			old.queue_free()
 	var t := create_tween()
 	t.tween_property(s, "scale", Vector2(full, full), 0.5)
-	_keep_blood(s, a)
+	_keep_blood(s, body)
 
 
-func _keep_blood(s: Sprite2D, a: Actor) -> void:
-	while is_instance_valid(a) and not a.is_queued_for_deletion():
+func _keep_blood(s: Sprite2D, body: WeakRef) -> void:
+	while body.get_ref() != null:  # until the body is gone, however long the server keeps it
 		await get_tree().process_frame
 	await get_tree().create_timer(12.0).timeout
 	_blood.erase(s)
@@ -634,14 +654,13 @@ func _land(to: Actor, data: Dictionary, from: Actor = null) -> void:
 	if not is_instance_valid(to):
 		return
 	if to.is_alive():
-		to.set_health(int(data.hp))
-		to.struck()
+		if is_instance_valid(from):
+			to.last_hit_by = int(from.info.id)
 		if int(data.hp) <= 0:
-			to.fall()
-			if to.is_monster():
-				Sound.play("wood_1" if to.info.monster == "training_dummy" else "beast_die", _far(to))
-				if is_instance_valid(from) and from == me():
-					defeated.emit(to)
+			to.set_health(0)  # he falls, and the sound, the credit and the mark come with it
+		else:
+			to.set_health(int(data.hp))
+			to.struck()
 	var mine: bool = int(data.target) == self_id
 	var crit: bool = data.has("crit")
 	Sound.any("wood" if to.is_monster() and to.info.monster == "training_dummy" else "hit", _far(to), -1.0 if crit else -5.0)
@@ -657,6 +676,7 @@ func copy(data: Dictionary) -> void:
 	var to: Actor = actors.get(int(data.target))
 	if not is_instance_valid(to) or not to.is_alive():  # the blow outlives the thing it hit
 		return
+	to.last_hit_by = int(data.get("id", 0))  # the player the copy belongs to
 	to.set_health(int(data.hp))
 	to.struck()
 	float_text(to.position + Vector2(randf_range(-34, 34), -150), "-%d" % int(data.damage), Color(1.0, 0.86, 0.5), 13)
@@ -670,6 +690,7 @@ func strike(data: Dictionary) -> void:
 		var to: Actor = actors.get(int(h.id))
 		if to == null or not to.is_alive():
 			continue
+		to.last_hit_by = int(data.get("id", 0))  # the player the run of blows belongs to
 		to.set_health(int(h.hp))
 		to.struck()
 		var crit: bool = h.get("crit", false)
@@ -701,8 +722,8 @@ func die(id: int) -> void:
 		target_id = 0
 	get_tree().create_timer(1.2).timeout.connect(func() -> void:
 		var a: Actor = actors.get(id)
-		if a and a.is_alive() and a.get_meta("dead", false):
-			a.fall())
+		if a and a.get_meta("dead", false):
+			a.fall())  # already down is fine: the fall happens once
 	if actors.has(id):
 		actors[id].set_meta("dead", true)
 

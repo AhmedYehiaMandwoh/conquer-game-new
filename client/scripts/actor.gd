@@ -37,7 +37,8 @@ var hovered := false:
 var _model := ""
 var _flame: Flame
 var world: Node  ## the world that drew him, for what a fall leaves on the ground
-var _bled := false  ## this fall has already marked the ground
+var _fallen := false  ## he is already down: a second notice must not restart the fall
+var last_hit_by := 0  ## the player whose blow he last took, for the credit when he falls
 var _air := 0.0  ## seconds left of a jump
 var _air_time := 1.0
 var _air_height := 0.0
@@ -232,6 +233,13 @@ func set_health(hp: int, max_hp := 0, level := 0) -> void:
 	if level > 0:
 		info.level = level
 		_name_tag()
+	# however the death arrived — a blow, a run of blows, a health update, a death notice — he falls
+	if hp <= 0 and not _fallen and not is_npc():
+		fall()
+	elif hp > 0:
+		if _fallen:
+			_act = ""  # back on his feet: the death pose goes with the fall
+		_fallen = false  # healed or brought back with the same id: he can fall and bleed again
 
 
 ## Plays a one-shot animation, squeezed to fit the time available.
@@ -322,18 +330,35 @@ func spin(seconds: float) -> void:
 
 
 func struck() -> void:
+	if _fallen:
+		return  # a hit on a body already down must not stand it up into the hit pose
 	_flash = 1.0
 	if _act == "" and not is_walking():
 		_perform("hit")
 
 
 func fall() -> void:
+	if _fallen:
+		return
+	_fallen = true
 	set_health(0)
 	_path.clear()
 	_act = ""
-	_bled = false
 	_perform("death")
 	_label.visible = false
+	if world:
+		world.died(self)  # the sound, and the credit when the blow was his
+		world.bleed_soon(self)  # the mark is the world's, so a quick despawn cannot swallow it
+
+
+## How long the fall animation runs, in seconds.
+func death_seconds() -> float:
+	var frames := _sprite.sprite_frames
+	var name := "death_%d" % Iso.row(_angle)
+	if frames == null or not frames.has_animation(name):
+		return 1.0
+	var speed := frames.get_animation_speed(name)
+	return frames.get_frame_count(name) / (speed if speed > 0.0 else 1.0)
 
 
 func contains(point: Vector2) -> bool:
@@ -412,13 +437,6 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	_angle = rotate_toward(_angle, _heading, TURN_SPEED * delta)
 	_show()
-	if _act == "death" and not _bled and _sprite.sprite_frames:
-		# the ground is marked when the fall is about six tenths through, not when it starts
-		var n := _sprite.sprite_frames.get_frame_count(_sprite.animation)
-		if n > 0 and float(_sprite.frame) >= float(n) * 0.6:
-			_bled = true
-			if world:
-				world.bleed(self)
 	var up := height()
 	var small := 1.0 - 0.4 * minf(1.0, up / 150.0)  # the higher, the smaller and fainter the shadow below
 	_shadow.transform = Transform2D(SHADOW.x * small, SHADOW.y * small, Vector2.ZERO)

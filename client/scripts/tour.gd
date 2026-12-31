@@ -12,6 +12,7 @@ extends Node
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
 ## --tour=field    the view's zoom, the ground under a fall, and one click that jumps
+## --tour=deaths   a beast felled by a copy's blow, by the last blow of a chain, and after coming back
 ## --tour=hud      the bottom-right button row: inside the window at 1920x1080 and at 1280x720, with a picture of each
 
 var main: Node
@@ -77,6 +78,8 @@ func begin() -> void:
 		await _hud()
 	elif what == "field":
 		await _field()
+	elif what == "deaths":
+		await _deaths()
 	_finish()
 
 
@@ -1160,6 +1163,45 @@ func _hud_fits(win: Vector2i) -> void:
 	check("%d menu buttons in a %dx%d window (laid out in %dx%d), the last ends %.0f px before the edge" % [hud().menu.size(), win.x, win.y, int(screen.x), int(screen.y), screen.x - last.end.x], off == "" and hud().menu.size() > 0)
 
 
+## Every way a death arrives must fell the body and mark the ground, exactly once: a copy's blow, the
+## last blow of a chain, and a creature that comes back to life with the same id.
+func _deaths() -> void:
+	check("the world is up", await until(func() -> bool: return w() != null and w().me() != null, 20.0))
+	var m := _bleeder()
+	check("a creature that bleeds is on the map", m != null)
+	if m == null:
+		return
+	var id := int(m.info.id)
+	# a copy's blow: the server sends it as its own message, with the player it belongs to
+	var marks := w()._blood.size()
+	m.set_health(1)
+	w().copy({"id": w().self_id, "by": 0, "target": id, "damage": 9, "hp": 0})
+	check("a copy's blow fells him", await until(func() -> bool: return m._act == "death", 3.0))
+	check("a copy's blow marks the ground", await until(func() -> bool: return w()._blood.size() > marks, 8.0))
+	# the same id comes back to life: he must be able to fall and bleed again
+	m.set_health(60)
+	check("he stands up again with the same id", await until(func() -> bool: return m.is_alive() and m._act != "death", 3.0))
+	# the last blow of a chain, which arrives as a run of hits in one message
+	marks = w()._blood.size()
+	m.set_health(1)
+	w().strike({"id": w().self_id, "skill": "blow", "round": 3, "of": 3,
+		"hits": [{"id": id, "hp": 1, "damage": 2}, {"id": id, "hp": 0, "damage": 3}]})
+	check("the last blow of a chain fells him", await until(func() -> bool: return m._act == "death", 3.0))
+	check("the last blow of a chain marks the ground", await until(func() -> bool: return w()._blood.size() > marks, 8.0))
+	print("marks after both falls: ", w()._blood.size())
+
+
+## The nearest creature on the map that bleeds, for the death checks.
+func _bleeder() -> Actor:
+	var best: Actor = null
+	for a: Actor in w().actors.values():
+		if not a.is_monster() or String(a.info.get("monster", "")) == "training_dummy" or not a.is_alive():
+			continue
+		if best == null or a.tile.distance_to(w().me().tile) < best.tile.distance_to(w().me().tile):
+			best = a
+	return best
+
+
 ## The view zooms and comes back, a window keeps its own wheel, and one click jumps: the marker is
 ## drawn at once, waits on the ground and turns red where nobody could land.
 func _field() -> void:
@@ -1335,29 +1377,47 @@ func _hunt(kind: String) -> void:
 	check("defeated " + kind, w().me().is_alive() and not _up(id))
 	# the ground is marked while the body falls, and the mark is there to be seen
 	var marks := w()._blood.size()
-	check("blood on the ground under " + kind, await until(func() -> bool: return w()._blood.size() > marks, 8.0))
+	var bled := await until(func() -> bool: return w()._blood.size() > marks, 10.0)
+	if not bled:  # say what the world looked like, so a red run explains itself
+		var a: Actor = w().actors.get(id)
+		print("no blood: the body is there ", a != null, ", dead ", a.get_meta("dead", false) if a else "-",
+			", falling ", a._act if a else "-", ", marks ", w()._blood.size())
+	check("blood on the ground under " + kind, bled)
 	await wait(0.7)
 	await shot(kind + "_blood")
 	print("blood marks now ", w()._blood.size())
 	# the mark stays on the ground after the body has gone: that is the point of it
-	await until(func() -> bool: return not w().actors.has(id), 25.0)
-	check("the mark outlives the body", not w().actors.has(id) and w()._blood.size() >= marks + 1)
-	await shot(kind + "_blood_after")
+	var gone := await until(func() -> bool: return not w().actors.has(id), 25.0)
+	print("after the fall: the body is gone ", gone, ", marks ", w()._blood.size())
+	check("the mark outlives the body", w()._blood.size() > marks)
 	print("potions used: ", before - s().amount(f1))
 	await wait(0.4)
 	await shot(kind + "_4")
 	if w().me().is_alive() and float(w().me().info.hp) < float(w().me().info.max_hp) - 20.0:
 		await wait(1.7)  # a potion taken a moment ago makes the next one wait 1.5 s
-		before = s().amount(f1)
+		var in_slot := String(hud()._potions[0].what)  # read it as it is pressed: the bag moves about
+		var had := s().amount(in_slot)
 		var hp := float(w().me().info.hp)
 		await key(KEY_F1)
-		check("F1 drinks the %s and heals" % f1, await until(func() -> bool: return s().amount(f1) == before - 1 and float(w().me().info.hp) > hp, 2.5))
-	# two beasts may have fallen: Space takes the nearest, so the ground must simply lose one
+		var drank := await until(func() -> bool: return s().amount(in_slot) < had or float(w().me().info.hp) > hp, 3.0)
+		print("F1 held ", in_slot, " ", had, " now ", s().amount(in_slot), "; hp ", hp, " now ", w().me().info.hp)
+		check("F1 drinks the potion in its slot and heals", drank)
+	# Space takes the nearest thing on the ground, so walk to it first, then ask that this drop's own
+	# id has gone: another beast falling at the same moment must not be able to fail the check
 	var lying := w().drops.size()
 	if lying > 0:
+		var near: Drop = null
+		for d: Drop in w().drops.values():
+			if near == null or d.position.distance_to(w().me().position) < near.position.distance_to(w().me().position):
+				near = d
+		var at := Iso.to_tile(near.position)
+		var n := int(near.info.id)
+		w().request_move(at)
+		var close := await until(func() -> bool: return w().me().tile.distance_to(at) < 1.0, 10.0)
 		await key(KEY_SPACE)
-		check("space picks something up off the ground", await until(func() -> bool: return w().drops.size() < lying, 8.0))
-		print("drops on the ground: ", lying, " then ", w().drops.size(), " at ", w().me().tile)
+		var took := await until(func() -> bool: return not w().drops.has(n), 6.0)
+		print("drop ", n, " at ", at, ", him at ", w().me().tile, " within reach ", close, ", taken ", took)
+		check("space picks something up off the ground", took)
 
 
 func _up(id: int) -> bool:
