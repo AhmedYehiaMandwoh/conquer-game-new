@@ -18,6 +18,8 @@ var _hold := 0.0
 var _air := Node2D.new()  ## numbers and projectiles, above everything
 var _chunks := {}  ## path -> {"rect", "sprite"}
 var target_id := 0  ## monster this player is fighting
+const CURSORS := {"arrow": Input.CURSOR_ARROW, "cross": Input.CURSOR_CROSS, "pointer": Input.CURSOR_POINTING_HAND}
+var _over_enemy: int = CURSORS.get(String(ProjectSettings.get_setting("ui/cursor_over_enemy", "arrow")), Input.CURSOR_ARROW)  ## the arrow everywhere by default
 var _hover: Actor
 var _tall: Array[Sprite2D] = []  ## pieces that can hide someone
 var _holes: Array = []
@@ -605,16 +607,21 @@ func request_jump(tile: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or me() == null:
+	if not (event is InputEventMouseButton and event.pressed) or me() == null:
+		return
+	var button: int = event.button_index
+	if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT:
 		return
 	get_viewport().gui_release_focus()  # clicking the world ends typing
 	var at: Vector2 = make_input_local(event).position
+	var foe := actor_at(at)
+	if foe and foe.is_monster():
+		request_attack(foe)  # either button swings at the foe under the cursor
+		return
+	if button == MOUSE_BUTTON_RIGHT:
+		return  # the right button fights and does nothing else
 	if event.ctrl_pressed:
 		request_jump(Iso.to_tile(at))
-		return
-	var foe := actor_at(at)
-	if foe:
-		request_attack(foe)
 		return
 	var found := drop_at(at)
 	if found:
@@ -642,6 +649,11 @@ func _process(delta: float) -> void:
 					request_move(Iso.to_tile(get_global_mouse_position()))
 		else:
 			_hold = 0.0
+	# holding either button keeps the fight on the foe under the cursor
+	if _hover and _hover.is_monster() and _hover.is_alive() and not Input.is_key_pressed(KEY_CTRL):
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			if target_id != int(_hover.info.id):
+				request_attack(_hover)
 	_marker.modulate.a = move_toward(_marker.modulate.a, 0.0, delta * 1.6)
 	_marker.queue_redraw()
 	var mouse := get_global_mouse_position()
@@ -656,6 +668,8 @@ func _process(delta: float) -> void:
 		_hover = over
 		if _hover:
 			_hover.hovered = true
+			if _hover.is_monster() and _hover.is_alive():
+				target_id = int(_hover.info.id)  # hovering picks the target; a click is not needed
 	if found != _hover_drop:
 		if _hover_drop:
 			_hover_drop.hovered = false
@@ -663,7 +677,7 @@ func _process(delta: float) -> void:
 		if found:
 			found.hovered = true
 	if not on_ui:
-		Input.set_default_cursor_shape(Input.CURSOR_CROSS if over and over.is_monster() else Input.CURSOR_POINTING_HAND if over or found else Input.CURSOR_ARROW)
+		Input.set_default_cursor_shape(_over_enemy if over and over.is_monster() else Input.CURSOR_ARROW)
 	_mood(delta)
 	_stream()
 	Sprites.warm()
