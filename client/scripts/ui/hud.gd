@@ -7,6 +7,8 @@ signal leave_requested
 const STATS := {"attack": "Attack", "defense": "Defense", "hp": "Health", "mp": "Mana"}
 const MENU := [["character", "Character (C)"], ["skills", "Skills (K)"], ["inventory", "Inventory (I)"], ["quest", "Quest (Q)"], ["guild", "Guild (G)"], ["party", "Party (P)"], ["system", "System (Esc)"]]
 const KEYS := {KEY_C: "character", KEY_K: "skills", KEY_I: "inventory", KEY_B: "inventory", KEY_Q: "quest", KEY_G: "guild", KEY_P: "party", KEY_M: "map"}
+const MENU_W := 72.0  ## one menu button, and the step between two of them
+const MENU_EDGE := 10.0  ## clear of the window's right edge, so the last one is not clipped
 
 var world: World
 var session: Session
@@ -34,6 +36,7 @@ var _sound: Button
 var _bar: Array[Slot] = []
 var _potions: Array[Slot] = []
 var _lock: Button
+var menu: Array[Button] = []  ## the bottom-right row, for the tour that checks it fits
 var _xp: Control
 var _chat_log := RichTextLabel.new()
 var _chat_in := LineEdit.new()
@@ -313,7 +316,10 @@ func _save_bar() -> void:
 
 
 func _build_menu() -> void:
+	# the row is laid out from its own width, so a longer menu cannot hang off the window
+	var row := MENU.size() * MENU_W
 	for i in MENU.size():
+		var x := -(row + MENU_EDGE) + i * MENU_W
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.flat = true
@@ -329,12 +335,13 @@ func _build_menu() -> void:
 		b.tooltip_text = MENU[i][1]
 		b.pressed.connect(func() -> void: windows.toggle(MENU[i][0]))
 		Sound.dress(b)
-		_pin(b, PRESET_BOTTOM_RIGHT, -436 + i * 72, -92, 72, 44)
+		_pin(b, PRESET_BOTTOM_RIGHT, x, -92, MENU_W, 44)
+		menu.append(b)
 		b.mouse_entered.connect(func() -> void: b.modulate = Color(1.35, 1.3, 1.1))
 		b.mouse_exited.connect(func() -> void: b.modulate = Color.WHITE)
 		var l := UiSkin.label(MENU[i][1], 7.2)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_pin(l, PRESET_BOTTOM_RIGHT, -442 + i * 72, -50, 84, 18)
+		_pin(l, PRESET_BOTTOM_RIGHT, x - 6.0, -50, MENU_W + 12.0, 18)
 
 
 func _build_xp() -> void:

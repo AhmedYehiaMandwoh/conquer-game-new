@@ -11,6 +11,7 @@ extends Node
 ## --tour=jump     the jump: the frame follows the share of the air time spent, across the whole arc
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
+## --tour=hud      the bottom-right button row: inside the window at 1920x1080 and at 1280x720, with a picture of each
 
 var main: Node
 var what := ""
@@ -71,6 +72,8 @@ func begin() -> void:
 		await _blows()
 	elif what.begins_with("hunt:"):
 		await _hunt(what.substr(5))
+	elif what == "hud":
+		await _hud()
 	_finish()
 
 
@@ -1077,6 +1080,31 @@ func _away() -> Actor:
 		if a.tile.distance_to(me.tile) > me.reach + 1.0 and (out == null or a.tile.distance_to(me.tile) < out.tile.distance_to(me.tile)):
 			out = a
 	return out
+
+
+## The bottom-right button row, at the size the game is played at and at a narrow one: every
+## button and its caption must sit inside the window, with the last one clear of the right edge.
+func _hud() -> void:
+	check("the world is up", await until(func() -> bool: return w() != null and w().me() != null, 20.0))
+	await wait(0.8)
+	await _hud_fits("1920x1080")
+	await shot("hud_1920")
+	DisplayServer.window_set_size(Vector2i(1280, 720))
+	await wait(1.0)
+	await _hud_fits("1280x720")
+	await shot("hud_1280")
+
+
+func _hud_fits(tag: String) -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var off := ""
+	for b: Button in hud().menu:
+		var r := b.get_global_rect()
+		if r.size.x <= 0.0 or r.position.x < 0.0 or r.end.x > screen.x or r.end.y > screen.y:
+			off = "%s at %.0f..%.0f in %.0f" % [b.tooltip_text, r.position.x, r.end.x, screen.x]
+			break
+	var last := hud().menu[-1].get_global_rect() if hud().menu.size() > 0 else Rect2()
+	check("%d menu buttons inside %s, the last ends %.0f px before the edge" % [hud().menu.size(), tag, screen.x - last.end.x], off == "" and hud().menu.size() > 0)
 
 
 func _blows() -> void:

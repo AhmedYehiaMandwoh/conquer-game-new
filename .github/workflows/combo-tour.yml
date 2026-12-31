@@ -1,10 +1,13 @@
-name: combo tour
+name: client tours
 
-# Plays one real client through the combo tour against a real server and a real
-# PostgreSQL: twelve plain blows at a training dummy, and the held-button rule
-# (a held button keeps fighting a foe already in reach and never picks up a
-# distant one). Fails the job on the first check the client reports.
-# Its own file, apart from build.yml and the party e2e, so it can fail alone.
+# Plays real clients against a real server and a real PostgreSQL:
+#   - the combo tour: twelve plain blows at a training dummy, and the held-button
+#     rule (a held button keeps fighting a foe already in reach and never picks
+#     up a distant one);
+#   - the hud tour: the bottom-right button row fits the window at 1920x1080 and
+#     at 1280x720, with a picture of each so the row can be looked at.
+# Fails the job on the first check a client reports. Its own file, apart from
+# build.yml and the party e2e, so it can fail alone.
 on:
   workflow_dispatch:
   push:
@@ -15,6 +18,7 @@ on:
       - "deployment/godot/**"
       - "tools/e2e/tour.sh"
       - "tools/e2e/combo_tour.sh"
+      - "tools/e2e/hud_tour.sh"
       - ".github/workflows/combo-tour.yml"
 
 permissions: {contents: read}
@@ -46,12 +50,16 @@ jobs:
         run: |
           docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
             sh /work/tools/e2e/combo_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-combo
+      - name: The button row at 1920x1080 and at 1280x720
+        run: |
+          docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+            sh /work/tools/e2e/hud_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-hud
       - name: Server log
         if: always()
         run: docker logs tr-e2e-server 2>&1 | tail -120
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: combo-tour-evidence, path: builds/e2e-combo, if-no-files-found: ignore}
+        with: {name: client-tour-evidence, path: "builds/e2e-combo\nbuilds/e2e-hud", if-no-files-found: ignore}
       - name: Stop the throwaway stack
         if: always()
         run: sh tools/e2e/stack.sh down
