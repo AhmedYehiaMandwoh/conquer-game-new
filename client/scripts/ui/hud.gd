@@ -5,8 +5,8 @@ extends Control
 signal leave_requested
 
 const STATS := {"attack": "Attack", "defense": "Defense", "hp": "Health", "mp": "Mana"}
-const MENU := [["character", "Character (C)"], ["skills", "Skills (K)"], ["inventory", "Inventory (I)"], ["quest", "Quest (Q)"], ["guild", "Guild (G)"], ["system", "System (Esc)"]]
-const KEYS := {KEY_C: "character", KEY_K: "skills", KEY_I: "inventory", KEY_B: "inventory", KEY_Q: "quest", KEY_G: "guild", KEY_M: "map"}
+const MENU := [["character", "Character (C)"], ["skills", "Skills (K)"], ["inventory", "Inventory (I)"], ["quest", "Quest (Q)"], ["guild", "Guild (G)"], ["party", "Party (P)"], ["system", "System (Esc)"]]
+const KEYS := {KEY_C: "character", KEY_K: "skills", KEY_I: "inventory", KEY_B: "inventory", KEY_Q: "quest", KEY_G: "guild", KEY_P: "party", KEY_M: "map"}
 
 var world: World
 var session: Session
@@ -20,6 +20,9 @@ var _thin: TextureProgressBar
 var _level := UiSkin.label("", 9)
 var _points := UiSkin.label("", 9)
 var _buffs := HBoxContainer.new()
+var _party: Control
+var _party_title := UiSkin.label("", 9, UiSkin.GOLD)
+var _party_rows := VBoxContainer.new()
 var _target: Control
 var _target_name := UiSkin.label("", 11)
 var _target_hp: TextureProgressBar
@@ -47,6 +50,7 @@ func setup(w: World, s: Session) -> void:
 	session = s
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_portrait()
+	_build_party()
 	_build_target()
 	_build_minimap()
 	_build_bar()
@@ -132,6 +136,37 @@ func breath(data: Dictionary) -> void:
 	_breath.set_meta("spent", data.get("spent", false))
 	_breath.visible = int(data.value) < int(data.max)
 	_breath.queue_redraw()
+
+
+## The party stands under the buffs, in the space the portrait column leaves free.
+func _build_party() -> void:
+	var plate := _plate(UiSkin.nine("plate", 16))
+	_pin(plate, PRESET_TOP_LEFT, 138, 178, 260, 128)
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.visible = false
+	_party = plate
+	_put(plate, _party_title, 12, 2)
+	_party_rows.add_theme_constant_override("separation", 1)
+	_put(plate, _party_rows, 12, 22, 236, 100)
+
+
+func _show_party() -> void:
+	if _party == null:
+		return
+	for c in _party_rows.get_children():
+		c.queue_free()
+	var members: Array = session.party.get("members", [])
+	_party.visible = not members.is_empty()
+	_party_title.text = "Party   %d / %d" % [members.size(), int(session.party.get("max", 5))]
+	for m: Dictionary in members:
+		var row := HBoxContainer.new()
+		var lead := bool(m.get("leader", false))
+		var who := UiSkin.label(("Leader  " if lead else "") + String(m.get("name", "")), 9.5, UiSkin.GOLD if lead else UiSkin.PALE)
+		who.size_flags_horizontal = SIZE_EXPAND_FILL
+		who.clip_text = true
+		row.add_child(who)
+		row.add_child(UiSkin.label("Lv.%d" % int(m.get("level", 1)), 9, Color(0.72, 0.69, 0.62)))
+		_party_rows.add_child(row)
 
 
 func _show_buffs() -> void:
@@ -281,9 +316,13 @@ func _build_menu() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.flat = true
-		b.icon = load("res://assets/ui/items/menu_%s.png" % MENU[i][0])
-		b.expand_icon = true
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var art := "res://assets/ui/items/menu_%s.png" % MENU[i][0]
+		if ResourceLoader.exists(art):
+			b.icon = load(art)
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		else:
+			b.text = String(MENU[i][0]).capitalize()  # an entry whose art is not rendered yet
 		for s in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 		b.tooltip_text = MENU[i][1]
@@ -322,7 +361,7 @@ func _build_xp() -> void:
 
 # ---------------------------------------------------------------- chat
 func _build_chat() -> void:
-	var tones := {"world": "f0dca8", "guild": "7fe08a", "system": "ff8a70"}
+	var tones := {"world": "f0dca8", "guild": "7fe08a", "system": "ff8a70", "party": "b9a2ff"}
 	var x := 8.0
 	for c: String in tones:
 		var b := Button.new()
@@ -360,7 +399,7 @@ func _choose(channel: String) -> void:
 		for s in ["normal", "hover", "pressed"]:
 			_tabs[c].add_theme_stylebox_override(s, UiSkin.nine("tab_on" if c == channel else "tab", 12, 4))
 	_chat_in.editable = channel != "system"
-	_chat_in.placeholder_text = "" if channel == "system" else "Enter: talk to " + ("everyone" if channel == "world" else "your guild")
+	_chat_in.placeholder_text = "" if channel == "system" else "Enter: talk to " + {"world": "everyone", "guild": "your guild", "party": "your party"}.get(channel, "everyone")
 	_write()
 
 
@@ -385,7 +424,7 @@ func _write() -> void:
 	for l in _lines:
 		if _channel != "world" and l.channel != _channel:
 			continue
-		var tone: String = {"system": "ff7a5e", "guild": "7fe08a"}.get(l.channel, "7fc8ff")
+		var tone: String = {"system": "ff7a5e", "guild": "7fe08a", "party": "b9a2ff"}.get(l.channel, "7fc8ff")
 		var head := "[lb]%s[rb]" % String(l.channel).capitalize() + ((" " + _plain(l.from)) if l.from != "" else "")
 		out.append("[color=#%s]%s:[/color] %s" % [tone, head, _plain(l.text)])
 	_chat_log.text = "\n".join(out.slice(maxi(0, out.size() - 60)))
@@ -429,6 +468,7 @@ func _on_changed(what: String) -> void:
 						say("system", "%s is complete. Return to Elder Shen." % q.name)
 			_last_quests = session.quests.active.duplicate()
 		"buffs": _show_buffs()
+		"party": _show_party()
 
 
 func _process(_delta: float) -> void:

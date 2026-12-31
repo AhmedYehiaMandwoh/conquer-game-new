@@ -3,7 +3,7 @@ extends Control
 ## Every window of the game: character, bag, skills, quests, guild, shop, talk, map and system.
 
 const GEAR := [["helmet", "Head"], ["necklace", "Neck"], ["weapon", "Weapon"], ["armor", "Body"], ["ring", "Ring"], ["boots", "Feet"]]
-const START := {"character": Vector2(24, 190), "inventory": Vector2(1390, 270), "skills": Vector2(700, 230), "quest": Vector2(620, 200), "guild": Vector2(680, 220), "system": Vector2(760, 300), "shop": Vector2(330, 190), "talk": Vector2(640, 260), "map": Vector2(320, 90)}
+const START := {"character": Vector2(24, 190), "inventory": Vector2(1390, 270), "skills": Vector2(700, 230), "quest": Vector2(620, 200), "guild": Vector2(680, 220), "party": Vector2(680, 420), "system": Vector2(760, 300), "shop": Vector2(330, 190), "talk": Vector2(640, 260), "map": Vector2(320, 90)}
 
 var hud: Hud
 var session: Session
@@ -19,6 +19,8 @@ var _invite := {}
 var _map: MapView
 var _map_note: Label
 var _guild_name: LineEdit
+var _party_invite := {}
+var _party_name: LineEdit
 
 
 func setup(h: Hud) -> void:
@@ -26,7 +28,7 @@ func setup(h: Hud) -> void:
 	session = h.session
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
-	for w: Array in [["character", "Character", 400], ["inventory", "Inventory", 0], ["skills", "Skills", 560], ["quest", "Quests", 640], ["guild", "Guild", 560], ["system", "System", 400], ["shop", "Shop", 500], ["talk", "", 620], ["map", hud.world.map.name, 0]]:
+	for w: Array in [["character", "Character", 400], ["inventory", "Inventory", 0], ["skills", "Skills", 560], ["quest", "Quests", 640], ["guild", "Guild", 560], ["party", "Party", 460], ["system", "System", 400], ["shop", "Shop", 500], ["talk", "", 620], ["map", hud.world.map.name, 0]]:
 		var win := Win.make(w[1], w[2])
 		_win[w[0]] = win
 		win.position = START[w[0]]
@@ -48,6 +50,8 @@ func show_window(name: String) -> void:
 	_win[name].open()
 	if name == "guild":
 		Net.send("guild", {"action": "info"})
+	elif name == "party":
+		Net.send("party", {"action": "info"})
 
 
 func is_open(name: String) -> bool:
@@ -73,13 +77,14 @@ func _fill(name: String) -> void:
 		"skills": _skills()
 		"quest": _quests()
 		"guild": _guild()
+		"party": _party()
 		"system": _system()
 		"shop": _shop()
 		"talk": _talk()
 
 
 func _on_changed(what: String) -> void:
-	for pair: Array in [["stats", "character"], ["bag", "character"], ["bag", "inventory"], ["stats", "skills"], ["quests", "quest"], ["quests", "talk"], ["guild_info", "guild"]]:
+	for pair: Array in [["stats", "character"], ["bag", "character"], ["bag", "inventory"], ["stats", "skills"], ["quests", "quest"], ["quests", "talk"], ["guild_info", "guild"], ["party", "party"]]:
 		if pair[0] == what and _win[pair[1]].visible:
 			_fill(pair[1])
 	if what == "bag" and _tempers and _win.shop.visible:
@@ -376,6 +381,59 @@ func invited(data: Dictionary) -> void:
 	Sound.play("quest")
 	hud.say("system", "%s invites you to join %s. Open the guild window (G) to answer." % [data.from, data.guild])
 	show_window("guild")
+
+
+## The party window: an invitation, the members, and what the leader may do.
+func party_invited(data: Dictionary) -> void:
+	_party_invite = data
+	Sound.play("quest")
+	hud.say("system", "%s invites you to join the party. Open the party window (P) to answer." % data.from)
+	show_window("party")
+
+
+func _party() -> void:
+	var w: Win = _win.party
+	w.clear()
+	var p := session.party
+	var act := func(action: String, name := "") -> void: Net.send("party", {"action": action, "name": name})
+	var most := int(p.get("max", 5))
+	if String(p.get("id", "")) == "":
+		if not _party_invite.is_empty():
+			w.body.add_child(UiSkin.wrapped("%s invites you to join the party." % _party_invite.from, 11.5, 420, UiSkin.GOLD))
+			var row := HBoxContainer.new()
+			for a in ["accept", "decline"]:
+				var b := UiSkin.button(a.capitalize(), func() -> void:
+					_party_invite = {}
+					act.call(a)
+					_party.call_deferred())
+				b.size_flags_horizontal = SIZE_EXPAND_FILL
+				row.add_child(b)
+			w.body.add_child(row)
+		w.body.add_child(UiSkin.wrapped("A party takes up to %d players, and its leader starts the trial for all of them." % most, 10.5, 420))
+		w.body.add_child(UiSkin.button("Create party", func() -> void: act.call("create")))
+		return
+	w.body.add_child(UiSkin.label("Party   %d / %d" % [p.members.size(), most], 13, UiSkin.GOLD))
+	var list := VBoxContainer.new()
+	w.body.add_child(list)
+	for m: Dictionary in p.members:
+		var row := HBoxContainer.new()
+		var lead := bool(m.get("leader", false))
+		var l := UiSkin.label("%s   Lv.%d%s" % [String(m.get("name", "")), int(m.get("level", 1)), "   Leader" if lead else ""], 10.5, UiSkin.GOLD if lead else UiSkin.PALE)
+		l.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(l)
+		if p.get("leader", false) and not lead:
+			row.add_child(UiSkin.button("Lead", func() -> void: act.call("promote", m.name)))
+			row.add_child(UiSkin.icon("close", "Remove from the party", func() -> void: act.call("kick", m.name), 28))
+		list.add_child(row)
+	if p.get("leader", false):
+		var row := HBoxContainer.new()
+		_party_name = LineEdit.new()
+		_party_name.placeholder_text = "Player name"
+		_party_name.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(_party_name)
+		row.add_child(UiSkin.button("Invite", func() -> void: act.call("invite", _party_name.text)))
+		w.body.add_child(row)
+	w.body.add_child(UiSkin.button("Leave party", func() -> void: act.call("leave")))
 
 
 func _guild() -> void:

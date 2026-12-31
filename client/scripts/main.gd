@@ -132,6 +132,7 @@ func _on_message(kind: String, data: Variant) -> void:
 			_hud.setup(_world, _session)
 			_trial.attach(_world, _hud)
 			Net.send("guild", {"action": "info"})
+			Net.send("party", {"action": "info"})
 			_hud.leave_requested.connect(func() -> void:
 				_character = 0
 				Net.send("leave_world"))
@@ -160,7 +161,7 @@ func _on_message(kind: String, data: Variant) -> void:
 		"level_up":
 			if _world:
 				_world.level_up(data)
-		"stats", "bag", "quests", "guild_info", "cooldown", "buffs":
+		"stats", "bag", "quests", "guild_info", "party", "cooldown", "buffs":
 			if _session:
 				_session.receive(kind, data)
 		"stamina":
@@ -219,6 +220,9 @@ func _on_message(kind: String, data: Variant) -> void:
 		"guild_invite":
 			if _hud:
 				_hud.windows.invited(data)
+		"party_invite":
+			if _hud:
+				_hud.windows.party_invited(data)
 		"tempered":
 			if _hud:
 				Sound.any("clash", 0.0, -3.0)

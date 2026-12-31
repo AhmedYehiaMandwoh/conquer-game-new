@@ -11,6 +11,7 @@ var stats := {}
 var bag := {}
 var quests := {}
 var guild := {"name": "", "leader": false, "members": []}
+var party := {"id": "", "max": 5, "leader": false, "members": []}
 var cool := {}  ## skill or "potion" -> [end, length] in ms
 var buffs := {}  ## skill -> end in ms
 
@@ -109,6 +110,7 @@ func receive(what: String, data: Variant) -> void:
 		"bag": bag = data
 		"quests": set_quests(data)
 		"guild_info": guild = data
+		"party": party = data
 		"cooldown": cool[data.skill] = [Time.get_ticks_msec() + int(data.ms), maxi(1, int(data.ms))]
 		"buffs":
 			buffs.clear()

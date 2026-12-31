@@ -195,6 +195,13 @@ def banner():
     lathe([(0, .001), (0, .14), (.03, .1), (.04, .001)], gold(), 6).matrix_world = __import__("mathutils").Matrix.Translation((0, -.07, .1)) @ __import__("mathutils").Matrix.Rotation(1.57, 4, "X")
 
 
+def party():
+    # two heads under one standard: the banner marks it as a group, not a guild
+    for x in (-.19, .19):
+        lathe([(-.26, .001), (-.18, .11), (-.06, .13), (.02, .1), (.05, .001)], material("skin", "b98a5e", 0, .8, .1, 40, .1), 24).matrix_world = __import__("mathutils").Matrix.Translation((x, 0, 0))
+    banner()
+
+
 def gear():
     N, m = 96, gold()
     r = lambda i: .43 if (i * 8 // N * 2 + (1 if (i % 12) >= 6 else 0)) % 2 else .33
@@ -228,7 +235,7 @@ ICONS |= {"helmet_iron": lambda: helmet(False), "helmet_plumed": lambda: helmet(
           "boots_hide": lambda: boots(False), "boots_wind": lambda: boots(True), "ring_bone": lambda: band("bone"), "ring_jade": lambda: band("jade"), "ring_ember": lambda: band("ember"),
           "necklace_fang": lambda: necklace(False), "necklace_jade": lambda: necklace(True), "potion_hp": lambda: potion("c8141c", False), "potion_mp": lambda: potion("1c58d8", False),
           "potion_hp2": lambda: potion("e0301c", True), "potion_mp2": lambda: potion("2a7af0", True), "gold": coins, "star_iron": ore,
-          "menu_character": lambda: helmet(False, "d8a038"), "menu_skills": lambda: scroll(3, False), "menu_inventory": bag, "menu_quest": scroll, "menu_guild": banner, "menu_system": gear}
+          "menu_character": lambda: helmet(False, "d8a038"), "menu_skills": lambda: scroll(3, False), "menu_inventory": bag, "menu_quest": scroll, "menu_guild": banner, "menu_party": party, "menu_system": gear}
 for name in only or ICONS:
     human.reset()
     before = set(bpy.data.objects)
