@@ -149,20 +149,23 @@ func stance(data: Dictionary) -> void:
 		a.set_reach(float(data.reach))
 
 
-## Where the copies of the Monkey King stand around him, in tiles. Six at most.
-const COPIES := [Vector2(1.1, 0.2), Vector2(-0.4, 1.1), Vector2(-1.1, -0.2), Vector2(0.4, -1.1), Vector2(1.0, -0.9), Vector2(-1.0, 0.9)]
+## Where the copies stand around the fight, in tiles: uneven distances and angles, so they never
+## make a neat ring. Six at most.
+const COPIES := [Vector2(2.30, 0.55), Vector2(-1.05, 2.10), Vector2(-2.45, -0.35), Vector2(0.85, -2.05), Vector2(1.95, -1.75), Vector2(-1.85, 1.35)]
+
+## The blows a copy chooses between, in turn, so the same swing never comes twice running.
+const COPY_BLOWS := ["attack", "attack2", "sweep", "attack3"]
 
 
 ## Copies of the Monkey King are on the field, or gone. They live in the same sorted layer as every
 ## actor, so the ground never covers them and they pass in front of and behind people like anyone else.
 func clones(data: Dictionary) -> void:
 	var id := int(data.id)
-	print("CLONES frame id %d n %s ms %s" % [id, str(data.get("n")), str(data.get("ms"))])
 	clear_copies(id)
 	var a: Actor = actors.get(id)
-	print("CLONES actors has %s valid %s n %d" % [str(actors.has(id)), str(is_instance_valid(a)), int(data.n)])
 	if not is_instance_valid(a) or int(data.n) <= 0:
 		return
+	var home := Vector2(float(data.get("x", a.tile.x)), float(data.get("y", a.tile.y)))
 	var made: Array[AnimatedSprite2D] = []
 	for i in mini(int(data.n), COPIES.size()):
 		var g := AnimatedSprite2D.new()
@@ -171,11 +174,14 @@ func clones(data: Dictionary) -> void:
 		g.offset = a._sprite.offset
 		g.modulate = Color(1.0, 0.86, 0.5, 0.8)
 		g.set_meta("ring", COPIES[i])
-		g.position = a.position + Iso.to_screen(COPIES[i])
+		g.set_meta("turn", i)                        # which blow it starts on
+		g.set_meta("busy", 0.0)                      # seconds left of its own swing
+		g.set_meta("idle_at", float(i) * 0.23)       # each one's idle starts somewhere else
+		g.set_meta("row", Iso.row(a._angle))
+		g.position = Iso.to_screen(home + (COPIES[i] as Vector2))
 		_sorted.add_child(g)
 		made.append(g)
 	_ghosts[id] = made
-	print("CLONES made %d for %d, dict now %d" % [made.size(), id, _ghosts.size()])
 
 
 func clear_copies(id: int) -> void:
@@ -184,23 +190,88 @@ func clear_copies(id: int) -> void:
 	_ghosts.erase(id)
 
 
-## The copies keep his place, his pose and his frame, one ring of them around him.
-func _follow_copies() -> void:
+## The copies stand around the fight, not around his feet: around the beast he is fighting when he
+## has one, and around him when he has not. Each one faces the fight from where it stands, follows
+## at its own pace, and plays its own animation.
+func _follow_copies(delta: float) -> void:
 	var gone: Array[int] = []
 	for id: int in _ghosts.keys():
 		var a: Actor = actors.get(id)
 		if not is_instance_valid(a):  # he left the map or died: his copies go with him
 			gone.append(id)
 			continue
-		for g: AnimatedSprite2D in _ghosts[id]:
-			g.position = a.position + Iso.to_screen(g.get_meta("ring"))
-			g.sprite_frames = a._sprite.sprite_frames
-			g.animation = a._sprite.animation
-			g.frame = a._sprite.frame
-			g.offset = a._sprite.offset
-			g.visible = a.is_alive()
-	for id: int in gone:
-		clear_copies(id)
+		var home := _copies_home(a)
+		var model: String = a.model()
+		var ghosts: Array = _ghosts[id]
+		for i in ghosts.size():
+			var g: AnimatedSprite2D = ghosts[i]
+			if not is_instance_valid(g):
+				continue
+			var want := Iso.to_screen(home + (COPIES[i] as Vector2))
+			g.position = g.position.lerp(want, clampf(delta * (3.0 + 1.2 * i), 0.0, 1.0))
+			var here := Iso.to_tile(g.position)
+			var dir := home - here
+			if dir.length() < 0.05:
+				dir = Vector2.RIGHT.rotated(float(i))
+			var row := Iso.row(Iso.angle(dir))
+			g.set_meta("row", row)
+			var busy := float(g.get_meta("busy", 0.0)) - delta
+			if busy > 0.0:
+				g.set_meta("busy", busy)
+				continue
+			g.set_meta("busy", 0.0)
+			var anim := "idle_%d" % row
+			if a.is_walking():
+				anim = "walk_%d" % row if g.sprite_frames.has_animation("walk_%d" % row) else anim
+			elif i == 1 and int(Time.get_ticks_msec() / 1000) % 7 == 0 and g.sprite_frames.has_animation("look_%d" % row):
+				anim = "look_%d" % row  # one of them looks about now and then
+			if not g.sprite_frames.has_animation(anim):
+				continue
+			if g.animation != anim:
+				g.play(anim)
+				g.speed_scale = 1.0
+				g.frame = int(g.get_meta("idle_at", 0.0) * g.sprite_frames.get_animation_speed(anim)) % maxi(1, g.sprite_frames.get_frame_count(anim))
+
+
+## Where the copies gather: the beast he is fighting, or him when there is none.
+func _copies_home(a: Actor) -> Vector2:
+	var best: Actor
+	var far := 6.0
+	for m: Actor in actors.values():
+		if not m.is_monster() or not m.is_alive():
+			continue
+		var d := m.tile.distance_to(a.tile)
+		if d < far:
+			best, far = m, d
+	return best.tile if best else a.tile
+
+
+## One copy starts its own swing early enough that the blow lands when its copy message arrives.
+func _copy_swing(g: AnimatedSprite2D, after: float, model: String) -> void:
+	if not is_instance_valid(g) or g.sprite_frames == null:
+		return
+	var anim: String = COPY_BLOWS[int(g.get_meta("turn", 0)) % COPY_BLOWS.size()]
+	g.set_meta("turn", int(g.get_meta("turn", 0)) + 1)
+	var first := "%s_0" % anim
+	var dur := 0.4
+	if g.sprite_frames.has_animation(first):
+		var frames := g.sprite_frames.get_frame_count(first)
+		dur = float(frames) / maxf(1.0, g.sprite_frames.get_animation_speed(first))
+	var lead := Sprites.hit(model, anim) * dur
+	var wait := maxf(0.0, after - lead)
+	get_tree().create_timer(wait).timeout.connect(func() -> void:
+		if not is_instance_valid(g):
+			return
+		var row := int(g.get_meta("row", 0))
+		var name := "%s_%d" % [anim, row]
+		if not g.sprite_frames.has_animation(name):
+			name = first
+		if not g.sprite_frames.has_animation(name):
+			return
+		g.play(name)
+		g.speed_scale = 1.0
+		g.set_meta("busy", dur)
+	)
 
 
 ## A blow is coming: draw where it will land, or take the warning away when it is cancelled.
@@ -323,6 +394,14 @@ func skill(data: Dictionary) -> void:
 		get_tree().create_timer(delay).timeout.connect(show)
 	else:
 		show.call()
+	# the copies strike with him, each a stagger after the last: their swings start early enough
+	# that the blow lands as their own copy message arrives
+	var ghosts: Array = _ghosts.get(int(data.id), [])
+	if not ghosts.is_empty() and s.kind in ["strike", "blast", "sweep", "cleave"]:
+		var gap := float(s.get("stagger_s", 0.09))
+		var model: String = from.model()
+		for i in ghosts.size():
+			_copy_swing(ghosts[i], gap * float(i + 1), model)
 
 
 func _skill_sound(s: Dictionary, far: float) -> void:
@@ -725,7 +804,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	_follow_copies()
+	_follow_copies(delta)
 	if me():
 		_run_key()
 	# keep walking toward the cursor while the button is held

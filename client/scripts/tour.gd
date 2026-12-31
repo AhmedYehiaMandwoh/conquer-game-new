@@ -666,7 +666,9 @@ func _monkey() -> void:
 	check("the class is the monkey king", String(s().kind) == "monkey_king")
 	check("his own art is loaded, not a fallback", me.model() == "monkey_king_m")
 	var meta: Dictionary = Sprites.read_json("res://assets/characters/monkey_king_m.json")
-	check("the manifest carries 13 animations", meta.anims.size() == 13)
+	var needed := ["idle", "walk", "run", "attack", "attack2", "attack3", "sweep", "hit", "death", "jump", "look", "slam", "slam_windup"]
+	var missing := needed.filter(func(n: String) -> bool: return not meta.anims.has(n))
+	check("the manifest carries every animation the game plays (%d, missing %s)" % [meta.anims.size(), str(missing)], missing.is_empty())
 	var frames: SpriteFrames = Sprites.character("monkey_king_m")
 	check("the slam has both of its animations", frames.has_animation("slam_0") and frames.has_animation("slam_windup_0"))
 	check("walk to the dummies", await travel(Vector2(28.5, 26.5), 45.0))
