@@ -149,9 +149,11 @@ func stance(data: Dictionary) -> void:
 		a.set_reach(float(data.reach))
 
 
-## Where the copies stand around the fight, in tiles: uneven distances and angles, so they never
-## make a neat ring. Six at most.
-const COPIES := [Vector2(2.30, 0.55), Vector2(-1.05, 2.10), Vector2(-2.45, -0.35), Vector2(0.85, -2.05), Vector2(1.95, -1.75), Vector2(-1.85, 1.35)]
+## The least a copy may stand from another copy, or from him, in tiles.
+const COPY_GAP := 1.5
+
+## Where a copy starts looking for its place: uneven angles and radii, so no two begin the same way.
+const COPY_ANGLES := [0.35, 2.15, 3.55, 4.75, 5.60, 1.35]
 
 ## The blows a copy chooses between, in turn, so the same swing never comes twice running.
 const COPY_BLOWS := ["attack", "attack2", "sweep", "attack3"]
@@ -166,19 +168,20 @@ func clones(data: Dictionary) -> void:
 	if not is_instance_valid(a) or int(data.n) <= 0:
 		return
 	var home := Vector2(float(data.get("x", a.tile.x)), float(data.get("y", a.tile.y)))
+	var spots := _copy_spots(home, a.tile, mini(int(data.n), COPY_ANGLES.size()))
 	var made: Array[AnimatedSprite2D] = []
-	for i in mini(int(data.n), COPIES.size()):
+	for i in spots.size():
 		var g := AnimatedSprite2D.new()
 		g.centered = false
 		g.sprite_frames = a._sprite.sprite_frames
 		g.offset = a._sprite.offset
 		g.modulate = Color(1.0, 0.86, 0.5, 0.8)
-		g.set_meta("ring", COPIES[i])
+		g.set_meta("ring", spots[i] - home)
 		g.set_meta("turn", i)                        # which blow it starts on
 		g.set_meta("busy", 0.0)                      # seconds left of its own swing
 		g.set_meta("idle_at", float(i) * 0.23)       # each one's idle starts somewhere else
 		g.set_meta("row", Iso.row(a._angle))
-		g.position = Iso.to_screen(home + (COPIES[i] as Vector2))
+		g.position = Iso.to_screen(spots[i])
 		_sorted.add_child(g)
 		made.append(g)
 	_ghosts[id] = made
@@ -207,7 +210,7 @@ func _follow_copies(delta: float) -> void:
 			var g: AnimatedSprite2D = ghosts[i]
 			if not is_instance_valid(g):
 				continue
-			var want := Iso.to_screen(home + (COPIES[i] as Vector2))
+			var want := Iso.to_screen(home + (g.get_meta("ring") as Vector2))
 			g.position = g.position.lerp(want, clampf(delta * (3.0 + 1.2 * i), 0.0, 1.0))
 			var here := Iso.to_tile(g.position)
 			var dir := home - here
@@ -231,6 +234,34 @@ func _follow_copies(delta: float) -> void:
 				g.play(anim)
 				g.speed_scale = 1.0
 				g.frame = int(g.get_meta("idle_at", 0.0) * g.sprite_frames.get_animation_speed(anim)) % maxi(1, g.sprite_frames.get_frame_count(anim))
+
+
+## Where each copy stands: around the fight, at least COPY_GAP from every other copy and from him.
+## An angle that crowds someone is given up for the next one rather than accepted.
+func _copy_spots(home: Vector2, player: Vector2, n: int) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i in n:
+		var a: float = COPY_ANGLES[i % COPY_ANGLES.size()]
+		var r := 2.05 + 0.18 * float(i % 3)
+		var spot := home + Vector2(cos(a), sin(a)) * r
+		var tries := 0
+		while tries < 40 and not _copy_spot_free(spot, out, player):
+			tries += 1
+			a += 0.37
+			r = 2.05 + 0.15 * float(tries % 5)
+			spot = home + Vector2(cos(a), sin(a)) * r
+		out.append(spot)
+	return out
+
+
+## Whether a spot keeps its distance from the copies already placed and from him.
+func _copy_spot_free(spot: Vector2, taken: Array[Vector2], player: Vector2) -> bool:
+	if spot.distance_to(player) < COPY_GAP:
+		return false
+	for t in taken:
+		if spot.distance_to(t) < COPY_GAP:
+			return false
+	return true
 
 
 ## Where the copies gather: the beast he is fighting, or him when there is none.

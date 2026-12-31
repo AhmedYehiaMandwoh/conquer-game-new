@@ -838,6 +838,20 @@ func _copies() -> void:
 		elif g.position.y > me.position.y + 1.0:
 			front += 1
 	check("copies both behind (%d) and in front (%d) of him" % [behind, front], behind > 0 and front > 0)
+	# the spacing: no two copies crowd each other, and none crowds him
+	var spots: Array[Vector2] = []
+	for g: AnimatedSprite2D in ghosts:
+		spots.append(Iso.to_tile(g.position))
+	var least := 99.0
+	for i in spots.size():
+		for j in range(i + 1, spots.size()):
+			least = minf(least, spots[i].distance_to(spots[j]))
+	var nearest := 99.0
+	for spot: Vector2 in spots:
+		nearest = minf(nearest, spot.distance_to(me.tile))
+	print("SPACING copies %d, closest pair %.2f tiles, closest to him %.2f tiles" % [spots.size(), least, nearest])
+	check("no two copies are within 1.5 tiles (closest pair %.2f)" % least, least >= 1.5)
+	check("no copy is within 1.5 tiles of him (closest %.2f)" % nearest, nearest >= 1.5)
 	var home := me.tile
 	await travel(home + Vector2(0.2, 2.2), 10.0)
 	await wait(0.4)
