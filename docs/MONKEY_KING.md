@@ -70,8 +70,8 @@ carries the telegraph), so the slam reuses that shape rather than inventing one.
 
 ### 3. The clones
 
-`clone_call` (level 3): pull hairs, blow, and five copies of the King stand around him for 9 seconds. The
-ultimate brings six.
+`clone_call` (level 3): pull hairs, blow, and six copies of the King stand around him for 10 seconds, striking
+once each as they appear. The ultimate brings six more.
 
 - They strike whenever **he** strikes something inside the staff's reach, so the trigger is his hit, not a
   separate attack loop of their own. There is no clone AI, no pathing and no second combat model.
@@ -123,7 +123,7 @@ Skills, `server/config/content.json`, all six under `skills`:
 | `staff_jab` | Staff Jab | 1 | strike | 5 | 3 | 1.25 | | range 0, so it uses the staff |
 | `staff_grow` | Grow the Staff | 2 | buff | 10 | 18 | | | `duration_s` 12, `reach` 1.4 |
 | `pillar_slam` | Pillar Slam | 3 | blast | 20 | 14 | 2.6 | 4.5 | `warmup_s` 1.2 |
-| `clone_call` | Hair Clones | 3 | buff | 14 | 18 | | | `duration_s` 9, `count` 5, `share` 0.065, `stagger_s` 0.09 |
+| `clone_call` | Hair Clones | 3 | buff | 14 | 18 | | | `duration_s` 10, `count` 6, `share` 0.02, `volley` 0.1, `stagger_s` 0.09 |
 | `reaping_arc` | Reaping Arc | 4 | cleave | 14 | 5 | 0.8 | | `angle` 120, range is the staff's reach |
 | `sweeping_staff` | Sweeping Staff | 3 | sweep | 13 | 7 | 1.4 | 3.2 | |
 | `heaven_pillar` | Heaven-Raising Pillar | 6 | blast | 40 | 30 | 2.9 | 6.0 | `warmup_s` 1.6, `duration_s` 9, `count` 6, `share` 0.08, `stagger_s` 0.09 |
@@ -233,9 +233,9 @@ Server, `server/internal/world/monkey_king_test.go`:
    outside; the caster's position does not change between the two frames.
 4. **Interruption.** A blow landing on the King during the wind-up produces no `skill` frame, returns half
    the mana and leaves the cooldown spent. Same for a move, a jump and a second cast.
-5. **Clones.** With `clone_call` live, one `staff_jab` produces one hit entry plus two more carrying
-   `by` set to the clone ids, and the target loses 1.32 times what the jab alone takes. After 9 seconds the
-   copies are gone and the same jab takes the plain amount. The `clones` frame says `n` 2 and about 9000 ms.
+5. **Clones.** With `clone_call` live, six copies strike the moment they appear, one after another 90 ms apart,
+   each with its own `copy` frame and damage number, and then echo his blows for 10 seconds. The `clones` frame
+   says `n` 6 and about 10000 ms, and every blow the copies land is counted on his side of the kill.
 6. **Mana and cooldown.** A second cast inside the cooldown sends nothing and spends nothing. A cast with the
    mana below the cost sends the "Not enough mana" notice and no `skill` frame.
 7. **The balance guard.** Sixty seconds of the full rotation on one dummy stays between 1.05 and 1.25 times a
@@ -315,7 +315,7 @@ Decided here, not found in the code:
 - 1.4 tiles and 12 seconds for `staff_grow`, on an 18 second cooldown.
 - That the slam is a `blast` with a `warmup_s` rather than a new skill kind, and that it is cancelled by any
   damage with half the mana back.
-- 2 clones at 0.16 share, 4 at 0.12, 9 seconds, 18 and 30 second cooldowns.
+- 6 clones at 0.02 share, 10 seconds, 18 second cooldown, and 6 more from `heaven_pillar` at 0.2.
 - That clones are damage echoes with no AI and no hitbox.
 - Every cooldown, power, radius and mana cost in the skill table, tuned against
   `tools/design/balance.py` until the class sat where the table says.

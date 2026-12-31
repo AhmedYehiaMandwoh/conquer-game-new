@@ -1215,7 +1215,7 @@
    "mp": 14,
    "cooldown_s": 18,
    "fx": "aura",
-   "text": "Pull a handful of hairs, blow, and two copies fight beside you.",
+   "text": "Pull a handful of hairs, blow, and six copies fight beside you.",
    "duration_s": 10,
    "count": 6,
    "share": 0.02,

@@ -61,7 +61,7 @@ type Skill struct {
 	Count    int     `json:"count,omitempty"`     // copies of the caster the buff puts on the field
 	Share    float64 `json:"share,omitempty"`     // of the caster's blow, for each copy
 	Angle    float64 `json:"angle,omitempty"`     // degrees of a cleave's arc
-	Stagger  float64 `json:"stagger_s,omitempty"` // between two copies' blows
+	Stagger  float64 `json:"stagger_s,omitempty"` // between one copy's blow and the next
 	Strikes  int     `json:"strikes,omitempty"`   // blows a skill lands as, the power split over them
 	Volley   float64 `json:"volley,omitempty"`    // one blow from every copy, the moment they appear
 }
