@@ -6,7 +6,7 @@
 - [ ] **4 Multiplayer**: party, friends, map transitions, admin tools (party, chat and guilds work)
 - [ ] **5 World**: six more maps, dungeon, bosses
 - [ ] **6 Polish**: performance, security review (music, sound and skill effects work)
-- [ ] **7 Release**: installer, release checklist
+- [ ] **7 Release**: launcher and patches (`docs/LAUNCHER.md`, starts after the next build), installer, release checklist
 
 0.4.0 adds running, safer jumps, the Co-Solo Trial (`docs/TRIAL.md`) and weapon tempering.
 
