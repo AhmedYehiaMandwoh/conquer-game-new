@@ -25,6 +25,20 @@ type Guest interface {
 	Level() int
 }
 
+// PartyView is the party a guest belongs to, as the hall sees it: the members
+// that are online, the leader first.
+type PartyView struct {
+	ID      string
+	Leader  int64
+	Members []Guest
+}
+
+// Roster is a guest that belongs to a party. The hall asks it rather than
+// keeping a second list of its own, so a party is one group everywhere.
+type Roster interface {
+	Party() (PartyView, bool)
+}
+
 // group waits in the city for a leader to start. The first member leads.
 type group struct {
 	id     string
@@ -73,9 +87,19 @@ func (h *Hall) Zones() (out []*world.Zone) {
 
 func say(g Guest, text string) { g.Send("chat", protocol.Chat{Channel: "system", Text: text}) }
 
+// roster reads the party of a guest. It is called before the hall takes its
+// own lock, because the guest answers from the session registry.
+func (h *Hall) roster(g Guest) (PartyView, bool) {
+	if r, ok := g.(Roster); ok {
+		return r.Party()
+	}
+	return PartyView{}, false
+}
+
 // Handle answers one request. It runs on the guest's own goroutine.
 func (h *Hall) Handle(g Guest, q protocol.TrialRequest) {
 	id := g.Character()
+	party, inParty := h.roster(g)
 	h.mu.Lock()
 	run := h.inside[id]
 	h.mu.Unlock()
@@ -97,6 +121,16 @@ func (h *Hall) Handle(g Guest, q protocol.TrialRequest) {
 		if q.Action != "board" {
 			say(g, "Speak to the Warden beside the portal first.")
 		}
+		return
+	}
+	if inParty && (q.Action == "create" || q.Action == "join" || q.Action == "retry" || q.Action == "solo") {
+		say(g, map[string]string{
+			"create": "Your party is your group. Its leader starts the trial.",
+			"join":   "Your party is your group. Its leader starts the trial.",
+			"retry":  "Your party is your group. Its leader starts the trial.",
+			"solo":   "Leave your party to fight alone.",
+		}[q.Action])
+		h.board(g)
 		return
 	}
 	switch q.Action {
@@ -147,6 +181,10 @@ func (h *Hall) Handle(g Guest, q protocol.TrialRequest) {
 			say(g, "That group is full.")
 		}
 	case "start":
+		if inParty {
+			h.startParty(g, party)
+			return
+		}
 		h.mu.Lock()
 		o := h.groupOf(id)
 		if o == nil || o.guests[0].Character() != id {
@@ -229,6 +267,7 @@ func (h *Hall) refresh(also ...Guest) {
 
 func (h *Hall) board(g Guest) {
 	id, level := g.Character(), g.Level()
+	party, inParty := h.roster(g)
 	main, _ := h.cfg.prize(max(1, level), true, level)
 	b := protocol.TrialBoard{Minutes: h.cfg.Minutes, Party: h.cfg.Party, Level: level, Gold: main.Gold, XP: main.XP, Items: wire(main.Items),
 		MentorGap: h.cfg.Mentor.Gap, MentorNovice: h.cfg.Mentor.Novice, Groups: []protocol.TrialGroup{}}
@@ -247,6 +286,15 @@ func (h *Hall) board(g Guest) {
 			}
 		}
 		b.Groups = append(b.Groups, o)
+	}
+	if inParty {
+		// a party is already a group: it heads the board and cannot be joined
+		o := protocol.TrialGroup{ID: party.ID}
+		for _, m := range party.Members {
+			o.Members = append(o.Members, protocol.TrialMember{ID: m.Character(), Name: m.Name(), Level: m.Level()})
+		}
+		b.Mine = party.ID
+		b.Groups = append([]protocol.TrialGroup{o}, b.Groups...)
 	}
 	g.Send("trial_board", b)
 }
@@ -281,6 +329,38 @@ func (h *Hall) start(guests []Guest, solo bool) {
 		h.mu.Unlock()
 	}
 	slog.Info("trial started", "instance", r.ID, "players", came)
+}
+
+// startParty opens an instance for a whole party. Only its leader may start
+// one, and only the members standing in the city come along; the rest are
+// named so nobody wonders where they went.
+func (h *Hall) startParty(g Guest, v PartyView) {
+	if v.Leader != g.Character() {
+		say(g, "Only the party leader can start the trial.")
+		return
+	}
+	var guests []Guest
+	var away []string
+	for _, m := range v.Members {
+		if _, level := h.city.Member(m.Character()); level > 0 {
+			guests = append(guests, m)
+			continue
+		}
+		away = append(away, m.Name())
+	}
+	for _, name := range away {
+		say(g, name+" is away and stays behind.")
+	}
+	switch {
+	case len(guests) > h.cfg.Party:
+		say(g, fmt.Sprintf("The trial takes at most %d players; your party has %d.", h.cfg.Party, len(guests)))
+		return
+	case len(guests) < 2:
+		say(g, "Wait for a companion, or choose Solo.")
+		return
+	}
+	h.start(guests, false)
+	h.refresh()
 }
 
 // beside is a free spot in front of the keeper.
