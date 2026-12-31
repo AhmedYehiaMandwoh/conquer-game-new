@@ -93,6 +93,8 @@ func check(name: String, ok: bool) -> void:
 
 
 func shot(tag: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return  # nothing is drawn, so there is nothing to keep
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [report, tag])
 

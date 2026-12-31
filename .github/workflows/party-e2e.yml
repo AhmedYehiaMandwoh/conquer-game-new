@@ -1,0 +1,48 @@
+name: party e2e
+
+# Plays a real party with two real clients against a real server and a real
+# PostgreSQL, and fails the job on the first check either client reports.
+# Kept apart from build.yml so the two can run and fail on their own.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "client/scripts/**"
+      - "server/**"
+      - "shared/**"
+      - "deployment/godot/**"
+      - "tools/e2e/party_tour.sh"
+      - ".github/workflows/party-e2e.yml"
+
+permissions: {contents: read}
+
+jobs:
+  party:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Godot toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: deployment/godot
+          tags: mmorpg-godot:4.8
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Server and database
+        run: sh tools/e2e/stack.sh up
+      - name: Two real clients in a party
+        run: |
+          docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+            sh /work/tools/e2e/party_tour.sh ws://tr-e2e-server:7777/ws /work/builds/e2e-party
+      - name: Server log
+        if: always()
+        run: docker logs tr-e2e-server 2>&1 | tail -120
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: party-e2e-evidence, path: builds/e2e-party, if-no-files-found: ignore}
+      - name: Stop the throwaway stack
+        if: always()
+        run: sh tools/e2e/stack.sh down
