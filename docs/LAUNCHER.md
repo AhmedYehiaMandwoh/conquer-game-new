@@ -93,6 +93,34 @@ One `manifest.json` for each channel (`live`, `test`), beside the packs, over HT
 - It updates itself first: download the new one, start it, let it replace the old.
 - It never asks for administrator rights, so the game installs into the player's own folder. It never sees a password.
 
+## The launcher's art
+
+In `launcher/art`, drawn by `python tools/ui/launcher.py`. Every picture exists at 1x and `@2x`; use `@2x` when Windows
+scales the screen by more than 100%.
+
+- The window is 1120 x 680, without a system frame. `layout.json` has the place of every part as `[x, y, width, height]`,
+  the colours and the font sizes. `drag` is the strip that moves the window.
+- `window` already contains the figure, the name of the game, the news panel and the lower bar. All other words are live
+  text; Segoe UI is what the previews use, Palatino bold for the Play button.
+- Buttons `play`, `small`, `close`, `minimise` come as normal, `_hover`, `_down` and `_off`.
+- Progress: draw `bar`, then `fill` cut (not squeezed) to the share reached, then `tip` centred on its end. `fill_bad` is for
+  a failure.
+- `launcher.ico` holds nine sizes from 16 to 256; the small ones are drawn with fewer details. `icon.png` is 512 px.
+- The news panel shows a heading and one line for each item, four at most, so `notes` in the manifest is better as
+  `[{"title": "...", "text": "..."}]`.
+
+| state | status, colour | bar | button |
+|---|---|---|---|
+| looking for news | Checking for updates, `text` | empty | `_off`, CHECKING |
+| new files | Downloading the Monkey King, 62%, `text` | share, `tip` | `_off`, UPDATING |
+| checking files | Checking files, `text` | share, `tip` | `_off`, CHECKING |
+| ready | Everything is up to date, `good` | full | PLAY |
+| no connection | No connection to the update server, `bad` | empty | PLAY, if a build is installed |
+| damaged download | what failed and what to do, `bad` | `fill_bad` | small button says Repair |
+| game open | Close the game to update, `text` | empty | `_off`, UPDATING |
+
+`play` texts of six letters or more use the size `play_long`.
+
 ## The server
 
 - `hello` also carries `build`. `game.json` gets `min_build`; an older client gets a clear "open the launcher" message,
