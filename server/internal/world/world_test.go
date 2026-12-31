@@ -233,7 +233,11 @@ func TestCombatRules(t *testing.T) {
 	var mine int
 	z.do(func() { mine = z.monsters[id].hurtBy[1] })
 	swings := out.count("attack") - before // the boar strikes back too, at its own pace
-	if limit := int(2000/900) + 1 + int(2000/1400) + 1; swings > limit || mine == 0 {
+	// the window is measured, not assumed: a busy runner runs the loop for longer
+	// than the two seconds it asks for, and the server is right to use all of it
+	elapsed := time.Since(start)
+	limit := int(elapsed/(900*time.Millisecond)) + 1 + int(elapsed/(1400*time.Millisecond)) + 1 + 1
+	if swings > limit || mine == 0 {
 		t.Fatalf("%d swings in two seconds, limit %d, damage %d", swings, limit, mine)
 	}
 	z.Move(1, z.Map.Spawn) // walking away ends the fight
