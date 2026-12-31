@@ -252,7 +252,6 @@ func clones(data: Dictionary) -> void:
 		g.sprite_frames = a._sprite.sprite_frames
 		g.offset = a._sprite.offset
 		g.modulate = Color(1.0, 0.86, 0.5, 0.8)
-		g.set_meta("ring", spots[i] - home)
 		g.set_meta("turn", i)                        # which blow it starts on
 		g.set_meta("busy", 0.0)                      # seconds left of its own swing
 		g.set_meta("idle_at", float(i) * 0.23)       # each one's idle starts somewhere else
@@ -280,27 +279,32 @@ func _follow_copies(delta: float) -> void:
 			gone.append(id)
 			continue
 		var home := _copies_home(a)
-		var model: String = a.model()
 		var ghosts: Array = _ghosts[id]
+		var taken: Array[Vector2] = []
 		for i in ghosts.size():
 			var g: AnimatedSprite2D = ghosts[i]
 			if not is_instance_valid(g):
 				continue
-			var spot: Vector2 = home + (g.get_meta("ring") as Vector2)
-			# he walks into their ground: a copy steps aside rather than standing on him, and it
-			# steps at once, so it is never drawn inside the gap while it catches up
-			var off := spot - a.tile
-			var shoved := off.length() < COPY_GAP + 0.3
-			if shoved:
-				if off.length() < 0.01:
-					off = Vector2.RIGHT.rotated(float(i) * 1.05)
-				spot = a.tile + off.normalized() * (COPY_GAP + 0.3)
+			# it keeps the place it has while that place is still a good one: no flip-flopping
+			var spot: Vector2 = g.get_meta("spot", Vector2(INF, INF))
+			if spot.x == INF or spot.distance_to(home) > 3.6 or not _copy_spot_free(spot, taken, a.tile):
+				spot = _next_spot(home, a.tile, taken, i, Iso.to_tile(g.position))
+				g.set_meta("spot", spot)
 			var want := Iso.to_screen(spot)
-			if shoved:
-				g.position = want
-			else:
-				g.position = g.position.lerp(want, clampf(delta * (3.0 + 1.2 * i), 0.0, 1.0))
-			var here := Iso.to_tile(g.position)
+			var next: Vector2 = g.position.lerp(want, clampf(delta * (3.0 + 1.2 * i), 0.0, 1.0))
+			# it goes round what is in the way rather than through it or waiting for ever
+			var at := Iso.to_tile(next)
+			for pass_ in 8:
+				var fixed := _clear_of(at, a.tile, taken, i)
+				if fixed.is_equal_approx(at):
+					break
+				at = fixed
+			# the place itself always keeps every gap, so nothing can be left crowded
+			if not _copy_spot_free(at, taken, a.tile):
+				at = spot
+			g.position = Iso.to_screen(at)
+			taken.append(spot)
+			var here := at
 			var dir := home - here
 			if dir.length() < 0.05:
 				dir = Vector2.RIGHT.rotated(float(i))
@@ -322,6 +326,44 @@ func _follow_copies(delta: float) -> void:
 				g.play(anim)
 				g.speed_scale = 1.0
 				g.frame = int(g.get_meta("idle_at", 0.0) * g.sprite_frames.get_animation_speed(anim)) % maxi(1, g.sprite_frames.get_frame_count(anim))
+	for id: int in gone:
+		clear_copies(id)
+
+
+## The nearest place to where it stands that keeps the gap from him and from the copies placed.
+func _next_spot(home: Vector2, player: Vector2, taken: Array[Vector2], i: int, from: Vector2) -> Vector2:
+	var best := home + Vector2(cos(COPY_ANGLES[i % COPY_ANGLES.size()]), sin(COPY_ANGLES[i % COPY_ANGLES.size()])) * 2.05
+	var best_far := INF
+	for step in 24:
+		var a: float = atan2(from.y - home.y, from.x - home.x) + float(step) * 0.41
+		var r := 2.05 + 0.18 * float(step % 4)
+		var spot := home + Vector2(cos(a), sin(a)) * r
+		if not _copy_spot_free(spot, taken, player):
+			continue
+		var far := spot.distance_to(from)
+		if far < best_far:
+			best = spot
+			best_far = far
+		if step > 6 and best_far < 1.2:
+			break
+	return best
+
+
+## Pushed out of him and out of the copies already placed, keeping the way it was heading.
+func _clear_of(at: Vector2, player: Vector2, taken: Array[Vector2], i: int) -> Vector2:
+	var out := at
+	if out.distance_to(player) < COPY_GAP:
+		var d := out - player
+		if d.length() < 0.001:
+			d = Vector2.RIGHT.rotated(float(i) * 1.7)
+		out = player + d.normalized() * COPY_GAP
+	for p: Vector2 in taken:
+		if out.distance_to(p) < COPY_GAP:
+			var d := out - p
+			if d.length() < 0.001:
+				d = Vector2.RIGHT.rotated(float(i) * 2.3)
+			out = p + d.normalized() * COPY_GAP
+	return out
 
 
 ## Where each copy stands: around the fight, at least COPY_GAP from every other copy and from him.
