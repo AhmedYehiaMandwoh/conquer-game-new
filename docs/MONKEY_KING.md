@@ -210,11 +210,12 @@ Server, `server/internal/world/monkey_king_test.go`:
 6. **Mana and cooldown.** A second cast inside the cooldown sends nothing and spends nothing. A cast with the
    mana below the cost sends the "Not enough mana" notice and no `skill` frame.
 7. **The balance guard.** Sixty seconds of the full rotation on one dummy stays between 1.05 and 1.25 times a
-   warrior's sixty seconds, and against three dummies it is the highest of the five classes. The numbers are
-   in `tools/design/balance.py` and the test asserts the same ratios.
+   warrior's sixty seconds, and against three dummies it is the highest of the five classes. This one is
+   `tools/design/balance.py`, not a Go test: it reads the same config and prints the table above, so any
+   change to the numbers shows up there before it reaches a player.
 
 Client, `--tour=skills` with a `monkey_king` character (the existing tour already casts every learned skill
-and checks the mana drop and the cooldown):
+and checks the mana drop and the cooldown). Written, not run:
 
 8. All six cast, and the dummy's health falls on every one that has power.
 9. A new `--tour=monkey` walks to the dummies, attacks one from 4 tiles without stepping closer, sees the
@@ -223,30 +224,27 @@ and checks the mana drop and the cooldown):
 
 ## State of this branch
 
-`feature/monkey-king` is branched from `main` (948b8dc) and carries the design and the config only.
+Branched from `main`, merged back, and continued there: the design, the config, the server mechanics and the
+tests are in. The client and the art are not.
 
-Working today, verified by running the server's own tests with this config: `game.json` loads with five
-classes, `content.json` validates with thirty skills, the start weapon is `pole_1`, and all six skills cast
-against the dummy (jab 1 hit, slam 2, sweep 2, ultimate 3 in a clump of dummies). `TestEverySkillWorks`
-passes and now covers the class without being changed.
+Working, and covered by tests in `server/internal/world/monkey_king_test.go`:
 
-Not working yet, and visible in play:
+- the staff sets the reach: 2.2 with no weapon, 3.0, 3.8 and 4.6 with the three staves, 6.0 with Grow the
+  Staff live, and back down when it ends. Everyone in the zone is told with `stance`, and a new arrival
+  carries it on its `spawn`.
+- reach is real: a blow lands from 3.9 tiles with `pole_3` and does not from 4.9, where the player walks in
+  first.
+- the wind-up: `mark` goes out with the circle and the time, the blow lands when that time comes, and the
+  caster does not move in between.
+- the interruption: a hit during the wind-up sends `mark` with `ms` 0, refunds half the mana, keeps the
+  cooldown spent, and no blow lands. So do a move, a jump, an attack, a cast, a talk and a pickup.
+- the copies: `clone_call` sends `clones` with `n` 2, one jab comes back with his hit plus two more carrying
+  `by`, each for 16% of his blow, and the `clones` frame goes back to 0 when they go.
+- mana and cooldowns still refuse what they always refused.
 
-- `Item.reach` is not read: the King's reach is 2.2 with every staff.
-- `warmup_s` is not read: the slam lands instantly and shows no telegraph.
-- `count` and `share` are not read: `clone_call` costs 14 mana and does nothing, and `staff_grow` costs 10
-  and gives no reach.
-- The client cannot create the class: `Sprites.CLASSES` and `CharacterScreen.ABOUT` are hardcoded to four
-  classes, and there is no `monkey_king_m` atlas.
-
-The phase 3 change list, in the order it should be done:
-
-1. `Item.Reach` in `derive`, and `stance` on change.
-2. `Skill.Warmup`: the zone's pending-blow list, `mark` at cast, `skill` at landing, the interrupt rules.
-3. `Skill.Count/Share`: clones as timed buffs, extra `hits[]` entries with `by`, `clones` frames.
-4. Client: `sprites.gd` class list, `character_screen.gd` blurb, atlas switch on `reach`, the telegraph
-   drawing, ghost actors for clones, `Fx` kinds `pillar` and `clone`.
-5. Art (phase 2 here, phase 4 in the pipeline), then the tours.
+Still to come: the client (`Sprites.CLASSES`, the character screen, the atlas switch on `stance`, the
+telegraph, the ghosts, two new `Fx` kinds) and the art. Both are written down here and in
+`docs/MONKEY_KING_ASSETS.md`; the client changes are unrun because there is no Godot or Docker here.
 
 ## Where this came from
 

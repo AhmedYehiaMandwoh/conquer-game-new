@@ -115,7 +115,13 @@ func (z *Zone) fight(u *unit, now time.Time) {
 func (z *Zone) swing(u, v *unit, now time.Time) {
 	h := z.harm(u, v, 1, now)
 	u.swingAt = now.Add(u.interval)
-	z.broadcast(0, "attack", protocol.Attack{ID: u.Info.ID, Target: h.ID, Damage: h.Damage, Crit: h.Crit, HP: h.HP, MS: int(u.interval / time.Millisecond)})
+	a := protocol.Attack{ID: u.Info.ID, Target: h.ID, Damage: h.Damage, Crit: h.Crit, HP: h.HP, MS: int(u.interval / time.Millisecond)}
+	if p := z.players[u.Info.ID]; p != nil {
+		if a.Hits = z.cloneStrikes(p, v, h, now, nil); len(a.Hits) > 0 {
+			a.HP = v.HP
+		}
+	}
+	z.broadcast(0, "attack", a)
 	z.settle(u, v, now)
 }
 
@@ -156,6 +162,7 @@ func (z *Zone) die(v *unit, now time.Time) {
 		z.cancelSlam(p)
 		p.drop(z.game)
 		z.stance(p) // a fall takes the buffs that held the reach
+		z.sendClones(p, now)
 		return
 	}
 	if m.brief { // an arena pays at the end
