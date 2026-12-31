@@ -16,9 +16,9 @@ grep -q "CHECK FAIL" "$client" && { echo "FAIL: the client reported a failed che
 echo "--- what the tour said"
 grep -hE "^CHECK |^TOUR |^FRAMES |^blood marks" "$client" | sort | uniq -c | sort -rn | head -25
 echo "--- pictures"
-for shot in "$out"/warrior0_grey_wolf_blood.png; do
+for shot in "$out"/warrior0_grey_wolf_blood.png "$out"/warrior0_grey_wolf_blood_after.png; do
   [ -f "$shot" ] && echo "$(basename "$shot") $(wc -c <"$shot") bytes"
 done
-ls "$out"/warrior0_grey_wolf_blood.png >/dev/null 2>&1 || { echo "FAIL: no picture of the ground was taken"; failed=1; }
+ls "$out"/warrior0_grey_wolf_blood_after.png >/dev/null 2>&1 || { echo "FAIL: no picture of the ground was taken"; failed=1; }
 [ $failed -eq 0 ] && echo "PASS: a creature fell and the ground under it is marked"
 exit $failed

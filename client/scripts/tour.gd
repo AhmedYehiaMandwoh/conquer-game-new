@@ -1104,14 +1104,15 @@ func _away() -> Actor:
 func _hud() -> void:
 	check("the world is up", await until(func() -> bool: return w() != null and w().me() != null, 20.0))
 	await wait(0.8)
-	var screen := get_viewport().get_visible_rect().size
-	print("SIZE %dx%d" % [int(screen.x), int(screen.y)])  # the size it is really drawn at, not the one asked for
-	await _hud_fits()
+	# get_visible_rect() is the stretched layout, always 1920x1080; the window is what was asked for
+	var win := DisplayServer.window_get_size()
+	print("SIZE %dx%d" % [win.x, win.y])
+	await _hud_fits(win)
 	await shot("hud")
 
 
-func _hud_fits() -> void:
-	var screen := get_viewport().get_visible_rect().size
+func _hud_fits(win: Vector2i) -> void:
+	var screen := get_viewport().get_visible_rect().size  # the space the interface is laid out in
 	var off := ""
 	for b: Button in hud().menu:
 		var r := b.get_global_rect()
@@ -1119,7 +1120,7 @@ func _hud_fits() -> void:
 			off = "%s at %.0f..%.0f in %.0f" % [b.tooltip_text, r.position.x, r.end.x, screen.x]
 			break
 	var last := hud().menu[-1].get_global_rect() if hud().menu.size() > 0 else Rect2()
-	check("%d menu buttons inside %dx%d, the last ends %.0f px before the edge" % [hud().menu.size(), int(screen.x), int(screen.y), screen.x - last.end.x], off == "" and hud().menu.size() > 0)
+	check("%d menu buttons in a %dx%d window (laid out in %dx%d), the last ends %.0f px before the edge" % [hud().menu.size(), win.x, win.y, int(screen.x), int(screen.y), screen.x - last.end.x], off == "" and hud().menu.size() > 0)
 
 
 ## The view zooms and comes back, a window keeps its own wheel, and one click jumps: the marker is
@@ -1279,7 +1280,8 @@ func _hunt(kind: String) -> void:
 			break
 	check("click targets " + kind, id != 0)
 	check("fights " + kind, await until(func() -> bool: return not _up(id) or w().actors[id].info.hp < w().actors[id].info.max_hp, 15.0))
-	var before := s().amount("potion_hp2")
+	var f1 := String(hud()._potions[0].what)  # F1 holds whatever the bag puts there, not a fixed name
+	var before := s().amount(f1)
 	for i in 3:
 		await wait(0.6)
 		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):  # others may have joined in
@@ -1300,22 +1302,25 @@ func _hunt(kind: String) -> void:
 	await wait(0.7)
 	await shot(kind + "_blood")
 	print("blood marks now ", w()._blood.size())
-	print("potions used: ", before - s().amount("potion_hp2"))
+	# the mark stays on the ground after the body has gone: that is the point of it
+	await until(func() -> bool: return not w().actors.has(id), 25.0)
+	check("the mark outlives the body", not w().actors.has(id) and w()._blood.size() >= marks + 1)
+	await shot(kind + "_blood_after")
+	print("potions used: ", before - s().amount(f1))
 	await wait(0.4)
 	await shot(kind + "_4")
 	if w().me().is_alive() and float(w().me().info.hp) < float(w().me().info.max_hp) - 20.0:
 		await wait(1.7)  # a potion taken a moment ago makes the next one wait 1.5 s
-		before = s().amount("potion_hp2")
+		before = s().amount(f1)
 		var hp := float(w().me().info.hp)
 		await key(KEY_F1)
-		check("F1 drinks and heals", await until(func() -> bool: return s().amount("potion_hp2") == before - 1 and float(w().me().info.hp) > hp, 2.5))
-	for d: Drop in w().drops.values():
-		if int(d.info.get("owner", 0)) == w().self_id:
-			var n := int(d.info.id)
-			await key(KEY_SPACE)
-			check("space picks up the drop", await until(func() -> bool: return not w().drops.has(n), 8.0) or w().drops.size() == 0)
-			print("alive: ", w().me().is_alive(), " at ", w().me().tile, " drop ", d.info if is_instance_valid(d) else {})
-			break
+		check("F1 drinks the %s and heals" % f1, await until(func() -> bool: return s().amount(f1) == before - 1 and float(w().me().info.hp) > hp, 2.5))
+	# two beasts may have fallen: Space takes the nearest, so the ground must simply lose one
+	var lying := w().drops.size()
+	if lying > 0:
+		await key(KEY_SPACE)
+		check("space picks something up off the ground", await until(func() -> bool: return w().drops.size() < lying, 8.0))
+		print("drops on the ground: ", lying, " then ", w().drops.size(), " at ", w().me().tile)
 
 
 func _up(id: int) -> bool:
