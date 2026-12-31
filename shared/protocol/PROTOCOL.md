@@ -17,7 +17,7 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `cast` | `skill`, `target` (0: none) | walks into range, then `skill` broadcast and `cooldown` |
 | `talk` | `id` of a townsperson | walks there, then `dialog` |
 | `pickup` | `id` of a drop | walks there, then `got` |
-| `use` | `slot` in the bag | drinks a potion or wears gear |
+| `use` | `slot` in the bag | drinks a potion, eats a food, drinks a gourd or wears gear |
 | `unequip` | `gear`: `weapon`, `helmet`, `armor`, `necklace`, `ring` or `boots` | `bag`, `stats` |
 | `swap` | `from`, `to` | `bag` |
 | `discard` | `slot` | the item falls to the ground |
@@ -44,7 +44,7 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `skill` | `id`, `skill`, `target`, `at`, optional `leap`, `hits[]` (`id`, `damage`, `crit`, `hp`), `ms` |
 | `stamina` | the owner's breath: `value`, `max`, `spent` (walks until it recovers). Not sent while disabled in `game.json` |
 | `cooldown` | `skill` (`potion` for potions), `ms` |
-| `buffs` | the owner's running effects: `[{skill, ms}]` |
+| `buffs` | the owner's running effects: `[{skill, ms}]`, or `[{item, ms}]` for a food or a gourd |
 | `stance` | how far that player's weapon reaches now: `id`, `reach` in tiles. Sent when it changes |
 | `clones` | the copies striking with that player: `id`, `n`, `ms` left. Sent when the number changes |
 | `copy` | one copy's blow, a stagger after the player's own: `id` (the player), `by` (the copy), `target`, `damage`, `hp` left. The copies feed his share of the kill |
