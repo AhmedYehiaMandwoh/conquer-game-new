@@ -176,13 +176,14 @@ func TestTwoPlayersSeeEachOtherMove(t *testing.T) {
 		t.Fatalf("players do not see each other: %+v", seen)
 	}
 	at := a.self()
+	a.send("run", protocol.RunRequest{On: true})
 	a.send("move", protocol.MoveRequest{X: at.X + 3, Y: at.Y})
 	var mv protocol.Move
 	for mv.ID != a.id { // monsters wander too
 		b.want("move", &mv)
 	}
 	last := mv.Path[len(mv.Path)-1]
-	if mv.ID != a.id || mv.Speed != 5 || math.Abs(last[0]-at.X-3) > .01 {
+	if mv.ID != a.id || mv.Speed != 5 || mv.Gait != "run" || math.Abs(last[0]-at.X-3) > .01 {
 		t.Fatalf("wrong movement broadcast: %+v", mv)
 	}
 	a.c.CloseNow()

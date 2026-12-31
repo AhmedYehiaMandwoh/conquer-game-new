@@ -270,6 +270,7 @@ func TestZoneMovementIsAuthoritative(t *testing.T) {
 	hero(z, 1, "warrior", Vec{14, 14})
 	start := time.Now()
 	for range 200 { // spamming requests must not make anyone faster
+		z.Hurry(1, true)
 		z.Move(1, Vec{m.Spawn.X - 8, m.Spawn.Y - 1})
 	}
 	z.Move(1, Vec{math.NaN(), 0})

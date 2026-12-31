@@ -1,4 +1,5 @@
 """Packs rendered frames into one trimmed atlas per character: pack.py CHARACTER...
+CHARACTER_step adds a walk and a gait between walking and running; the old "walk" was a run.
 CHARACTER_combo, when rendered, replaces the single attack by the three of the combo."""
 import json
 import math
@@ -30,7 +31,29 @@ for name in sys.argv[1:]:
     meta = json.loads((src / "meta_0.json").read_text())
     for f in src.glob("meta_[1-7].json"):
         meta.get("edges", {}).update(json.loads(f.read_text()).get("edges", {}))
-    where, shift = {}, 0
+    where, shift, source = {}, 0, {}
+    steps = root / "builds/char/frames" / f"{name}_step"
+    if steps.is_dir():
+        gaits = json.loads((steps / "meta_0.json").read_text())
+        for f in steps.glob("meta_[1-7].json"):
+            gaits.get("edges", {}).update(json.loads(f.read_text()).get("edges", {}))
+        old, edges = meta["anims"].pop("walk"), meta.setdefault("edges", {})
+        run = {**old, "metres": gaits["anims"]["run"]["metres"]}
+        n = run["frames"]
+        turn = round(gaits["anims"]["run"]["start"] * n)        # begin on the same foot as the walk
+        for d in range(8):
+            if f"walk_{d}" in edges:
+                e = edges.pop(f"walk_{d}")
+                edges[f"run_{d}"] = e[turn:] + e[:turn]
+            for f in range(n):
+                source["run", d, f] = src / f"walk_{d}_{(f + turn) % n:02}.png"
+        edges.update(gaits.get("edges", {}))
+        for k in ("walk", "brisk"):
+            meta["anims"][k] = {j: v for j, v in gaits["anims"][k].items() if j != "start"}
+            for d in range(8):
+                for f in range(gaits["anims"][k]["frames"]):
+                    source[k, d, f] = steps / f"{k}_{d}_{f:02}.png"
+        meta["anims"]["run"] = run
     extra = root / "builds/char/frames" / f"{name}_combo"
     if extra.is_dir():
         more = json.loads((extra / "meta_0.json").read_text())
@@ -54,7 +77,7 @@ for name in sys.argv[1:]:
         for d in range(8):
             for f in range(a["frames"]):
                 dx, dy = pull[f"{anim}_{d}"][f] if f"{anim}_{d}" in pull else (0, 0)
-                file = where.get(anim, src) / f"{anim}_{d}_{f:02}.png"
+                file = source.get((anim, d, f), where.get(anim, src) / f"{anim}_{d}_{f:02}.png")
                 wide = root / "builds/char/frames" / f"{name}_combo_wide" / file.name
                 more_room = 100 if anim in where and wide.exists() else 0      # WIDE in render.py
                 im = Image.open(wide if more_room else file)

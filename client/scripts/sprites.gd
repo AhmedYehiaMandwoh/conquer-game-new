@@ -56,6 +56,19 @@ static func _hits(meta: Dictionary) -> Dictionary:
 	return out
 
 
+## Tiles per second at which the feet of a moving animation stay planted. 0 when it was not measured.
+static func stride(name: String, anim: String) -> float:
+	return _cache[name].strides.get(anim, 0.0)
+
+
+static func _strides(meta: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in meta.anims:
+		if meta.anims[k].has("metres"):
+			out[k] = meta.anims[k].metres / meta.anims[k].seconds / 0.808  # a tile is that many metres wide
+	return out
+
+
 ## Part of an attack that passes before the blow lands.
 static func hit(name: String, anim: String) -> float:
 	return _cache[name].hits.get(anim, 0.45)
@@ -130,5 +143,5 @@ static func character(name: String) -> SpriteFrames:
 				tex.region = Rect2(c[0], c[1], c[2], c[3])
 				tex.margin = Rect2(Vector2(c[4], c[5]), size - Vector2(c[2], c[3]))
 				frames.add_frame(anim, tex)
-	_cache[name] = {"frames": frames, "anchor": meta.anchor, "scale": meta.get("scale", 1.0), "tall": meta.get("tall", 0.0), "half": meta.get("half", 46.0), "edges": meta.get("edges", {}), "hits": _hits(meta)}
+	_cache[name] = {"frames": frames, "anchor": meta.anchor, "scale": meta.get("scale", 1.0), "tall": meta.get("tall", 0.0), "half": meta.get("half", 46.0), "edges": meta.get("edges", {}), "hits": _hits(meta), "strides": _strides(meta)}
 	return frames

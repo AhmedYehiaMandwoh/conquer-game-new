@@ -1,6 +1,7 @@
 """Renders sprite frames. blender -b --python render.py -- CHARACTER OUT_DIR [dirs] [anims|combo]
 combo renders only the three attacks, into CHARACTER_combo; pack.py joins both parts.
 combo:attack3 repeats one of them in a still larger frame, into CHARACTER_combo_wide, where pack.py said "clipped".
+step renders the walk and a gait halfway to the run, into CHARACTER_step, all starting on the same foot.
 roots renders nothing: it writes how far the body travels during the attacks, for pack.py to rein in."""
 import json
 import math
@@ -87,6 +88,34 @@ def hold(rig, anim, t, casting):
         motion.carry(rig)
 
 
+def gait(lib, n, clip, reach):
+    """Where in the clip the left foot is furthest forward, and the metres one cycle covers.
+    A planted foot moves backwards exactly as fast as the body moves forwards."""
+    N, feet = 48, {"l": [], "r": []}
+    for i in range(N):
+        lib.pose(n, clip, i / N, True, reach)
+        bpy.context.view_layer.update()
+        for s in "lr":
+            p = lib.rig.matrix_world @ lib.rig.pose.bones[f"ball_{s}"].head
+            feet[s].append((p.y, p.z))
+    start = min(range(N), key=lambda i: feet["l"][i][0]) / N        # characters face -Y
+    speeds = []
+    for f in feet.values():
+        low = min(z for _, z in f)
+        speeds += [f[(i + 1) % N][0] - f[i][0] for i in range(N) if f[i][1] < low + .025 and f[(i + 1) % N][1] < low + .025]
+    speeds.sort()
+    return start, speeds[len(speeds) // 2] * N
+
+
+def swing_arm(rig, style, t, strong):
+    """The weapon hand moves with the opposite leg, only less than an empty one would."""
+    s = math.cos(2 * math.pi * t)
+    if style in ("pole", "staff"):
+        motion.carry(rig, forward=.24 + strong * s, height=.1 + strong * .3 * s, lean=(-.18 - strong * 1.6 * s, .08), weight=.85)
+    if style == "bow":
+        motion.carry(rig, forward=.2 - strong * s, side=.34, height=.05, lean=(.35 - strong * s, .12), weight=.8, hand="l")
+
+
 def edge(h, hand):
     """Pixels, relative to the feet, of a weapon's root and tip; the client hangs fire and trails there."""
     bpy.context.view_layer.update()
@@ -122,7 +151,10 @@ if __name__ == "__main__":
             out_name, size, anchor = out_name + "_wide", size + 2 * WIDE, (anchor[0] + WIDE, anchor[1] + WIDE)
     else:
         out_name = name
-    if len(args) > 3 and not combo:
+    step = len(args) > 3 and args[3] == "step"
+    if step:
+        clips, out_name = {}, f"{name}_step"
+    elif len(args) > 3 and not combo:
         clips = {k: clips[k] for k in args[3].split(",")}
     stage(size, PX, anchor, 18)
     os.makedirs(f"{out}/{out_name}", exist_ok=True)
@@ -162,6 +194,32 @@ if __name__ == "__main__":
                 draw_bow(h.rig, anim, t)
             motion.flow(h.cape, t if loop else t * .7, cape)
             shoot(anim, f)
+    if step:
+        lib.load(1)
+        bones = h.rig.pose.bones
+        kinds = {"walk": ("Walk_Loop", 1), "run": ("Jog_Fwd_Loop", .6)}
+        starts = {}
+        for k, (clip, reach) in kinds.items():
+            starts[k], metres = gait(lib, 1, clip, reach)
+            meta["anims"][k] = {"frames": 16, "loop": True, "seconds": round(motion.duration(lib.src[1], clip), 3), "start": round(starts[k], 3), "metres": round(metres, 3)}
+        w, r = meta["anims"]["walk"], meta["anims"]["run"]
+        meta["anims"]["brisk"] = {"frames": 16, "loop": True, "seconds": round((w["seconds"] + r["seconds"]) / 2, 3), "metres": round((w["metres"] + r["metres"]) / 2, 3)}
+        print("GAIT", name, meta["anims"])
+        for f in range(16):
+            t, pose = f / 16, {}
+            for k, (clip, reach) in kinds.items():
+                lib.pose(1, clip, (t + starts[k]) % 1, True, reach)
+                pose[k] = {b: bones[b].rotation_quaternion.copy() for b in motion.BONES}, bones["pelvis"].location.copy(), lib.foot()
+            for k, mix, cape in (("walk", 0, .25), ("brisk", .5, .5)):
+                (qa, la, fa), (qb, lb, fb) = pose["walk"], pose["run"]
+                for b in motion.BONES:
+                    bones[b].rotation_quaternion = qa[b].slerp(qb[b], mix)
+                bones["pelvis"].location = la.lerp(lb, mix)
+                rise = fa + (fb - fa) * mix - lib.foot()
+                bones["pelvis"].location += lib.rest["pelvis"].inverted() @ motion.Vector((0, 0, rise))
+                swing_arm(h.rig, style, t, .06 + .05 * mix)
+                motion.flow(h.cape, t, cape)
+                shoot(k, f)
     for k, (n, clip, count, (a, b), cape, spin, hop, hit) in enumerate(COMBO[style] if combo else ()):
         anim = f"attack{k + 1 if k else ''}"
         if only and anim != only:

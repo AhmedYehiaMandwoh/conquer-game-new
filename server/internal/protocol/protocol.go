@@ -5,7 +5,7 @@ package protocol
 import "encoding/json"
 
 // Version changes whenever client and server stop being compatible.
-const Version = 3
+const Version = 4
 
 // Envelope wraps every message: "t" names the type, "d" holds its payload.
 type Envelope struct {
@@ -51,6 +51,10 @@ type (
 	MoveRequest struct {
 		X float64 `json:"x"`
 		Y float64 `json:"y"`
+	}
+	// RunRequest holds or releases the running key.
+	RunRequest struct {
+		On bool `json:"on"`
 	}
 	CastRequest struct {
 		Skill  string `json:"skill"`
@@ -117,14 +121,24 @@ type (
 		Guild   string  `json:"guild,omitempty"`
 		Boss    bool    `json:"boss,omitempty"`
 		NPC     *NPC    `json:"npc,omitempty"`
+		// Gait of a player: walk, run or jump. AirMS is what is left of a jump.
+		Gait  string `json:"gait,omitempty"`
+		AirMS int    `json:"air_ms,omitempty"`
 		// Path holds the remaining waypoints when the entity is walking.
 		Path []Point `json:"path,omitempty"`
 	}
 	Move struct {
 		ID    int64   `json:"id"`
 		Speed float64 `json:"speed"`
+		Gait  string  `json:"gait,omitempty"` // players only
 		// Path starts at the authoritative current position.
 		Path []Point `json:"path"`
+	}
+	// Stamina goes to its owner while it changes.
+	Stamina struct {
+		Value int  `json:"value"`
+		Max   int  `json:"max"`
+		Spent bool `json:"spent,omitempty"` // out of breath, walking until it recovers
 	}
 	NPC struct {
 		Key   string     `json:"key"`

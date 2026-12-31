@@ -142,7 +142,7 @@ func (z *Zone) refit(p *Player) {
 	z.broadcast(0, "health", p.health())
 	p.Out.Send("stats", p.stats(&z.game.Combat))
 	if p.Speed != speed && len(p.path) > 0 && p.air == 0 {
-		z.broadcast(0, "move", protocol.Move{ID: p.Info.ID, Speed: p.Speed, Path: p.wire()})
+		z.stride(&p.unit)
 	}
 }
 

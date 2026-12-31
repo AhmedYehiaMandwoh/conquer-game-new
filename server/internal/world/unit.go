@@ -14,7 +14,7 @@ type unit struct {
 	Info    protocol.Character
 	Monster string
 	Pos     Vec
-	Speed   float64 // tiles per second, always set by the server
+	Speed   float64 // tiles per second on the ground right now, always set by the server
 	HP, MP  int
 	MaxHP   int
 	MaxMP   int
@@ -86,8 +86,12 @@ func (u *unit) hit(v *unit, power float64, c *config.Combat) (damage int, crit b
 func (p *Player) entity() protocol.Entity {
 	e := p.unit.entity()
 	e.Helm, e.Guild = p.Own.Gear["helmet"] != "", p.Guild.Name
+	e.Gait = p.gait()
 	if p.air > 0 {
 		e.Speed = p.air
+		if len(p.path) > 0 {
+			e.AirMS = int(p.Pos.dist(p.path[0]) / p.air * 1000)
+		}
 	}
 	return e
 }
@@ -109,6 +113,7 @@ type Player struct {
 	Own    Belongings
 	Guild  Guild
 
+	legs
 	errand   errand
 	queued   string // skill used as soon as the target is in reach
 	ready    map[string]time.Time
@@ -150,7 +155,8 @@ func (p *Player) derive(g *config.Game) {
 		s := g.Content.Skills[b.skill]
 		p.attack, p.defense, p.crit, quick = p.attack*(1+s.Attack), p.defense*(1+s.Defense), p.crit+s.Crit, quick+s.Speed
 	}
-	p.Speed *= quick
+	p.full = p.Speed * quick
+	p.pace(&g.Movement)
 	p.reach, p.interval = k.Range, time.Duration(k.AttackMS)*time.Millisecond
 	if p.HP < 0 || p.HP > p.MaxHP {
 		p.HP = p.MaxHP
@@ -170,7 +176,7 @@ func NextXP(c *config.Combat, level int) int {
 
 func (p *Player) stats(c *config.Combat) protocol.Stats {
 	return protocol.Stats{Level: p.Info.Level, XP: p.XP, NextXP: NextXP(c, p.Info.Level), HP: p.HP, MaxHP: p.MaxHP, MP: p.MP, MaxMP: p.MaxMP,
-		Attack: int(p.attack), Defense: int(p.defense), Crit: p.crit, Points: p.Points, Speed: p.Speed, Attributes: p.total()}
+		Attack: int(p.attack), Defense: int(p.defense), Crit: p.crit, Points: p.Points, Speed: p.full, Attributes: p.total()}
 }
 
 // gain adds experience and reports whether the player levelled up.

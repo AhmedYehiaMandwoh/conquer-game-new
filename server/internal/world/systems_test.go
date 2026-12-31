@@ -72,7 +72,8 @@ func TestShop(t *testing.T) {
 			t.Error("bought from across the city")
 		}
 	})
-	z.Talk(1, id) // walks back and opens the shop
+	z.Hurry(1, true)
+	z.Talk(1, id) // runs back and opens the shop
 	until(t, "the shop to open", func() bool { return out.count("dialog") > 0 })
 }
 

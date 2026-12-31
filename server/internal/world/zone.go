@@ -113,8 +113,10 @@ func (z *Zone) step(last *time.Time) {
 	}
 	z.sweepDrops(now)
 	for _, p := range z.players {
+		moving := len(p.path) > 0
 		p.advance(dt)
 		z.land(p, now)
+		z.tire(p, moving, dt, now)
 		z.expire(p, now)
 		z.fight(&p.unit, now)
 		z.run(p, now)
@@ -153,6 +155,7 @@ func (z *Zone) Join(p *Player) bool {
 			p.Pos = z.Map.Spawn
 		}
 		id := p.Info.ID
+		p.breath = z.game.Movement.Stamina.Max
 		p.derive(z.game)
 		z.players[id] = p
 		msg := protocol.WorldEnter{SelfID: id, Stats: p.stats(&z.game.Combat), Map: z.Map,
@@ -172,6 +175,9 @@ func (z *Zone) Join(p *Player) bool {
 			msg.Entities = append(msg.Entities, o.entity())
 		}
 		p.Out.Send("world_enter", msg)
+		if z.game.Movement.Stamina.Enabled {
+			z.showBreath(p, time.Now())
+		}
 		z.broadcast(id, "spawn", p.entity())
 	})
 }

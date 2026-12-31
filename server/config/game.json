@@ -12,6 +12,16 @@
   "auth_burst": 8,
   "max_connections": 500
  },
+ "movement": {
+  "walk_factor": 0.44,
+  "stamina": {
+   "enabled": true,
+   "max": 100,
+   "drain_per_s": 6,
+   "recover_per_s": 14,
+   "restart": 25
+  }
+ },
  "classes": {
   "warrior": {
    "hp": 120,
@@ -107,7 +117,7 @@
   "corpse_s": 4,
   "jump_range": 11,
   "jump_speed": 17,
-  "jump_cooldown_s": 0.45,
+  "jump_cooldown_s": 0.3,
   "loot_owner_s": 12,
   "loot_stay_s": 60,
   "sell_percent": 30,

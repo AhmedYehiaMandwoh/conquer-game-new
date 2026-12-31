@@ -38,6 +38,7 @@ var _tabs := {}
 var _channel := "world"
 var _lines: Array[Dictionary] = []
 var _grave: Control
+var _breath: Control
 var _last_quests := {}
 
 
@@ -114,6 +115,23 @@ func _build_portrait() -> void:
 		badge.add_child(l)
 	_buffs.add_theme_constant_override("separation", 5)
 	_pin(_buffs, PRESET_TOP_LEFT, 138, 142, 260, 32)
+
+
+## The bar over the skills appears while running costs breath.
+func breath(data: Dictionary) -> void:
+	if _breath == null:
+		_breath = Control.new()
+		_breath.mouse_filter = MOUSE_FILTER_IGNORE
+		_breath.draw.connect(func() -> void:
+			var full := Rect2(Vector2.ZERO, _breath.size)
+			_breath.draw_rect(full.grow(2.0), Color(0.05, 0.03, 0.02, 0.85))
+			var tone := Color("c8553a") if _breath.get_meta("spent", false) else Color("e0b94e")
+			_breath.draw_rect(Rect2(full.position, Vector2(full.size.x * float(_breath.get_meta("part", 1.0)), full.size.y)), tone))
+		_pin(_breath, PRESET_CENTER_BOTTOM, -90, -112, 180, 6)
+	_breath.set_meta("part", float(data.value) / maxf(1.0, float(data.max)))
+	_breath.set_meta("spent", data.get("spent", false))
+	_breath.visible = int(data.value) < int(data.max)
+	_breath.queue_redraw()
 
 
 func _show_buffs() -> void:

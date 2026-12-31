@@ -94,6 +94,21 @@ type Monster struct {
 	Boss      bool    `json:"boss,omitempty"`
 }
 
+// Movement is how players get about. Classes state their running speed.
+type Movement struct {
+	WalkFactor float64 `json:"walk_factor"` // walking speed as a part of running speed
+	Stamina    Stamina `json:"stamina"`
+}
+
+// Stamina limits running. While disabled, running is free.
+type Stamina struct {
+	Enabled bool    `json:"enabled"`
+	Max     float64 `json:"max"`
+	Drain   float64 `json:"drain_per_s"`
+	Recover float64 `json:"recover_per_s"`
+	Restart float64 `json:"restart"` // an exhausted runner walks until this much is back
+}
+
 type Limits struct {
 	MessagesPerSecond float64 `json:"messages_per_second"`
 	MessageBurst      float64 `json:"message_burst"`
@@ -112,6 +127,7 @@ type Game struct {
 	Limits          Limits           `json:"limits"`
 	Classes         map[string]Class `json:"classes"`
 
+	Movement Movement           `json:"movement"`
 	Combat   Combat             `json:"combat"`
 	Monsters map[string]Monster `json:"monsters"`
 
@@ -141,6 +157,10 @@ func (g *Game) validate() error {
 	}
 	if l.MessagesPerSecond <= 0 || l.MessageBurst < 1 || l.AuthPerMinute <= 0 || l.AuthBurst < 1 || l.MaxConnections <= 0 {
 		return errors.New("game config: invalid limits")
+	}
+	if m := g.Movement; m.WalkFactor <= 0 || m.WalkFactor > 1 ||
+		(m.Stamina.Enabled && (m.Stamina.Max <= 0 || m.Stamina.Drain <= 0 || m.Stamina.Recover <= 0 || m.Stamina.Restart > m.Stamina.Max)) {
+		return errors.New("game config: invalid movement values")
 	}
 	for name, c := range g.Classes {
 		if c.HP <= 0 || c.MP < 0 || c.MoveSpeed <= 0 || c.Attack <= 0 || c.Range <= 0 || c.AttackMS <= 0 || c.Attributes.Ref(c.Power) == nil {

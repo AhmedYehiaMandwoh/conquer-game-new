@@ -3,6 +3,7 @@ extends Node
 ## Debug builds only: plays the real game with real mouse and key events and checks the result.
 ## --tour=play     a new character: jump, shop, map, fight, quest, chat, windows
 ## --tour=skills   next to the training dummies: every learned skill
+## --tour=move     walking, running, breath, jumps, clicks on the interface, walls and awnings
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
 
@@ -31,13 +32,25 @@ func s() -> Session:
 	return main._session
 
 
+func shift(down: bool) -> void:
+	var e := InputEventKey.new()
+	e.keycode = KEY_SHIFT
+	e.physical_keycode = KEY_SHIFT
+	e.pressed = down
+	Input.parse_input_event(e)
+
+
 func begin() -> void:
 	await wait(2.5)
+	if what != "move":
+		shift(true)  # the other tours run, as anyone in a hurry would
 	if what == "play":
 		await _play()
 		check("tour finished", results.has("walking and hits make sound"))
 	elif what == "skills":
 		await _skills()
+	elif what == "move":
+		await _move()
 	elif what == "combo":
 		await _blows()
 	elif what.begins_with("hunt:"):
@@ -343,6 +356,165 @@ func _mark() -> Actor:
 	var up := w().actors.values().filter(func(a: Actor) -> bool: return a.is_monster() and a.info.monster == "training_dummy" and a.is_alive() and not a.has_meta("dead"))
 	up.sort_custom(func(x: Actor, y: Actor) -> bool: return x.info.id < y.info.id)
 	return up[["warrior", "mage", "archer", "assassin"].find(w().me().info["class"]) % up.size()] if up else null
+
+
+## Follows this player for a while: gaits seen, speed, and how much the feet slide.
+func _watch(seconds: float) -> Dictionary:
+	var a := w().me()
+	var out := {"kinds": {}, "slide": 0.0, "speed": 0.0, "hop": 0.0}
+	var end := Time.get_ticks_msec() + int(seconds * 1000)
+	var last := a.tile + a._error
+	var n := 0
+	while Time.get_ticks_msec() < end and a.is_walking():
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		var kind := String(a._sprite.animation).get_slice("_", 0)
+		out.kinds[kind] = out.kinds.get(kind, 0) + 1
+		var at := a.tile + a._error
+		out.hop = maxf(out.hop, at.distance_to(last) - 6.0 * dt)
+		last = at
+		n += 1
+		out.speed = a._speed
+		if n > 6 and a._act == "" and kind in Actor.GAITS and a.is_walking():  # what one planted foot moves against the ground, per second
+			out.slide = maxf(out.slide, absf(a._sprite.speed_scale * Sprites.stride(a._model, kind) - a._seen))
+	return out
+
+
+func _hop(to: Vector2) -> bool:
+	_ctrl = true
+	await click_world(Iso.to_screen(to))
+	_ctrl = false
+	return await until(func() -> bool: return w().me().is_flying(), 0.8)
+
+
+func _landed() -> bool:
+	return await until(func() -> bool: return not w().me().is_flying(), 2.0)
+
+
+func _blocked(p: Vector2) -> bool:
+	var meta := Sprites.read_json("res://assets/world/objects.json")
+	for o: Dictionary in w().map.objects:
+		var f: Array = meta[o.type].footprint
+		if absf(p.x - o.x) < f[0] / 2.0 and absf(p.y - o.y) < f[1] / 2.0:
+			return true
+	return w().map.legend[w().map.tiles[int(p.y)][int(p.x)]].get("blocked", false)
+
+
+func _move() -> void:
+	var a := w().me()
+	await wait(0.5)
+	# down the open road south of the city
+	var start := a.tile
+	w().request_move(Vector2(31.5, 66.0))
+	check("starts to walk", await until(func() -> bool: return a.is_walking(), 2.0))
+	var walk := await _watch(1.6)
+	await shot("1_walk")
+	await wait(0.4)  # taking a picture stalls the client
+	print("walk ", walk)
+	check("walking is the default gait", walk.kinds.keys() == ["walk"] or walk.kinds.keys() == ["idle", "walk"])
+	check("walking feet do not slide", walk.slide < 0.05)
+	shift(true)
+	await until(func() -> bool: return a._gait == "run", 1.0)
+	var run := await _watch(1.0)
+	await shot("2_run")
+	print("run ", run)
+	check("shift runs, through the gait in between", run.kinds.has("brisk") and run.kinds.has("run"))
+	check("running feet do not slide", run.slide < 0.05)
+	check("running is faster", run.speed > walk.speed * 1.8)
+	check("no hop when the gait changes", walk.hop < 0.12 and run.hop < 0.12)
+	check("running costs breath", hud()._breath != null and float(hud()._breath.get_meta("part")) < 0.98)
+	shift(false)
+	check("letting go walks again", await until(func() -> bool: return a._gait == "walk", 1.0))
+	# the leap
+	await click_world(Iso.to_screen(a.tile + Vector2(0, 1.5)))
+	check("a click walks there", await until(func() -> bool: return not a.is_walking(), 8.0))
+	var from := a.tile
+	check("ctrl click jumps", await _hop(from + Vector2(-0.6, -5)))
+	var high := 0.0
+	var small := 1.0
+	var grounded := true
+	var shown := false
+	while a.is_flying():
+		await get_tree().process_frame
+		high = maxf(high, a.height())
+		small = minf(small, a._shadow.transform.x.x)
+		grounded = grounded and a.position.distance_to(Iso.to_screen(a.tile + a._error)) < 0.5 and a._shadow.position == Vector2.ZERO
+		if not shown and a.height() > 70.0:
+			shown = true
+			await shot("3_jump")
+	check("a clear arc", high > 80.0)
+	check("the shadow stays on the ground and shrinks", grounded and small < 0.8)
+	var dust := w()._sorted.get_children().filter(func(n: Node) -> bool: return n is Dust)
+	check("dust where it lands", dust.size() == 1 and dust[0].position.distance_to(a.position) < 60.0)
+	await wait(0.5)
+	var rest := await _rest_after(a.tile + Vector2(-1, 3), a.tile)
+	print("rest between leaps %.2f s" % rest)
+	check("a short rest between leaps", rest > 0.2 and rest < 0.5)
+	await _landed()
+	await wait(0.08)
+	await shot("4_dust")
+	await wait(0.5)
+	# clicks on the interface belong to the interface
+	_ctrl = true
+	await click(middle(hud()._bar[5]))
+	await key(KEY_I)
+	await wait(0.4)
+	await click(middle(hud().windows._win.inventory))
+	_ctrl = false
+	check("ctrl click on bar and window does not jump", not await until(func() -> bool: return a.is_flying(), 0.7))
+	await key(KEY_I)
+	# around the market: behind an awning, and leaps against stall, wall and hall
+	shift(true)
+	var stall: Dictionary
+	for o: Dictionary in w().map.objects:
+		if o.type.begins_with("stall") and (stall.is_empty() or Vector2(o.x, o.y).distance_to(a.tile) < Vector2(stall.x, stall.y).distance_to(a.tile)):
+			stall = o
+	var middle_ := Vector2(stall.x, stall.y)
+	var behind := middle_ + Vector2(-2.9, -2.4)
+	await travel(behind, 25.0)
+	await until(func() -> bool: return not a.is_walking(), 4.0)
+	await wait(0.6)
+	await shot("5_awning")
+	var open: bool = w()._holes.any(func(h: Array) -> bool: return h[0] == a and h[2] > 0.9)
+	var covered: bool = w()._tall.any(func(t: Sprite2D) -> bool: return t.position.y > a.position.y and Rect2(t.position + t.offset, t.region_rect.size).has_point(a.chest()))
+	print("behind the awning at %s: covered %s, window %s" % [a.tile, covered, open])
+	check("an awning never hides the player", open or not covered)
+	var bad := 0
+	var hops := 0
+	for to: Vector2 in [middle_, middle_ + Vector2(3, 3), middle_ + Vector2(-1, 6), middle_ + Vector2(5, -1), middle_ + Vector2(0, -4), middle_, middle_ + Vector2(-6, 0), behind]:
+		await wait(0.45)
+		var before := a.tile
+		if await _hop(to):
+			hops += 1
+			await wait(0.15)
+			if hops == 2:
+				await shot("6_over")
+			await _landed()
+			await wait(0.1)
+			for o: Vector2 in [Vector2(0.15, 0.15), Vector2(-0.15, 0.15), Vector2(0.15, -0.15), Vector2(-0.15, -0.15)]:
+				if _blocked(a.tile + o):
+					bad += 1
+			var step := a.tile
+			w().request_move(before)
+			await wait(0.35)
+			if a.tile.distance_to(step) < 0.1 and before.distance_to(step) > 0.6:
+				print("stuck at ", step)
+				bad += 1
+	print("%d leaps around the stall" % hops)
+	check("leaps never end inside or stuck to something", bad == 0 and hops >= 5)
+	shift(false)
+
+
+## Keeps asking for the next leap; returns the seconds between a landing and the leap that was allowed.
+func _rest_after(to: Vector2, next: Vector2) -> float:
+	await _hop(to)
+	await _landed()
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 2000 and not w().me().is_flying():
+		w().request_jump(next)
+		for i in 9:
+			await get_tree().process_frame
+	return (Time.get_ticks_msec() - from) / 1000.0
 
 
 func anim_now(a: Actor) -> String:

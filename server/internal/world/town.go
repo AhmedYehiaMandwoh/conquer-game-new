@@ -14,7 +14,7 @@ import (
 const (
 	talkReach   = 2.6
 	shopReach   = 4.6 // over the counter
-	strollSpeed = 1.6
+	strollSpeed = 1.2
 )
 
 // npc is a peaceful inhabitant.
@@ -198,8 +198,7 @@ func (z *Zone) FinishQuest(id int64, quest string) {
 	})
 }
 
-// Jump leaps towards a point: at most the configured distance, never onto
-// blocked or cut-off ground. A new jump has to wait for the landing.
+// Jump leaps towards a point. A new jump has to wait for the landing.
 func (z *Zone) Jump(id int64, to Vec) {
 	if math.IsNaN(to.X) || math.IsNaN(to.Y) || math.IsInf(to.X, 0) || math.IsInf(to.Y, 0) {
 		return
@@ -209,18 +208,9 @@ func (z *Zone) Jump(id int64, to Vec) {
 		if p.air > 0 || now.Before(p.jumpAt) {
 			return
 		}
-		d := p.Pos.dist(to)
-		if d < .3 {
+		land, ok := z.Map.Leap(p.Pos, to, c.JumpRange)
+		if !ok {
 			return
-		}
-		k := min(1, c.JumpRange/d)
-		land := Vec{}
-		for ok := false; !ok; k -= .3 / d { // the farthest good spot on the line
-			if k*d < .3 {
-				return
-			}
-			land = Vec{p.Pos.X + (to.X-p.Pos.X)*k, p.Pos.Y + (to.Y-p.Pos.Y)*k}
-			ok = z.Map.Landable(land)
 		}
 		p.target, p.queued, p.errand, p.then = 0, "", errand{}, nil
 		p.air, p.path = c.JumpSpeed, []Vec{land}

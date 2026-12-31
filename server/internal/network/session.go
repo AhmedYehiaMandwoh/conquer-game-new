@@ -174,7 +174,7 @@ func (s *session) handle(m protocol.Envelope) {
 			slog.Error("end session", "err", err)
 		}
 		s.kick("logout", "Signed out.")
-	case "move", "jump", "attack", "cast", "revive", "spend", "talk", "pickup", "use", "discard", "unequip", "swap",
+	case "move", "run", "jump", "attack", "cast", "revive", "spend", "talk", "pickup", "use", "discard", "unequip", "swap",
 		"buy", "sell", "quest_accept", "quest_finish", "chat", "guild":
 		if s.zone == nil {
 			s.fail("state", "Not in the world.")
@@ -192,6 +192,10 @@ func (s *session) play(m protocol.Envelope) {
 	case "move":
 		if r, ok := decode[protocol.MoveRequest](s, m); ok {
 			s.zone.Move(s.character, world.Vec{X: r.X, Y: r.Y})
+		}
+	case "run":
+		if r, ok := decode[protocol.RunRequest](s, m); ok {
+			s.zone.Hurry(s.character, r.On)
 		}
 	case "attack":
 		if r, ok := decode[protocol.AttackRequest](s, m); ok {

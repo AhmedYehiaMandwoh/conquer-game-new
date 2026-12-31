@@ -153,6 +153,9 @@ func _on_message(kind: String, data: Variant) -> void:
 		"stats", "bag", "quests", "guild_info", "cooldown", "buffs":
 			if _session:
 				_session.receive(kind, data)
+		"stamina":
+			if _hud:
+				_hud.breath(data)
 		"xp":
 			if _world:
 				_world.float_text(_world.me().position + Vector2(randf_range(-20, 20), -120), "+%d EXP" % int(data.amount), Color("ffe58a"), 15)

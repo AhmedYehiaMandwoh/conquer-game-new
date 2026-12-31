@@ -1,4 +1,4 @@
-# Wire protocol, version 3
+# Wire protocol, version 4
 
 WebSocket text frames at `/ws`, each `{"t": type, "d": payload}`. Go types: `server/internal/protocol`.
 Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per second.
@@ -11,8 +11,9 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `char_create` | `name`, `class`, `appearance` | `auth_ok` with the new list |
 | `enter` | `character_id` | `world_enter` |
 | `move` | `x`, `y` (destination only) | `move` broadcast |
+| `run` | `on`: the running key is held | `move` broadcast with the new speed when on the way |
 | `attack` | `id` of a monster | the server walks into range and keeps swinging until `move`, death or a new target |
-| `jump` | `x`, `y` | `jump` broadcast; the server shortens the leap to `jump_range` |
+| `jump` | `x`, `y` | `jump` broadcast; the server shortens the leap to `jump_range`, stops it short of walls, stalls and halls, and lands it only where a body fits |
 | `cast` | `skill`, `target` (0: none) | walks into range, then `skill` broadcast and `cooldown` |
 | `talk` | `id` of a townsperson | walks there, then `dialog` |
 | `pickup` | `id` of a drop | walks there, then `got` |
@@ -34,10 +35,11 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 |---|---|
 | `auth_ok` | `token`, `characters[]` |
 | `world_enter` | `self_id`, `stats`, `map` (without spawn data), `entities[]`, `drops[]`, `bag`, `quests`, `catalog` (`items`, `skills`, `quests`, `rules`) |
-| `spawn` | entity: character fields, `hp`, `max_hp`, `x`, `y`, `speed`, optional `path`; players add `helm` and `guild`, monsters `monster` and `boss`, townspeople `npc`; only players have positive ids. Replaces any entity with the same id |
+| `spawn` | entity: character fields, `hp`, `max_hp`, `x`, `y`, `speed`, optional `path`; players add `gait` (`walk`, `run`, `jump`), `air_ms` while leaping, `helm` and `guild`, monsters `monster` and `boss`, townspeople `npc`; only players have positive ids. Replaces any entity with the same id |
 | `attack` | one swing and its outcome: `id`, `target`, `damage`, `crit`, `hp` left, `ms` until the next swing |
 | `jump` | `id`, `from`, `to`, `ms` in the air |
 | `skill` | `id`, `skill`, `target`, `at`, optional `leap`, `hits[]` (`id`, `damage`, `crit`, `hp`), `ms` |
+| `stamina` | the owner's breath: `value`, `max`, `spent` (walks until it recovers). Not sent while disabled in `game.json` |
 | `cooldown` | `skill` (`potion` for potions), `ms` |
 | `buffs` | the owner's running effects: `[{skill, ms}]` |
 | `drop`, `drop_gone`, `got` | something on the ground: `id`, `item` or `gold`, `n`, `x`, `y`, `owner` |
@@ -53,7 +55,7 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `level_up` | same as `health` |
 | `stats` | the owner's sheet: level, experience, health, mana, attack, defense, crit, points, attributes |
 | `xp` | `amount` just earned |
-| `move` | `id`, `speed`, `path`; `path[0]` is the authoritative current position |
+| `move` | `id`, `speed`, `gait` (players), `path`; `path[0]` is the authoritative current position |
 | `despawn` | `id` |
 | `kicked` | `code`, `message`; the server closes next |
 | `error` | `code`, `message` (safe to show to players) |

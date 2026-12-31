@@ -27,6 +27,7 @@ var session: Session
 var _hover_drop: Drop
 var _stalls: Array[Rect2] = []
 var _calm := 0.0
+var running := false  ## what the server was told about the running key
 
 signal defeated(actor: Actor)
 
@@ -66,7 +67,14 @@ func spawn(entity: Dictionary) -> void:
 	actors[id] = actor
 	_sorted.add_child(actor)
 	actor.stepped.connect(_step.bind(actor))
-	actor.landed.connect(func() -> void: Sound.play("land", _far(actor), -6.0))
+	actor.landed.connect(_touch_down.bind(actor))
+
+
+func _touch_down(a: Actor) -> void:
+	Sound.play("land", _far(a), -6.0)
+	var d := Dust.new()
+	d.position = a.position - Vector2(0, 1)
+	_sorted.add_child(d)
 
 
 func despawn(id: int) -> void:
@@ -82,7 +90,7 @@ func despawn(id: int) -> void:
 func move(data: Dictionary) -> void:
 	var actor: Actor = actors.get(int(data.id))
 	if actor:
-		actor.follow(data.path, data.speed)
+		actor.follow(data.path, data.speed, data.get("gait", "walk"))
 
 
 func jump(data: Dictionary) -> void:
@@ -497,6 +505,14 @@ func request_move(tile: Vector2) -> void:
 	_marker.modulate.a = 1.0
 
 
+## Shift runs, unless it is only a capital letter in a text field.
+func _run_key() -> void:
+	var on := Input.is_key_pressed(KEY_SHIFT) and not get_viewport().gui_get_focus_owner() is LineEdit
+	if on != running:
+		running = on
+		Net.send("run", {"on": on})
+
+
 func request_jump(tile: Vector2) -> void:
 	target_id = 0
 	Net.send("jump", {"x": tile.x, "y": tile.y})
@@ -528,13 +544,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if me():
+		_run_key()
 	# keep walking toward the cursor while the button is held
 	if _hold > 0.0:
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_key_pressed(KEY_CTRL):
 			_hold -= delta
 			if _hold <= 0.0:
 				_hold = HOLD_REPEAT
-				request_move(Iso.to_tile(get_global_mouse_position()))
+				if get_viewport().gui_get_hovered_control() == null:
+					request_move(Iso.to_tile(get_global_mouse_position()))
 		else:
 			_hold = 0.0
 	_marker.modulate.a = move_toward(_marker.modulate.a, 0.0, delta * 1.6)

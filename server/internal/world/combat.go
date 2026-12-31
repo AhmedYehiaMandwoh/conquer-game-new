@@ -62,13 +62,13 @@ func (z *Zone) walk(u *unit, to Vec) {
 		return
 	}
 	u.path = route
-	z.broadcast(0, "move", protocol.Move{ID: u.Info.ID, Speed: u.Speed, Path: u.wire()})
+	z.stride(u)
 }
 
 func (z *Zone) halt(u *unit) {
 	if len(u.path) > 0 {
 		u.path = nil
-		z.broadcast(0, "move", protocol.Move{ID: u.Info.ID, Speed: u.Speed, Path: u.wire()})
+		z.stride(u)
 	}
 }
 

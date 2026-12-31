@@ -44,6 +44,7 @@ type Map struct {
 	spawns []Spawn
 
 	blocked []bool
+	tall    []bool // nobody jumps over these
 	reach   []bool // open tiles connected to the spawn point
 }
 
@@ -58,6 +59,7 @@ type Spawn struct {
 
 type objectDef struct {
 	Footprint [2]float64 `json:"footprint"`
+	Tall      bool       `json:"tall"`
 }
 
 // LoadMaps reads every map in dir/maps using footprints from dir/data/objects.json.
@@ -97,7 +99,7 @@ func (m *Map) build(defs map[string]objectDef) error {
 		return fmt.Errorf("bad header or row count")
 	}
 	m.spawns, m.Spawns = m.Spawns, nil
-	m.blocked = make([]bool, m.Width*m.Height)
+	m.blocked, m.tall = make([]bool, m.Width*m.Height), make([]bool, m.Width*m.Height)
 	for y, row := range m.Tiles {
 		if len(row) != m.Width {
 			return fmt.Errorf("row %d has %d tiles, want %d", y, len(row), m.Width)
@@ -119,7 +121,8 @@ func (m *Map) build(defs map[string]objectDef) error {
 		for y := math.Floor(o.Y - h); y < o.Y+h; y++ {
 			for x := math.Floor(o.X - w); x < o.X+w; x++ {
 				if m.inside(int(x), int(y)) {
-					m.blocked[int(y)*m.Width+int(x)] = true
+					i := int(y)*m.Width + int(x)
+					m.blocked[i], m.tall[i] = true, m.tall[i] || d.Tall
 				}
 			}
 		}

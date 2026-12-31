@@ -5,7 +5,10 @@ extends Node2D
 const HOLD := 0.16  ## the last pose of a blow waits this long for the next one, which the network may delay
 const CATCH_UP := 10.0  ## how quickly small corrections are blended in
 const TURN_SPEED := 14.0  ## radians per second
-const STRIDE := 5.2  ## tiles per second at which the running feet do not slide
+const STRIDE := 5.2  ## tiles per second at which feet do not slide, for models without measured strides
+const TOWN_STRIDE := 0.9  ## the same for the short steps of townsfolk
+const GAITS: Array[String] = ["walk", "brisk", "run"]  ## slow to fast; all start on the same foot
+const EASE := 13.0  ## how quickly a change of speed is absorbed
 const SHADOW := Transform2D(Vector2(1, 0), Vector2(-0.84, 0.285), Vector2.ZERO)  ## matches the sun baked into the ground
 
 var tile := Vector2.ZERO
@@ -38,6 +41,11 @@ var _stride := 0.0
 var _mark: Sprite2D
 var _was := Vector2.ZERO
 var _act_time := 0.0
+var _gait := "walk"
+var _pace := 0.0  ## 0 walking .. 1 running, follows the gait smoothly
+var _slip := Vector2.ZERO  ## speed still to be gained or lost after a change
+var _seen := 0.0  ## speed on screen, tiles per second
+var _drawn := Vector2.ZERO
 var _combo := 0  ## which blow of the combo came last
 var _swung := -100000
 
@@ -89,15 +97,18 @@ func setup(entity: Dictionary, is_self: bool) -> void:
 		_angle = _heading
 		if entity.npc.role == "shop":
 			mark("coin")
-	if entity.has("path"):
-		follow(entity.path, entity.speed)
+	_drawn = tile
+	if entity.get("air_ms", 0) > 0 and entity.has("path"):
+		leap(tile, Vector2(entity.path[-1][0], entity.path[-1][1]), entity.air_ms / 1000.0)
+	elif entity.has("path"):
+		follow(entity.path, entity.speed, entity.get("gait", "walk"))
 	_sprite.play("idle_0")
 	_sprite.frame = randi() % maxi(1, _sprite.sprite_frames.get_frame_count("idle_0"))  # a crowd should not breathe in step
 	_show()
 
 
 ## route[0] is the server's current position; any difference is smoothed away.
-func follow(route: Array, speed: float) -> void:
+func follow(route: Array, speed: float, gait := "walk") -> void:
 	var points: Array[Vector2] = []
 	for p: Array in route:
 		points.append(Vector2(p[0], p[1]))
@@ -107,6 +118,9 @@ func follow(route: Array, speed: float) -> void:
 	tile = points.pop_front()
 	_path = points
 	_speed = speed
+	_gait = gait
+	# start, speed up and slow down over a few steps instead of at once
+	_slip = (_path[0] - tile).normalized() * (minf(_seen, 8.0) - speed) if is_walking() and gait != "jump" else Vector2.ZERO
 
 
 ## Chooses the model; a warrior's helmet is a model of its own.
@@ -155,7 +169,7 @@ func is_flying() -> bool:
 
 ## Leaps in an arc; the server already decided where it ends.
 func leap(from: Vector2, to: Vector2, seconds: float) -> void:
-	follow([[from.x, from.y], [to.x, to.y]], maxf(0.1, from.distance_to(to)) / maxf(0.05, seconds))
+	follow([[from.x, from.y], [to.x, to.y]], maxf(0.1, from.distance_to(to)) / maxf(0.05, seconds), "jump")
 	_air = seconds
 	_air_time = seconds
 	_air_height = 46.0 + from.distance_to(to) * 13.0
@@ -279,6 +293,8 @@ func chest() -> Vector2:
 func _draw() -> void:
 	if not is_alive():
 		return
+	var spot := (1.0 - 0.45 * minf(1.0, height() / 150.0)) * (1.0 if not is_monster() else Sprites.half(_model) / 46.0)
+	draw_texture_rect(Flame.soft(), Rect2(Vector2(-40, -17) * spot, Vector2(80, 34) * spot), false, Color(0.02, 0.02, 0.05, 0.62 * spot))
 	if hovered:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
 		draw_arc(Vector2.ZERO, 46.0, 0, TAU, 40, Color("ff5a3c") if is_monster() else Color("ffd97a") if is_npc() else Color("8fd8ff"), 4.0, true)
@@ -306,7 +322,12 @@ func _process(delta: float) -> void:
 		else:
 			tile += to.normalized() * left
 			left = 0.0
-	_error *= exp(-CATCH_UP * delta)
+	_error = (_error + _slip * delta) * exp(-CATCH_UP * delta)
+	_slip *= exp(-EASE * delta)
+	_pace = move_toward(_pace, 1.0 if _gait == "run" else 0.0, delta * 4.5)
+	if delta > 0.0:
+		_seen = lerpf(_seen, (tile + _error).distance_to(_drawn) / delta, 1.0 - exp(-18.0 * delta))
+	_drawn = tile + _error
 	if _air > 0.0:
 		_air -= delta
 		if _air <= 0.0:
@@ -328,6 +349,9 @@ func _process(delta: float) -> void:
 	_angle = rotate_toward(_angle, _heading, TURN_SPEED * delta)
 	_show()
 	var up := height()
+	var small := 1.0 - 0.4 * minf(1.0, up / 150.0)  # the higher, the smaller and fainter the shadow below
+	_shadow.transform = Transform2D(SHADOW.x * small, SHADOW.y * small, Vector2.ZERO)
+	_shadow.self_modulate.a = 0.42 * small * small
 	_sprite.position.y = -up
 	_label.position.y = -_top - 62 - up
 	if _mark and _mark.visible and not String(_mark.texture.resource_path).ends_with("coin.png"):
@@ -350,12 +374,19 @@ func _show() -> void:
 		_shadow.animation = _sprite.animation
 		_shadow.frame = _sprite.frame
 		return
-	var kind := "walk" if is_walking() else "idle"
-	_sprite.speed_scale = _speed / STRIDE if is_walking() else 1.0
+	var kind := "idle"
+	_sprite.speed_scale = 1.0
+	if is_walking():
+		kind = GAITS[mini(int(_pace * 3.0), 2)] if _sprite.sprite_frames.has_animation("run_0") else "walk"
+		var natural := Sprites.stride(_model, kind)
+		if natural == 0.0:
+			natural = TOWN_STRIDE if is_npc() else STRIDE
+		_sprite.speed_scale = maxf(_seen, _speed * 0.25) / natural  # one step covers exactly the ground it crosses
 	var anim := "%s_%d" % [kind, Iso.row(_angle)]
 	if _sprite.animation != anim:
 		# turning keeps the stride going instead of restarting it
-		var same := String(_sprite.animation).begins_with(kind)
+		var was := String(_sprite.animation).get_slice("_", 0)
+		var same := was == kind or (was in GAITS and kind in GAITS)
 		var at := [_sprite.frame, _sprite.frame_progress]
 		_sprite.play(anim)
 		if same:

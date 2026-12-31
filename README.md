@@ -2,7 +2,7 @@
 
 An original online isometric MMORPG for Windows. Working title.
 
-**Status: Milestone 3 (0.3.0).** Accounts, up to four characters each, all four classes (man or woman), Twin City and the fields around it, click-to-move and Ctrl-click jumps, real-time multiplayer, beasts, three-blow combos, 24 skills, items, equipment, shops, quests, chat, guilds, a full map, music and sound work. Parties, friends, more maps and the installer are still to come. See `docs/ROADMAP.md`.
+**Status: Milestone 3 (0.3.0).** Accounts, up to four characters each, all four classes (man or woman), Twin City and the fields around it, walking, running (Shift), Ctrl-click jumps, real-time multiplayer, beasts, three-blow combos, 24 skills, items, equipment, shops, quests, chat, guilds, a full map, music and sound work. Parties, friends, more maps and the installer are still to come. See `docs/ROADMAP.md`.
 
 ## Play
 
@@ -22,7 +22,7 @@ docker build -t mmorpg-godot:4.8 deployment/godot
 docker run --rm -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/build_windows.sh release
 bash tools/e2e/stack.sh up      # throwaway server and database
 docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/e2e/two_clients.sh ws://tr-e2e-server:7777/ws /work/builds/tests/NEW_FOLDER
-# play one client with real clicks: play, skills, combo or hunt:MONSTER (seed.sh makes the levelled sk_CLASS accounts)
+# play one client with real clicks: play, move, skills, combo or hunt:MONSTER (seed.sh makes the levelled sk_CLASS accounts)
 docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/e2e/tour.sh ws://tr-e2e-server:7777/ws /work/builds/tests/NEW_FOLDER play warrior 0
 bash tools/e2e/stack.sh down
 ```
