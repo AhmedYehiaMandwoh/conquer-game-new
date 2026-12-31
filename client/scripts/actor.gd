@@ -283,11 +283,11 @@ func set_reach(r: float) -> void:
 		_show()
 
 
-## One sweep through everything in front. The atlas is the manifest: if it has no cleave of its own,
+## One sweep through everything in front. The atlas is the manifest: if it has no sweep of its own,
 ## the turn every staff already has stands in for it.
 func cleave(seconds: float) -> float:
 	_path.clear()
-	var kind := "cleave" if _sprite.sprite_frames.has_animation("cleave_0") else "attack2"
+	var kind := "sweep" if _sprite.sprite_frames.has_animation("sweep_0") else "attack2"
 	var length := _perform(kind, seconds, true)
 	_combo = 1
 	_swung = Time.get_ticks_msec()
