@@ -645,6 +645,32 @@ func request_jump(tile: Vector2) -> void:
 	Net.send("jump", {"x": tile.x, "y": tile.y})
 
 
+func _alive_actor(id: int) -> bool:
+	var a: Actor = actors.get(id)
+	return a != null and a.is_alive() and not a.has_meta("dead")
+
+
+## The foe a held button may keep fighting: the one under the cursor when it is within the
+## weapon's reach, or else the nearest one already in reach. Nil when there is none, so a
+## held button never sends the character off towards a distant monster on its own.
+func next_foe(hover: Actor) -> Actor:
+	var me_ := me()
+	if me_ == null:
+		return null
+	var best: Actor = null
+	var best_far := INF
+	for a: Actor in actors.values():
+		if not a.is_monster() or not _alive_actor(int(a.info.id)):
+			continue
+		var far := a.tile.distance_to(me_.tile)
+		if a == hover and far <= me_.reach + 0.6:
+			return a
+		if far <= me_.reach and far < best_far:
+			best = a
+			best_far = far
+	return best
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed) or me() == null:
 		return
@@ -689,11 +715,15 @@ func _process(delta: float) -> void:
 					request_move(Iso.to_tile(get_global_mouse_position()))
 		else:
 			_hold = 0.0
-	# holding either button keeps the fight on the foe under the cursor
-	if _hover and _hover.is_monster() and _hover.is_alive() and not Input.is_key_pressed(KEY_CTRL):
+	# holding either button keeps the fight going, but only on a foe already at hand
+	if not Input.is_key_pressed(KEY_CTRL):
 		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-			if target_id != int(_hover.info.id):
-				request_attack(_hover)
+			var next := next_foe(_hover)
+			if next != null:
+				if target_id != int(next.info.id):
+					request_attack(next)
+			elif not _alive_actor(target_id):
+				target_id = 0  # nothing left to fight in reach: wait for the player
 	_marker.modulate.a = move_toward(_marker.modulate.a, 0.0, delta * 1.6)
 	_marker.queue_redraw()
 	var mouse := get_global_mouse_position()
