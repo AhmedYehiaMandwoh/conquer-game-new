@@ -213,15 +213,19 @@ func TestPartyLeaderHandsOver(t *testing.T) {
 	if p := c.until(func(x protocol.Party) bool { return x.Leader }); !p.Members[0].Leader || p.Members[0].Name != c.self().Name {
 		t.Fatalf("promotion: %+v", p)
 	}
-	// the last one out disbands it
+	// the kick takes the member out of the party the leader sees, not only out of
+	// the kicked player's own view
 	c.partyAction("kick", b.self().Name)
 	b.heard("You were removed from the party")
-	b.party()
+	if p := c.until(func(x protocol.Party) bool { return len(x.Members) == 1 }); len(p.Members) != 1 || p.Members[0].Name != c.self().Name {
+		t.Fatalf("the kicked member is still listed: %+v", p)
+	}
 	c.partyAction("leave", "")
 	c.heard("disbanded")
-	c.party()
+	// views of the party were in flight all through this, so wait for the one that
+	// says b is in none rather than counting messages
 	b.partyAction("info", "")
-	if p := b.party(); p.ID != "" {
+	if p := b.until(func(x protocol.Party) bool { return x.ID == "" }); len(p.Members) != 0 {
 		t.Fatalf("a removed member is still in a party: %+v", p)
 	}
 }
