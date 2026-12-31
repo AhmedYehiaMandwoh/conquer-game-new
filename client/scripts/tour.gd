@@ -1388,8 +1388,11 @@ func _hunt(kind: String) -> void:
 		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):  # others may have joined in
 			await key(KEY_F1)
 		await shot("%s_%d" % [kind, i + 1])
+	var spot: Vector2 = w().actors[id].position if w().actors.has(id) else w().me().position
 	var end := Time.get_ticks_msec() + 75000
 	while _up(id) and w().me().is_alive() and Time.get_ticks_msec() < end:
+		if w().actors.has(id):
+			spot = w().actors[id].position  # where he is now: the last place he stood is where he falls
 		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):
 			await key(KEY_F1)
 		await key([KEY_1, KEY_2, KEY_3][randi() % 3])
@@ -1398,20 +1401,23 @@ func _hunt(kind: String) -> void:
 		await wait(0.5)
 	check("defeated " + kind, w().me().is_alive() and not _up(id))
 	# the ground is marked while the body falls, and the mark is there to be seen
-	var marks := w()._blood.size()
-	var bled := await until(func() -> bool: return w()._blood.size() > marks, 10.0)
+	# the ground is marked where the beast fell, so count the marks around that spot, not the whole map:
+	# another beast falling elsewhere must not stand in for this one
+	var before_marks := _marks_near(spot)
+	var bled := await until(func() -> bool: return _marks_near(spot) > before_marks, 10.0)
 	if not bled:  # say what the world looked like, so a red run explains itself
 		var a: Actor = w().actors.get(id)
 		print("no blood: the body is there ", a != null, ", dead ", a.get_meta("dead", false) if a else "-",
-			", falling ", a._act if a else "-", ", marks ", w()._blood.size())
+			", falling ", a._act if a else "-", ", marks near the spot ", _marks_near(spot), " before ", before_marks)
 	check("blood on the ground under " + kind, bled)
 	await wait(0.7)
 	await shot(kind + "_blood")
-	print("blood marks now ", w()._blood.size())
+	print("marks near the spot: ", _marks_near(spot), ", before the fall ", before_marks)
 	# the mark stays on the ground after the body has gone: that is the point of it
 	var gone := await until(func() -> bool: return not w().actors.has(id), 25.0)
-	print("after the fall: the body is gone ", gone, ", marks ", w()._blood.size())
-	check("the mark outlives the body", w()._blood.size() > marks)
+	var kept := _marks_near(spot) > before_marks
+	print("after the fall: the body is gone ", gone, ", marks near the spot ", _marks_near(spot))
+	check("the mark outlives the body", kept)
 	await shot(kind + "_blood_after")  # the picture the runner insists on: the mark with the body gone
 	print("potions used: ", before - s().amount(f1))
 	await wait(0.4)
@@ -1425,8 +1431,9 @@ func _hunt(kind: String) -> void:
 		var drank := await until(func() -> bool: return s().amount(in_slot) < had or float(w().me().info.hp) > hp, 3.0)
 		print("F1 held ", in_slot, " ", had, " now ", s().amount(in_slot), "; hp ", hp, " now ", w().me().info.hp)
 		check("F1 drinks the potion in its slot and heals", drank)
-	# Space takes the nearest thing on the ground, so walk to it first, then ask that this drop's own
-	# id has gone: another beast falling at the same moment must not be able to fail the check
+	# Space takes the nearest thing on the ground. The first try is from where the fight ended, since he
+	# was standing over the body; if that is not enough, walk to the drop and try again. Either way the
+	# answer is that this drop's own id has gone, so a second beast falling cannot fail it.
 	var lying := w().drops.size()
 	if lying > 0:
 		var near: Drop = null
@@ -1435,12 +1442,25 @@ func _hunt(kind: String) -> void:
 				near = d
 		var at := Iso.to_tile(near.position)
 		var n := int(near.info.id)
-		w().request_move(at)
-		var close := await until(func() -> bool: return w().me().tile.distance_to(at) < 1.0, 10.0)
 		await key(KEY_SPACE)
-		var took := await until(func() -> bool: return not w().drops.has(n), 6.0)
-		print("drop ", n, " at ", at, ", him at ", w().me().tile, " within reach ", close, ", taken ", took)
+		var took := await until(func() -> bool: return not w().drops.has(n), 3.0)
+		print("space where he stood: drop ", n, " at ", at, ", him at ", w().me().tile, ", taken ", took)
+		if not took:
+			w().request_move(at)
+			var close := await until(func() -> bool: return w().me().tile.distance_to(at) < 1.0, 10.0)
+			await key(KEY_SPACE)
+			took = await until(func() -> bool: return not w().drops.has(n), 5.0)
+			print("space after walking: within reach ", close, ", him at ", w().me().tile, ", taken ", took)
 		check("space picks something up off the ground", took)
+
+
+## How many marks the ground holds within reach of a point, for the blood checks.
+func _marks_near(at: Vector2, within := 260.0) -> int:
+	var n := 0
+	for b: Node2D in w()._blood:
+		if is_instance_valid(b) and b.position.distance_to(at) < within:
+			n += 1
+	return n
 
 
 func _up(id: int) -> bool:
