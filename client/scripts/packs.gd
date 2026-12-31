@@ -26,27 +26,23 @@ func _ready() -> void:
 		else:
 			missing.append(pack)
 			push_error("pack %s would not mount: %s" % [pack, path])
-	if not missing.is_empty() and mounted.size() > 0:
+	if not missing.is_empty() and not mounted.is_empty():
 		push_error("packs missing beside the executable: %s" % ", ".join(missing))
 
 
-## The folder the game was started from: the folder of the code pack when the engine was handed one,
-## otherwise the folder of the executable. Empty when neither holds a data folder.
+## The folder the game was started from: the folder of the executable, or the folder a test run names
+## with --packs=<folder> when the engine was handed the code pack instead of an executable.
 func install_dir() -> String:
 	for dir: String in _candidates():
-		if DirAccess.dir_exists_absolute(dir.path_join(FOLDER)):
+		if not dir.is_empty() and DirAccess.open(dir.path_join(FOLDER)) != null:
 			return dir
 	return ""
 
 
 func _candidates() -> Array[String]:
 	var out: Array[String] = []
-	var args := OS.get_cmdline_args()
-	for i in args.size():
-		var a: String = args[i]
-		if a.begins_with("--main-pack="):
-			out.append(a.trim_prefix("--main-pack=").get_base_dir())
-		elif a == "--main-pack" and i + 1 < args.size():
-			out.append(args[i + 1].get_base_dir())
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--packs="):
+			out.append(a.trim_prefix("--packs="))
 	out.append(OS.get_executable_path().get_base_dir())
 	return out

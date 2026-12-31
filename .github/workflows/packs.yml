@@ -1,0 +1,25 @@
+name: packs
+on:
+  push: {branches: [main]}
+  pull_request:
+  workflow_dispatch:
+permissions: {contents: read}
+
+jobs:
+  packs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Godot toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: deployment/godot
+          tags: mmorpg-godot:4.8
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Export the executable and the art packs
+        run: docker run --rm -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/build_windows.sh release
+      - name: The packs hold the art, and the game starts from them
+        run: docker run --rm -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/packs_check.sh /work/builds/windows
