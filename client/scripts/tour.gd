@@ -11,6 +11,7 @@ extends Node
 ## --tour=jump     the jump: the frame follows the share of the air time spent, across the whole arc
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
+## --tour=field    the view's zoom, the ground under a fall, and one click that jumps
 ## --tour=hud      the bottom-right button row: inside the window at 1920x1080 and at 1280x720, with a picture of each
 
 var main: Node
@@ -74,6 +75,8 @@ func begin() -> void:
 		await _hunt(what.substr(5))
 	elif what == "hud":
 		await _hud()
+	elif what == "field":
+		await _field()
 	_finish()
 
 
@@ -1119,6 +1122,64 @@ func _hud_fits(tag: String) -> void:
 			break
 	var last := hud().menu[-1].get_global_rect() if hud().menu.size() > 0 else Rect2()
 	check("%d menu buttons inside %s, the last ends %.0f px before the edge" % [hud().menu.size(), tag, screen.x - last.end.x], off == "" and hud().menu.size() > 0)
+
+
+## The view zooms and comes back, a window keeps its own wheel, and one click jumps: the marker is
+## drawn at once, waits on the ground and turns red where nobody could land.
+func _field() -> void:
+	check("the world is up", await until(func() -> bool: return w() != null and w().me() != null, 20.0))
+	await wait(0.8)
+	var middle := get_viewport().get_visible_rect().size / 2.0
+	var start := w().zoom
+	await move(middle)
+	await mouse(middle, true, MOUSE_BUTTON_WHEEL_UP)
+	await wait(0.4)
+	check("the wheel zooms in", w().zoom > start)
+	await mouse(middle, true, MOUSE_BUTTON_WHEEL_DOWN)
+	await wait(0.4)
+	check("the wheel zooms out again", is_equal_approx(w().zoom, start))
+	w().set_zoom(1.6)
+	await wait(0.3)
+	await mouse(middle, true, MOUSE_BUTTON_WHEEL_UP)
+	await wait(0.3)
+	check("the zoom stops at 1.6", is_equal_approx(w().zoom, 1.6))
+	w().set_zoom(0.7)
+	await wait(0.3)
+	await mouse(middle, true, MOUSE_BUTTON_WHEEL_DOWN)
+	await wait(0.3)
+	check("the zoom stops at 0.7", is_equal_approx(w().zoom, 0.7))
+	await key(KEY_HOME)
+	await wait(0.35)
+	check("Home goes back to normal", is_equal_approx(w().zoom, 1.0))
+	hud().windows.toggle("character")
+	await wait(0.7)
+	await move(middle)
+	await mouse(middle, true, MOUSE_BUTTON_WHEEL_UP)
+	await wait(0.4)
+	check("a wheel over a window does not zoom", is_equal_approx(w().zoom, 1.0))
+	hud().windows.toggle("character")
+	await wait(0.4)
+	# water and walls cannot be landed on
+	var bad := Vector2(-1, -1)
+	for y in range(int(w().me().tile.y) - 8, int(w().me().tile.y) + 8):
+		for x in range(int(w().me().tile.x) - 8, int(w().me().tile.x) + 8):
+			if bad.x < 0.0 and not w().can_land(Vector2(x + 0.5, y + 0.5)):
+				bad = Vector2(x + 0.5, y + 0.5)
+	check("the ground says what cannot be landed on", bad.x >= 0.0)
+	# one click jumps, and the marker waits until he is down
+	_ctrl = true
+	await click_world(Iso.to_screen(w().me().tile + Vector2(2.0, 2.0)))
+	_ctrl = false
+	check("Ctrl + click jumps", await until(func() -> bool: return w().me().is_flying(), 2.0))
+	check("the jump's marker is drawn at once and waits", w()._marker_hold and w()._marker.modulate.a > 0.5)
+	check("he lands again", await until(func() -> bool: return not w().me().is_flying(), 8.0))
+	check("the marker lets go once he is down", not w()._marker_hold)
+	# straw does not bleed
+	var d := _mark()
+	if d:
+		var n := w()._blood.size()
+		w().bleed(d)
+		check("a training dummy leaves no blood", w()._blood.size() == n)
 
 
 func _blows() -> void:

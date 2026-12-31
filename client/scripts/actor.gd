@@ -36,6 +36,8 @@ var hovered := false:
 
 var _model := ""
 var _flame: Flame
+var world: Node  ## the world that drew him, for what a fall leaves on the ground
+var _bled := false  ## this fall has already marked the ground
 var _air := 0.0  ## seconds left of a jump
 var _air_time := 1.0
 var _air_height := 0.0
@@ -329,6 +331,7 @@ func fall() -> void:
 	set_health(0)
 	_path.clear()
 	_act = ""
+	_bled = false
 	_perform("death")
 	_label.visible = false
 
@@ -409,6 +412,13 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	_angle = rotate_toward(_angle, _heading, TURN_SPEED * delta)
 	_show()
+	if _act == "death" and not _bled and _sprite.sprite_frames:
+		# the ground is marked when the fall is about six tenths through, not when it starts
+		var n := _sprite.sprite_frames.get_frame_count(_sprite.animation)
+		if n > 0 and float(_sprite.frame) >= float(n) * 0.6:
+			_bled = true
+			if world:
+				world.bleed(self)
 	var up := height()
 	var small := 1.0 - 0.4 * minf(1.0, up / 150.0)  # the higher, the smaller and fainter the shadow below
 	_shadow.transform = Transform2D(SHADOW.x * small, SHADOW.y * small, Vector2.ZERO)

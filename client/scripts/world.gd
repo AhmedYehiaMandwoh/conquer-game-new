@@ -5,6 +5,12 @@ extends Node2D
 const STRIP := 64.0
 const HOLD_REPEAT := 0.2
 const CENTER := Vector2(0, -70)  ## the camera looks at the chest, not the feet
+const ZOOM_MIN := 0.7
+const ZOOM_MAX := 1.6
+const ZOOM_STEP := 1.1  ## ten percent a notch, from the wheel and from the keys
+const ZOOM_GLIDE := 0.15  ## seconds the view takes to settle
+const BLOOD_MAX := 30  ## the ground keeps this many marks; the oldest goes first
+const SETTINGS := "user://settings.cfg"
 
 var map := {}
 var actors := {}  ## id -> Actor
@@ -28,10 +34,16 @@ var drops := {}  ## id -> Drop
 var session: Session
 var _hover_drop: Drop
 var _stalls: Array[Rect2] = []
+var _objects := {}  ## objects.json: what stands where, for the ground a body can stand on
 var _calm := 0.0
 var _marks := {}  ## id -> SlamMark, the warnings the server has not taken back
 var _ghosts := {}  ## player id -> the copies of him on the field
 var running := false  ## what the server was told about the running key
+var zoom := 1.0  ## the view's magnification, remembered between sessions
+var _zoom_tween: Tween
+var _blood: Array[Node2D] = []
+var _marker_red := false  ## the last marker names a place nobody can land
+var _marker_hold := false  ## a jump's marker waits on the ground until he lands
 
 signal defeated(actor: Actor)
 
@@ -55,7 +67,9 @@ func setup(data: Dictionary) -> void:
 	add_child(_air)
 	add_child(_camera)
 	_camera.position = me().position + CENTER
+	_camera.zoom = Vector2(zoom, zoom)
 	_camera.make_current()
+	_read_zoom()
 	Sprites.warm(true)
 
 
@@ -67,6 +81,7 @@ func spawn(entity: Dictionary) -> void:
 	var id := int(entity.id)
 	despawn(id)
 	var actor := Actor.new()
+	actor.world = self
 	actor.setup(entity, id == self_id)
 	actors[id] = actor
 	_sorted.add_child(actor)
@@ -76,6 +91,8 @@ func spawn(entity: Dictionary) -> void:
 
 func _touch_down(a: Actor) -> void:
 	Sound.play("land", _far(a), -6.0)
+	if a == me():
+		_marker_hold = false  # he is down: the marker may fade
 	var d := Dust.new()
 	d.position = a.position - Vector2(0, 1)
 	_sorted.add_child(d)
@@ -104,10 +121,67 @@ class SlamMark extends Node2D:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## Something with blood in it fell here: a mark under the body, gone twelve seconds after the body is.
+func bleed(a: Actor) -> void:
+	if not a.is_monster() or String(a.info.get("monster", "")) == "training_dummy":
+		return  # only what bleeds, and the dummies are straw
+	var s := Sprite2D.new()
+	s.texture = load("res://assets/world/blood_%d.png" % randi_range(1, 4))
+	s.flip_h = randf() < 0.5  # the same mark twice looks like a copy
+	s.position = a.position + Vector2(0, -4)
+	var full := Sprites.half(a._model) / 80.0  # scaled with the creature, as its manifest measures it
+	s.scale = Vector2(full, full) * 0.55
+	add_below(s)
+	_blood.append(s)
+	while _blood.size() > BLOOD_MAX:
+		var old: Node2D = _blood.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	var t := create_tween()
+	t.tween_property(s, "scale", Vector2(full, full), 0.5)
+	_keep_blood(s, a)
+
+
+func _keep_blood(s: Sprite2D, a: Actor) -> void:
+	while is_instance_valid(a) and not a.is_queued_for_deletion():
+		await get_tree().process_frame
+	await get_tree().create_timer(12.0).timeout
+	_blood.erase(s)
+	if not is_instance_valid(s):
+		return
+	var f := create_tween()
+	f.tween_property(s, "modulate", Color(1, 1, 1, 0), 3.0)
+	f.tween_callback(s.queue_free)
+
+
 ## Places something on the ground, under everyone's feet.
 func add_below(n: Node2D) -> void:
 	add_child(n)
 	move_child(n, _sorted.get_index())
+
+
+## The view's magnification: ten percent a notch, between ZOOM_MIN and ZOOM_MAX, gliding there.
+func set_zoom(z: float) -> void:
+	var to := clampf(z, ZOOM_MIN, ZOOM_MAX)
+	if is_equal_approx(to, zoom):
+		return
+	zoom = to
+	if _zoom_tween:
+		_zoom_tween.kill()
+	_zoom_tween = create_tween()
+	_zoom_tween.tween_property(_camera, "zoom", Vector2(zoom, zoom), ZOOM_GLIDE)
+	_stream(true)  # the ground a wider view needs is fetched now, not after the black edges show
+	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS)
+	cfg.set_value("view", "zoom", zoom)
+	cfg.save(SETTINGS)
+
+
+func _read_zoom() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS) == OK:
+		zoom = clampf(float(cfg.get_value("view", "zoom", 1.0)), ZOOM_MIN, ZOOM_MAX)
+		_camera.zoom = Vector2(zoom, zoom)
 
 
 func add_sorted(n: Node2D) -> void:
@@ -140,6 +214,8 @@ func jump(data: Dictionary) -> void:
 	if a:
 		a.leap(Vector2(data.from[0], data.from[1]), Vector2(data.to[0], data.to[1]), float(data.ms) / 1000.0, float(data.get("height", 0)))
 		Sound.play("leap", _far(a), -3.0)
+		if a == me():
+			_place_marker(Vector2(data.to[0], data.to[1]), true)  # the place he is really going to
 
 
 ## How far that player's weapon reaches now: the staff has grown, or shrunk back.
@@ -655,7 +731,7 @@ func _build_ground() -> void:
 func _stream(now := false) -> void:
 	var middle := me().position if me() else Iso.to_screen(Vector2(map.spawn.x, map.spawn.y))
 	var size := Vector2.ONE * float(ground.chunk)
-	var near := get_viewport_rect().size / 2.0
+	var near := get_viewport_rect().size / (2.0 * zoom)  # a zoomed-out view needs more ground
 	for path: String in _chunks:
 		var s: Sprite2D = _chunks[path]
 		var gap := ((s.position + size / 2.0 - middle).abs() - size / 2.0 - near)
@@ -674,6 +750,7 @@ func _stream(now := false) -> void:
 func _build_objects() -> void:
 	_window.shader = preload("res://assets/shaders/window.gdshader")
 	var meta := Sprites.read_json("res://assets/world/objects.json")
+	_objects = meta
 	for o: Dictionary in map.objects + ground.scenery:
 		var info: Dictionary = meta[o.type]
 		var tex: Texture2D = load("res://assets/world/%s.png" % o.type)
@@ -751,19 +828,45 @@ func _part_trees(delta: float) -> void:
 
 func _draw_marker() -> void:
 	var t := 1.0 - _marker.modulate.a
+	var ring := Color("ff6a5a") if _marker_red else Color("ffe08a")
+	var tick := Color("ffb9a8") if _marker_red else Color("fff4c8")
 	_marker.draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
 	for k: float in [1.0, 0.55]:
-		_marker.draw_arc(Vector2.ZERO, (34.0 - 16.0 * t) * k, 0, TAU, 40, Color("ffe08a"), 3.0, true)
+		_marker.draw_arc(Vector2.ZERO, (34.0 - 16.0 * t) * k, 0, TAU, 40, ring, 3.0, true)
 	for i in 4:
 		var d := Vector2.from_angle(i * PI / 2.0 + t * 1.5)
-		_marker.draw_line(d * (46.0 - 18.0 * t), d * (34.0 - 16.0 * t), Color("fff4c8"), 4.0, true)
+		_marker.draw_line(d * (46.0 - 18.0 * t), d * (34.0 - 16.0 * t), tick, 4.0, true)
 
 
 func request_move(tile: Vector2) -> void:
 	target_id = 0
 	Net.send("move", {"x": tile.x, "y": tile.y})
+	_place_marker(tile, false)
+	_marker_hold = false  # a walk's marker fades as it always did
+
+
+## Puts the marker on a tile, red when nobody could stand there.
+func _place_marker(tile: Vector2, hold: bool) -> void:
 	_marker.position = Iso.to_screen(tile)
+	_marker_red = not can_land(tile)
+	_marker_hold = hold
 	_marker.modulate.a = 1.0
+
+
+## Whether a body could stand on this tile: on the map, on ground that holds one, clear of what is solid.
+func can_land(tile: Vector2) -> bool:
+	if tile.x < 0.0 or tile.y < 0.0:
+		return false
+	var rows: Array = map.get("tiles", [])
+	if int(tile.y) >= rows.size() or int(tile.x) >= String(rows[int(tile.y)]).length():
+		return false
+	if map.legend[String(rows[int(tile.y)])[int(tile.x)]].get("blocked", false):
+		return false
+	for o: Dictionary in map.get("objects", []):
+		var f: Array = _objects.get(o.type, {}).get("footprint", [1, 1])
+		if absf(tile.x - float(o.x)) < float(f[0]) / 2.0 and absf(tile.y - float(o.y)) < float(f[1]) / 2.0:
+			return false
+	return true
 
 
 ## Shift runs, unless it is only a capital letter in a text field.
@@ -777,6 +880,7 @@ func _run_key() -> void:
 func request_jump(tile: Vector2) -> void:
 	target_id = 0
 	Net.send("jump", {"x": tile.x, "y": tile.y})
+	_place_marker(tile, true)  # drawn at once, and it waits on the ground until he lands
 
 
 func _alive_actor(id: int) -> bool:
@@ -806,22 +910,39 @@ func next_foe(hover: Actor) -> Actor:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed) or me() == null:
+	if me() == null:
+		return
+	if event is InputEventMouseButton and event.pressed:
+		var wheel: int = event.button_index
+		if wheel == MOUSE_BUTTON_WHEEL_UP or wheel == MOUSE_BUTTON_WHEEL_DOWN:
+			if get_viewport().gui_get_hovered_control() == null:  # a window or the chat scrolls itself
+				set_zoom(zoom * (ZOOM_STEP if wheel == MOUSE_BUTTON_WHEEL_UP else 1.0 / ZOOM_STEP))
+			return
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_EQUAL, KEY_KP_ADD:
+				set_zoom(zoom * ZOOM_STEP)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				set_zoom(zoom / ZOOM_STEP)
+			KEY_HOME:
+				set_zoom(1.0)
+		return
+	if not (event is InputEventMouseButton and event.pressed):
 		return
 	var button: int = event.button_index
 	if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT:
 		return
 	get_viewport().gui_release_focus()  # clicking the world ends typing
 	var at: Vector2 = make_input_local(event).position
+	if button == MOUSE_BUTTON_LEFT and event.ctrl_pressed:
+		request_jump(Iso.to_tile(at))  # Ctrl always jumps, also over a foe
+		return
 	var foe := actor_at(at)
 	if foe and foe.is_monster():
 		request_attack(foe)  # either button swings at the foe under the cursor
 		return
 	if button == MOUSE_BUTTON_RIGHT:
 		return  # the right button fights and does nothing else
-	if event.ctrl_pressed:
-		request_jump(Iso.to_tile(at))
-		return
 	var found := drop_at(at)
 	if found:
 		target_id = 0
@@ -858,7 +979,8 @@ func _process(delta: float) -> void:
 					request_attack(next)
 			elif not _alive_actor(target_id):
 				target_id = 0  # nothing left to fight in reach: wait for the player
-	_marker.modulate.a = move_toward(_marker.modulate.a, 0.0, delta * 1.6)
+	if not _marker_hold:
+		_marker.modulate.a = move_toward(_marker.modulate.a, 0.0, delta * 1.6)
 	_marker.queue_redraw()
 	var mouse := get_global_mouse_position()
 	var on_ui := get_viewport().gui_get_hovered_control() != null
