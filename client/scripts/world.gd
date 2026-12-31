@@ -287,14 +287,19 @@ func _follow_copies(delta: float) -> void:
 			if not is_instance_valid(g):
 				continue
 			var spot: Vector2 = home + (g.get_meta("ring") as Vector2)
-			# he walks into their ground: a copy gives way rather than standing on him
+			# he walks into their ground: a copy steps aside rather than standing on him, and it
+			# steps at once, so it is never drawn inside the gap while it catches up
 			var off := spot - a.tile
-			if off.length() < COPY_GAP:
+			var shoved := off.length() < COPY_GAP + 0.3
+			if shoved:
 				if off.length() < 0.01:
 					off = Vector2.RIGHT.rotated(float(i) * 1.05)
-				spot = a.tile + off.normalized() * COPY_GAP
+				spot = a.tile + off.normalized() * (COPY_GAP + 0.3)
 			var want := Iso.to_screen(spot)
-			g.position = g.position.lerp(want, clampf(delta * (3.0 + 1.2 * i), 0.0, 1.0))
+			if shoved:
+				g.position = want
+			else:
+				g.position = g.position.lerp(want, clampf(delta * (3.0 + 1.2 * i), 0.0, 1.0))
 			var here := Iso.to_tile(g.position)
 			var dir := home - here
 			if dir.length() < 0.05:
