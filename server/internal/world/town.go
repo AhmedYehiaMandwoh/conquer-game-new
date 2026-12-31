@@ -215,8 +215,14 @@ func (z *Zone) Jump(id int64, to Vec) {
 		}
 		z.cancelSlam(p)
 		p.target, p.queued, p.errand, p.then = 0, "", errand{}, nil
-		p.air, p.path = c.JumpSpeed, []Vec{land}
-		z.broadcast(0, "jump", protocol.Jump{ID: id, From: protocol.Point{p.Pos.X, p.Pos.Y}, To: protocol.Point{land.X, land.Y}, MS: int(p.Pos.dist(land) / c.JumpSpeed * 1000)})
+		d := p.Pos.dist(land)
+		air, high := c.JumpSpeed, 0.0
+		if c.JumpBase > 0 {
+			air = c.JumpBase + c.JumpPerTile*d
+			high = c.HeightBase + c.HeightPerTile*d
+		}
+		p.air, p.leap, p.airHigh, p.path = air, d/air, high, []Vec{land}
+		z.broadcast(0, "jump", protocol.Jump{ID: id, From: protocol.Point{p.Pos.X, p.Pos.Y}, To: protocol.Point{land.X, land.Y}, MS: int(air * 1000), Height: high})
 	})
 }
 

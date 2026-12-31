@@ -62,14 +62,16 @@ type recorder struct {
 	mu   sync.Mutex
 	seen []string
 	last map[string]any
+	all  map[string][]any
 }
 
 func (r *recorder) Send(kind string, v any) {
 	r.mu.Lock()
 	if r.last == nil {
-		r.last = map[string]any{}
+		r.last, r.all = map[string]any{}, map[string][]any{}
 	}
 	r.seen, r.last[kind] = append(r.seen, kind), v
+	r.all[kind] = append(r.all[kind], v)
 	r.mu.Unlock()
 }
 
@@ -111,6 +113,13 @@ func (r *recorder) count(kind string) (n int) {
 		}
 	}
 	return
+}
+
+// frames is every frame of one kind, in order.
+func (r *recorder) frames(kind string) (out []any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append(out, r.all[kind]...)
 }
 
 func (r *recorder) latest(kind string) any {

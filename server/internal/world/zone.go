@@ -62,6 +62,7 @@ type Zone struct {
 	lastDrop int64
 	lastMark int64               // warnings of blows that have not landed yet
 	copies   []copyBlow          // the copies' blows that have not landed yet
+	strikes  []strikeRound       // the rest of every run of blows
 	direct   func(now time.Time) // steers an arena, nil in the open world
 }
 
@@ -127,6 +128,7 @@ func (z *Zone) step(last *time.Time) {
 	}
 	z.sweepDrops(now)
 	z.landCopies(now)
+	z.landStrikes(now)
 	for _, p := range z.players {
 		moving := len(p.path) > 0
 		p.advance(dt)

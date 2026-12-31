@@ -320,3 +320,43 @@ Decided here, not found in the code:
 - Every cooldown, power, radius and mana cost in the skill table, tuned against
   `tools/design/balance.py` until the class sat where the table says.
 - The acceptance thresholds (1.05 to 1.25 times a warrior, best against three).
+
+## After the first playtest: runs of blows, the new numbers, the jump
+
+The art side shipped its numbers in `docs/items_plan.json` (`docs/ITEMS_PLAN.md` is the reasoning). They
+are suggestions, not tested values, so they are taken as given and only touched where a test or the design
+says something is broken.
+
+### A skill can land as a run of blows
+
+`strikes` on a skill splits its power over that many blows, 90 ms apart (`strikeGap` in
+`server/internal/world/skill.go`). The first blow rides the skill frame; the rest go out as `strike`
+frames, each with its own hits, its own damage numbers and its own health. The total is the same as one
+blow of the whole power: `power/strikes` per round, `strikes` rounds.
+
+- The server decides every round up front: `queueStrikes` puts the rounds on the zone clock, `landStrikes`
+  applies each one when its time comes. A round whose target has died or walked out of the area hits
+  whoever is still there, so a run never re-aims at something the player never chose.
+- Every blow is attributed to the player, so the kill is his whatever round landed it.
+- The client's `strike` handler draws each round's numbers a step above the last, in the skill's colour.
+
+`strikes` is 1 (one blow, the old behaviour) for every skill the plan does not name.
+
+### The numbers
+
+`docs/items_plan.json` `skills` is applied verbatim to `server/config/content.json`. Totals at level 12
+against the dummy, from `tools/design/balance.py` after the change: see the table in that file. The one
+skill the plan does not name is `reaping_arc`: its power moved from 0.8 to 1.2 so that the cleave stays
+under a whole `staff_jab` (2.2 over three blows) on one target while still beating it on three.
+
+`clone_call` is 6 copies at 0.25 share, 10 seconds, and a `volley` of 0.35: the copies strike the moment
+they appear, 90 ms apart, then keep echoing his blows. `heaven_pillar` brings 6 copies at 0.2 share for 10
+seconds.
+
+### The jump
+
+`game.json` `combat`: `jump_range` 14 tiles, `jump_base_s` 0.62, `jump_per_tile_s` 0.04, `height_base_px`
+130, `height_per_tile_px` 12. A leap of *d* tiles is in the air `0.62 + 0.04d` seconds and tops out at
+`130 + 12d` pixels. The server sends both the airtime (`jump.ms`) and the height (`jump.height`), and the
+client picks the frame from the share of the airtime spent, `min(11, int(u*12))`, so a long leap is not a
+fast-forward of a short one. `jump_speed` is only the fallback when the two new fields are absent.

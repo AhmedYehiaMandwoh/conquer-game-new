@@ -73,6 +73,10 @@ type Combat struct {
 	Corpse             float64 `json:"corpse_s"`
 	JumpRange          float64 `json:"jump_range"` // tiles
 	JumpSpeed          float64 `json:"jump_speed"`
+	JumpBase           float64 `json:"jump_base_s"`     // air time, before the tiles are added
+	JumpPerTile        float64 `json:"jump_per_tile_s"` // and per tile of the leap
+	HeightBase         float64 `json:"height_base_px"`  // the top of the arc, for the client
+	HeightPerTile      float64 `json:"height_per_tile_px"`
 	JumpCooldown       float64 `json:"jump_cooldown_s"` // after landing
 	LootOwner          float64 `json:"loot_owner_s"`    // only the best damage dealer may pick up at first
 	LootStay           float64 `json:"loot_stay_s"`

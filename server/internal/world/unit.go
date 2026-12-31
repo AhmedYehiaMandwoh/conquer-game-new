@@ -20,7 +20,9 @@ type unit struct {
 	MaxMP   int
 
 	attack, defense, crit, reach float64
-	air                          float64 // jump speed while airborne, else 0
+	air                          float64 // seconds left in the air, else 0
+	leap                         float64 // tiles a second while airborne
+	airHigh                      float64 // the top of the arc, in px
 	interval                     time.Duration
 
 	path     []Vec
@@ -53,7 +55,7 @@ func (u *unit) wire() []protocol.Point {
 func (u *unit) advance(dt float64) {
 	speed := u.Speed
 	if u.air > 0 {
-		speed = u.air
+		speed = u.leap
 	}
 	left := speed * dt
 	for left > 0 && len(u.path) > 0 {
@@ -88,9 +90,9 @@ func (p *Player) entity() protocol.Entity {
 	e.Helm, e.Guild, e.Reach = p.Own.Gear["helmet"] != "", p.Guild.Name, p.reach
 	e.Gait = p.gait()
 	if p.air > 0 {
-		e.Speed = p.air
+		e.Speed, e.Height = p.leap, p.airHigh
 		if len(p.path) > 0 {
-			e.AirMS = int(p.Pos.dist(p.path[0]) / p.air * 1000)
+			e.AirMS = int(p.Pos.dist(p.path[0]) / p.leap * 1000)
 		}
 	}
 	return e

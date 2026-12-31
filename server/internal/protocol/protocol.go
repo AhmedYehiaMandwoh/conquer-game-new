@@ -144,8 +144,9 @@ type (
 		Boss  bool    `json:"boss,omitempty"`
 		NPC   *NPC    `json:"npc,omitempty"`
 		// Gait of a player: walk, run or jump. AirMS is what is left of a jump.
-		Gait  string `json:"gait,omitempty"`
-		AirMS int    `json:"air_ms,omitempty"`
+		Gait   string  `json:"gait,omitempty"`
+		AirMS  int     `json:"air_ms,omitempty"`
+		Height float64 `json:"height,omitempty"` // the top of a jump arc, in px
 		// Path holds the remaining waypoints when the entity is walking.
 		Path []Point `json:"path,omitempty"`
 	}
@@ -175,6 +176,8 @@ type (
 		From Point `json:"from"`
 		To   Point `json:"to"`
 		MS   int   `json:"ms"`
+		// Height is the top of the arc in pixels, so the client draws the leap the server decided.
+		Height float64 `json:"height,omitempty"`
 	}
 	Hit struct {
 		ID     int64 `json:"id"` // the target
@@ -205,6 +208,14 @@ type (
 		ID    int64   `json:"id"`
 		Reach float64 `json:"reach"`
 	}
+	// Strike is one more blow of a skill that lands as a run of them: the same target, or the same area.
+	Strike struct {
+		ID    int64  `json:"id"` // the player
+		Skill string `json:"skill"`
+		Round int    `json:"round"` // 2 of 3
+		Of    int    `json:"of"`
+		Hits  []Hit  `json:"hits"`
+	}
 	// Copy is one blow from a copy of a player: its own number, on the target he struck.
 	Copy struct {
 		ID     int64 `json:"id"` // the player the copy belongs to
@@ -214,10 +225,13 @@ type (
 		HP     int   `json:"hp"` // the target's remaining health
 	}
 	// Clones says how many copies of a player are striking with him, and for how much longer.
+	// X and Y are the point they stand around: the target, or the player when he has none.
 	Clones struct {
-		ID int64 `json:"id"`
-		N  int   `json:"n"`
-		MS int   `json:"ms"`
+		ID int64   `json:"id"`
+		N  int     `json:"n"`
+		MS int     `json:"ms"`
+		X  float64 `json:"x,omitempty"`
+		Y  float64 `json:"y,omitempty"`
 	}
 	Drop struct {
 		ID    int64   `json:"id"`

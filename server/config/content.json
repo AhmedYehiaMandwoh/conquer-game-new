@@ -354,7 +354,8 @@
    "cooldown_s": 3,
    "fx": "slash",
    "text": "A burning cut at one enemy.",
-   "power": 1.6
+   "power": 2.3,
+   "strikes": 2
   },
   "fire_wave": {
    "name": "Fire Wave",
@@ -365,9 +366,10 @@
    "cooldown_s": 6,
    "fx": "fire",
    "text": "A wave of fire around the target.",
-   "power": 1.35,
+   "power": 1.9,
    "radius": 2.6,
-   "range": 5
+   "range": 5,
+   "strikes": 2
   },
   "dragon_leap": {
    "name": "Dragon Leap",
@@ -378,9 +380,10 @@
    "cooldown_s": 9,
    "fx": "leap",
    "text": "Leap onto an enemy and strike all around it.",
-   "power": 1.7,
+   "power": 2.5,
    "radius": 2.4,
-   "range": 9
+   "range": 9,
+   "strikes": 1
   },
   "whirl": {
    "name": "Whirling Glaive",
@@ -391,8 +394,9 @@
    "cooldown_s": 7,
    "fx": "whirl",
    "text": "Spin the blade through everyone near you.",
-   "power": 1.5,
-   "radius": 2.8
+   "power": 2.2,
+   "radius": 2.8,
+   "strikes": 3
   },
   "iron_wall": {
    "name": "Iron Wall",
@@ -427,8 +431,9 @@
    "cooldown_s": 2.5,
    "fx": "bolt",
    "text": "A heavy bolt of spirit light.",
-   "power": 1.7,
-   "range": 8
+   "power": 2.4,
+   "range": 8,
+   "strikes": 1
   },
   "flame_burst": {
    "name": "Flame Burst",
@@ -439,9 +444,10 @@
    "cooldown_s": 6,
    "fx": "fire",
    "text": "Fire erupts around the target.",
-   "power": 1.45,
+   "power": 2.1,
    "radius": 3,
-   "range": 8
+   "range": 8,
+   "strikes": 2
   },
   "frost_ring": {
    "name": "Frost Ring",
@@ -452,8 +458,9 @@
    "cooldown_s": 9,
    "fx": "frost",
    "text": "Ice bursts outward around you.",
-   "power": 1.6,
-   "radius": 3.4
+   "power": 2.3,
+   "radius": 3.4,
+   "strikes": 2
   },
   "mend": {
    "name": "Mend",
@@ -487,9 +494,10 @@
    "cooldown_s": 16,
    "fx": "star",
    "text": "Stars fall on a wide area.",
-   "power": 2.6,
+   "power": 4.2,
    "radius": 4,
-   "range": 8
+   "range": 8,
+   "strikes": 5
   },
   "piercing_shot": {
    "name": "Piercing Shot",
@@ -500,8 +508,9 @@
    "cooldown_s": 3,
    "fx": "arrow",
    "text": "One arrow, straight through.",
-   "power": 1.7,
-   "range": 9
+   "power": 2.4,
+   "range": 9,
+   "strikes": 1
   },
   "arrow_rain": {
    "name": "Arrow Rain",
@@ -512,9 +521,10 @@
    "cooldown_s": 7,
    "fx": "rain",
    "text": "Arrows fall around the target.",
-   "power": 1.35,
+   "power": 2.0,
    "radius": 3,
-   "range": 8.5
+   "range": 8.5,
+   "strikes": 5
   },
   "fire_arrow": {
    "name": "Fire Arrow",
@@ -525,9 +535,10 @@
    "cooldown_s": 6,
    "fx": "fire",
    "text": "The arrow bursts into flame.",
-   "power": 1.6,
+   "power": 2.3,
    "radius": 2,
-   "range": 9
+   "range": 9,
+   "strikes": 1
   },
   "swift_wind": {
    "name": "Swift Wind",
@@ -562,9 +573,10 @@
    "cooldown_s": 14,
    "fx": "rain",
    "text": "A storm of arrows.",
-   "power": 2.4,
+   "power": 3.8,
    "radius": 3.6,
-   "range": 9
+   "range": 9,
+   "strikes": 6
   },
   "twin_fang": {
    "name": "Twin Fang",
@@ -575,7 +587,8 @@
    "cooldown_s": 2.5,
    "fx": "slash",
    "text": "Both blades at once.",
-   "power": 1.65
+   "power": 2.4,
+   "strikes": 2
   },
   "shadow_step": {
    "name": "Shadow Step",
@@ -586,9 +599,10 @@
    "cooldown_s": 6,
    "fx": "leap",
    "text": "Appear beside an enemy and cut.",
-   "power": 1.6,
+   "power": 2.3,
    "radius": 1.6,
-   "range": 9
+   "range": 9,
+   "strikes": 1
   },
   "blade_storm": {
    "name": "Blade Storm",
@@ -599,8 +613,9 @@
    "cooldown_s": 7,
    "fx": "whirl",
    "text": "Cuts everyone around you.",
-   "power": 1.55,
-   "radius": 2.6
+   "power": 2.3,
+   "radius": 2.6,
+   "strikes": 4
   },
   "night_veil": {
    "name": "Night Veil",
@@ -635,7 +650,8 @@
    "cooldown_s": 14,
    "fx": "slash",
    "text": "One terrible cut.",
-   "power": 3.2
+   "power": 5.0,
+   "strikes": 1
   },
   "staff_jab": {
    "name": "Staff Jab",
@@ -646,7 +662,8 @@
    "cooldown_s": 3,
    "fx": "slash",
    "text": "A quick thrust, as far as the staff reaches.",
-   "power": 1.25
+   "power": 2.2,
+   "strikes": 3
   },
   "staff_grow": {
    "name": "Grow the Staff",
@@ -669,9 +686,10 @@
    "cooldown_s": 14,
    "fx": "whirl",
    "text": "Plant the staff, stand on its tip, and bring it down on everything below.",
-   "power": 2.6,
+   "power": 4.5,
    "radius": 4.5,
-   "warmup_s": 1.2
+   "warmup_s": 1.2,
+   "strikes": 1
   },
   "clone_call": {
    "name": "Hair Clones",
@@ -682,10 +700,11 @@
    "cooldown_s": 18,
    "fx": "aura",
    "text": "Pull a handful of hairs, blow, and two copies fight beside you.",
-   "duration_s": 9,
-   "count": 5,
-   "share": 0.065,
-   "stagger_s": 0.09
+   "duration_s": 10,
+   "count": 6,
+   "share": 0.25,
+   "stagger_s": 0.09,
+   "volley": 0.35
   },
   "sweeping_staff": {
    "name": "Sweeping Staff",
@@ -696,8 +715,9 @@
    "cooldown_s": 7,
    "fx": "whirl",
    "text": "One wide turn of the staff through everyone around you.",
-   "power": 1.4,
-   "radius": 3.2
+   "power": 2.3,
+   "radius": 3.2,
+   "strikes": 2
   },
   "heaven_pillar": {
    "name": "Heaven-Raising Pillar",
@@ -708,13 +728,14 @@
    "cooldown_s": 30,
    "fx": "star",
    "text": "The staff grows to its true height and falls, and every hair joins the blow.",
-   "power": 2.9,
+   "power": 6.0,
    "radius": 6.0,
    "warmup_s": 1.6,
-   "duration_s": 9,
+   "duration_s": 10,
    "count": 6,
-   "share": 0.08,
-   "stagger_s": 0.09
+   "share": 0.2,
+   "stagger_s": 0.09,
+   "strikes": 1
   },
   "reaping_arc": {
    "name": "Reaping Arc",
@@ -725,7 +746,7 @@
    "cooldown_s": 5,
    "fx": "whirl",
    "text": "One sweep through everything in front of you, as far as the staff reaches.",
-   "power": 0.8,
+   "power": 1.2,
    "angle": 120
   }
  },

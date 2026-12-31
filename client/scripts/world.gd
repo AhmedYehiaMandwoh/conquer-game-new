@@ -138,7 +138,7 @@ func move(data: Dictionary) -> void:
 func jump(data: Dictionary) -> void:
 	var a: Actor = actors.get(int(data.id))
 	if a:
-		a.leap(Vector2(data.from[0], data.from[1]), Vector2(data.to[0], data.to[1]), float(data.ms) / 1000.0)
+		a.leap(Vector2(data.from[0], data.from[1]), Vector2(data.to[0], data.to[1]), float(data.ms) / 1000.0, float(data.get("height", 0)))
 		Sound.play("leap", _far(a), -3.0)
 
 
@@ -167,7 +167,7 @@ func clones(data: Dictionary) -> void:
 		g.centered = false
 		g.sprite_frames = a._sprite.sprite_frames
 		g.offset = a._sprite.offset
-		g.modulate = Color(1.0, 0.86, 0.5, 0.55)
+		g.modulate = Color(1.0, 0.86, 0.5, 0.8)
 		g.set_meta("ring", COPIES[i])
 		g.position = a.position + Iso.to_screen(COPIES[i])
 		_sorted.add_child(g)
@@ -389,6 +389,22 @@ func copy(data: Dictionary) -> void:
 	to.set_health(int(data.hp))
 	to.struck()
 	float_text(to.position + Vector2(randf_range(-34, 34), -150), "-%d" % int(data.damage), Color(1.0, 0.86, 0.5), 13)
+
+
+## The rest of a run of blows: each round its own numbers, a step above the last so the eye can
+## count them, in the skill's colour.
+func strike(data: Dictionary) -> void:
+	var round := int(data.get("round", 1))
+	for h: Dictionary in data.get("hits", []):
+		var to: Actor = actors.get(int(h.id))
+		if to == null or not to.is_alive():
+			continue
+		to.set_health(int(h.hp))
+		to.struck()
+		var crit: bool = h.get("crit", false)
+		float_text(to.position + Vector2(randf_range(-30, 30), -196 + round * 7),
+			("CRIT -%d" if crit else "-%d") % int(h.damage),
+			Color("ffb347") if crit else Color("ffd76a"), 15 if not crit else 18)
 
 
 func float_text(at: Vector2, text: String, color: Color, size := 18) -> void:

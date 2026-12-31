@@ -102,7 +102,7 @@ func setup(entity: Dictionary, is_self: bool) -> void:
 			mark("coin")
 	_drawn = tile
 	if entity.get("air_ms", 0) > 0 and entity.has("path"):
-		leap(tile, Vector2(entity.path[-1][0], entity.path[-1][1]), entity.air_ms / 1000.0)
+		leap(tile, Vector2(entity.path[-1][0], entity.path[-1][1]), entity.air_ms / 1000.0, entity.get("height", 0))
 	elif entity.has("path"):
 		follow(entity.path, entity.speed, entity.get("gait", "walk"))
 	_sprite.play("idle_0")
@@ -174,11 +174,11 @@ func is_flying() -> bool:
 
 
 ## Leaps in an arc; the server already decided where it ends.
-func leap(from: Vector2, to: Vector2, seconds: float) -> void:
+func leap(from: Vector2, to: Vector2, seconds: float, high := 0.0) -> void:
 	follow([[from.x, from.y], [to.x, to.y]], maxf(0.1, from.distance_to(to)) / maxf(0.05, seconds), "jump")
 	_air = seconds
-	_air_time = seconds
-	_air_height = 46.0 + from.distance_to(to) * 13.0
+	_air_time = maxf(0.05, seconds)
+	_air_height = high if high > 0.0 else 46.0 + from.distance_to(to) * 13.0
 	_act = ""
 
 
@@ -193,7 +193,8 @@ func heading_on_screen() -> float:
 
 
 func height() -> float:
-	return _air_height * sin(PI * clampf(1.0 - _air / _air_time, 0.0, 1.0)) if _air > 0.0 else 0.0
+	var u := clampf(1.0 - _air / _air_time, 0.0, 1.0)
+	return _air_height * 4.0 * u * (1.0 - u) if _air > 0.0 else 0.0
 
 
 func is_monster() -> bool:
@@ -426,11 +427,20 @@ func _process(delta: float) -> void:
 func _show() -> void:
 	position = Iso.to_screen(tile + _error)
 	if _air > 0.0 and _sprite.sprite_frames.has_animation("jump_0"):
-		_sprite.play("jump_%d" % Iso.row(_angle))
+		# the frame follows the airtime, not the clock: the first frames are the push off the ground,
+		# the middle the top of the arc, the last the landing, however long the leap lasts
+		var row := Iso.row(_angle)
+		var name := "jump_%d" % row
+		if _sprite.animation != name:
+			_sprite.play(name)
+		var frames := _sprite.sprite_frames.get_frame_count(name)
+		_sprite.frame = mini(frames - 1, int(clampf(1.0 - _air / _air_time, 0.0, 1.0) * frames))
+		_sprite.speed_scale = 0.0
 		_shadow.animation = _sprite.animation
-		_shadow.frame = 0
+		_shadow.frame = _sprite.frame
 		return
 	if _act != "":
+		_sprite.speed_scale = 1.0
 		_shadow.animation = _sprite.animation
 		_shadow.frame = _sprite.frame
 		return

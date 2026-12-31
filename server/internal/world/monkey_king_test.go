@@ -164,7 +164,10 @@ func TestAHitTakesTheWindUpBack(t *testing.T) {
 func TestCopiesStrikeOneAfterAnother(t *testing.T) {
 	z := testZone(t, func(c *config.Game) {
 		cl := c.Content.Skills["clone_call"]
-		cl.Duration, cl.Count, cl.Share, cl.Stagger = 4.0, 6, 0.08, 0.06
+		cl.Duration, cl.Count, cl.Share, cl.Stagger, cl.Volley = 4.0, 6, 0.08, 0.06, 0 // the volley is its own test
+		jab := c.Content.Skills["staff_jab"]
+		jab.Strikes = 1 // one blow, so the copies' share is easy to read
+		c.Content.Skills["staff_jab"] = jab
 		c.Content.Skills["clone_call"] = cl
 		for k, m := range c.Monsters {
 			m.HP, m.Attack, m.Passive, m.Sight = 1_000_000, 1, true, 0
@@ -322,6 +325,120 @@ func TestTheCleaveCostsManaAndWaitsItsTurn(t *testing.T) {
 	}
 }
 
+func TestTheCopiesVolleyWhenTheyAppear(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		cl := c.Content.Skills["clone_call"]
+		cl.Duration, cl.Count, cl.Share, cl.Stagger, cl.Volley = 4.0, 6, 0.25, 0.06, 0.35
+		c.Content.Skills["clone_call"] = cl
+		for k, m := range c.Monsters {
+			m.HP, m.Attack, m.Passive, m.Sight = 1_000_000, 1, true, 0
+			c.Monsters[k] = m
+		}
+	})
+	id, spot := dummy(t, z)
+	p, out := hero(z, 1, "monkey_king", near(z, spot, 1.0))
+	armed(z, p, "pole_3")
+	z.do(func() {
+		p.Info.Level = 10
+		p.derive(z.game)
+		p.MP = p.MaxMP
+		p.target = id
+	})
+	var before int
+	z.do(func() { before = z.monsters[id].HP })
+	z.Cast(1, "clone_call", 0)
+	until(t, "the volley", func() bool { return out.count("copy") == 6 })
+	volley, swings := 0, 0
+	for _, f := range out.frames("copy") {
+		if c, ok := f.(protocol.Copy); ok {
+			if c.Target != id {
+				t.Errorf("a copy struck %d, he never touched it", c.Target)
+			}
+			volley += c.Damage
+		}
+	}
+	for _, f := range out.frames("attack") {
+		if a, ok := f.(protocol.Attack); ok && a.Target == id && a.ID == 1 {
+			swings += a.Damage
+		}
+	}
+	if volley <= 0 {
+		t.Fatal("the copies landed nothing when they appeared")
+	}
+	z.do(func() {
+		if got := z.monsters[id].hurtBy[1]; got != volley+swings {
+			t.Errorf("the volley is not all attributed to him: %d of %d", got, volley+swings)
+		}
+		if before == z.monsters[id].HP {
+			t.Error("the target never lost anything")
+		}
+	})
+}
+
+func TestASkillLandsAsARunOfBlows(t *testing.T) {
+	z := testZone(t, func(c *config.Game) {
+		c.Combat.Spread, c.Combat.CritPerAgility = 0, 0
+		s := c.Content.Skills["whirl"]
+		s.Strikes, s.Power, s.Radius, s.MP = 3, 2.1, 3.0, 10
+		c.Content.Skills["whirl"] = s
+		for k, m := range c.Monsters {
+			m.HP, m.Attack, m.Passive, m.Sight = 1_000_000, 1, true, 0
+			c.Monsters[k] = m
+		}
+	})
+	id, spot := dummy(t, z)
+	p, out := hero(z, 1, "warrior", near(z, spot, 1.0))
+	z.do(func() {
+		p.Info.Level = 10
+		p.derive(z.game)
+		p.MP = p.MaxMP
+	})
+	var before int
+	z.do(func() { before = z.monsters[id].HP })
+	z.Cast(1, "whirl", 0)
+	until(t, "the first blow", func() bool { return out.count("skill") > 0 })
+	if n := out.count("strike"); n != 0 {
+		t.Errorf("%d blows of the run landed with the first", n)
+	}
+	first, _ := out.latest("skill").(protocol.Skill)
+	until(t, "the rest of the run", func() bool { return out.count("strike") == 2 })
+	last, _ := out.latest("strike").(protocol.Strike)
+	if last.Round != 3 || last.Of != 3 {
+		t.Errorf("the last round says %d of %d", last.Round, last.Of)
+	}
+	if len(first.Hits) == 0 || len(last.Hits) == 0 {
+		t.Fatal("a round hit nothing")
+	}
+	if first.Hits[0].Damage != last.Hits[0].Damage {
+		t.Errorf("the run is uneven: %d then %d", first.Hits[0].Damage, last.Hits[0].Damage)
+	}
+	z.do(func() {
+		if got, want := before-z.monsters[id].HP, 3*first.Hits[0].Damage; got != want {
+			t.Errorf("the run took %d, want %d", got, want)
+		}
+	})
+}
+
+func TestTheJumpGoesFurtherAndHigher(t *testing.T) {
+	z := testZone(t, nil)
+	from := shipped(t).Spawn
+	p, out := hero(z, 1, "warrior", from)
+	to := stand(z, from, 4)
+	z.do(func() { p.MP = p.MaxMP })
+	z.Jump(1, to)
+	until(t, "the leap", func() bool { return out.latest("jump") != nil })
+	j, _ := out.latest("jump").(protocol.Jump)
+	d := math.Hypot(j.To[0]-j.From[0], j.To[1]-j.From[1])
+	wantMS := (0.62 + 0.04*d) * 1000
+	wantH := 130 + 12*d
+	if math.Abs(float64(j.MS)-wantMS) > 60 {
+		t.Errorf("the leap took %d ms over %.1f tiles, want about %.0f", j.MS, d, wantMS)
+	}
+	if math.Abs(j.Height-wantH) > 2 {
+		t.Errorf("the arc tops out at %.0f px, want %.0f", j.Height, wantH)
+	}
+}
+
 func TestTheCleaveHitsSofterThanTheJab(t *testing.T) {
 	z := testZone(t, func(c *config.Game) {
 		c.Combat.Spread, c.Combat.CritPerAgility = 0, 0
@@ -340,19 +457,21 @@ func TestTheCleaveHitsSofterThanTheJab(t *testing.T) {
 	})
 	z.Cast(1, "staff_jab", id)
 	until(t, "the jab", func() bool { return out.count("skill") > 0 })
-	jab, _ := out.latest("skill").(protocol.Skill)
+	first, _ := out.latest("skill").(protocol.Skill)
+	until(t, "the whole jab", func() bool { return out.count("strike") == 2 }) // a run of three blows
+	jab := 3 * first.Hits[0].Damage
 	z.do(func() {
 		p.MP, p.castAt, p.swingAt, p.target, p.ready = p.MaxMP, time.Time{}, time.Time{}, id, map[string]time.Time{}
 	})
 	z.Cast(1, "reaping_arc", 0)
 	until(t, "the arc", func() bool { return out.count("skill") == 2 })
 	arc, _ := out.latest("skill").(protocol.Skill)
-	if len(arc.Hits) == 0 || len(jab.Hits) == 0 {
+	if len(arc.Hits) == 0 || len(first.Hits) == 0 {
 		t.Fatal("nothing was hit")
 	}
-	if arc.Hits[0].Damage >= jab.Hits[0].Damage {
-		t.Errorf("the cleave hits for %d, the jab for %d: the cleave must be softer on each target",
-			arc.Hits[0].Damage, jab.Hits[0].Damage)
+	if arc.Hits[0].Damage >= jab {
+		t.Errorf("the cleave hits one target for %d, the whole jab for %d: the cleave must be softer",
+			arc.Hits[0].Damage, jab)
 	}
 }
 

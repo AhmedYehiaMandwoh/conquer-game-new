@@ -187,6 +187,9 @@ func _on_message(kind: String, data: Variant) -> void:
 		"copy":
 			if _world:
 				_world.copy(data)
+		"strike":
+			if _world:
+				_world.strike(data)
 		"mark":
 			if _world:
 				_world.mark(data)

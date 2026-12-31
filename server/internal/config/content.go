@@ -55,6 +55,8 @@ type Skill struct {
 	Share    float64 `json:"share,omitempty"`     // of the caster's blow, for each copy
 	Angle    float64 `json:"angle,omitempty"`     // degrees of a cleave's arc
 	Stagger  float64 `json:"stagger_s,omitempty"` // between two copies' blows
+	Strikes  int     `json:"strikes,omitempty"`   // blows a skill lands as, the power split over them
+	Volley   float64 `json:"volley,omitempty"`    // one blow from every copy, the moment they appear
 }
 
 type Quest struct {
