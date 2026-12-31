@@ -1153,9 +1153,15 @@ func _field() -> void:
 	check("Home goes back to normal", is_equal_approx(w().zoom, 1.0))
 	hud().windows.toggle("character")
 	await wait(0.7)
-	await move(middle)
-	await mouse(middle, true, MOUSE_BUTTON_WHEEL_UP)
-	await wait(0.4)
+	# the wheel has to be over the window itself: a wheel at the middle of the screen is over the world
+	var win: Control = hud().windows._win["character"]
+	var over := middle(win)
+	Input.warp_mouse(over)
+	await move(over)
+	await wait(0.6)
+	check("the pointer is over the window", get_viewport().gui_get_hovered_control() != null)
+	await mouse(over, true, MOUSE_BUTTON_WHEEL_UP)
+	await wait(0.5)
 	check("a wheel over a window does not zoom", is_equal_approx(w().zoom, 1.0))
 	hud().windows.toggle("character")
 	await wait(0.4)
