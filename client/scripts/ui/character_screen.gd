@@ -163,8 +163,11 @@ func _pick_side(i: int) -> void:
 func _refresh() -> void:
 	_side = [null, null]
 	if _creating:
+		var can: Array = Sprites.allowed(_kind)
 		for i in 2:
-			_side[i] = {"kind": _kind, "look": i, "index": 0, "name": ["Man", "Woman"][i]}
+			_side[i] = {"kind": _kind, "look": i, "index": 0, "name": ["Man", "Woman"][i]} if can.has(i) else null
+		if not can.has(_look):
+			_look = can[0] if not can.is_empty() else 0
 		board.get_node("About").text = ABOUT[_kind]
 	else:
 		var order := range(_list.size())

@@ -367,9 +367,14 @@ func (s *session) sendCharacters() {
 		s.internal("list characters", err)
 		return
 	}
-	msg := protocol.AuthOK{Token: s.token, Characters: []protocol.Character{}}
+	msg := protocol.AuthOK{Token: s.token, Characters: []protocol.Character{}, Looks: map[string][]int{}}
 	for _, c := range list {
 		msg.Characters = append(msg.Characters, public(c))
+	}
+	for name := range s.srv.cfg.Classes {
+		if looks := s.srv.cfg.Looks(name); len(looks) < s.srv.cfg.Appearances {
+			msg.Looks[name] = looks
+		}
 	}
 	s.Send("auth_ok", msg)
 }
@@ -386,6 +391,10 @@ func (s *session) createCharacter(m protocol.Envelope) {
 	cfg := s.srv.cfg
 	if _, ok := cfg.Classes[r.Class]; !ok || r.Appearance < 0 || r.Appearance >= cfg.Appearances {
 		s.fail("invalid", "Unknown class or appearance.")
+		return
+	}
+	if !cfg.AllowsAppearance(r.Class, r.Appearance) {
+		s.fail("invalid", "That class is not played with that appearance.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, dbTimeout)
@@ -425,6 +434,13 @@ func (s *session) enter(m protocol.Envelope) {
 		return
 	}
 	cfg := s.srv.cfg
+	if look := cfg.Appearance(c.Class, c.Appearance); look != c.Appearance {
+		// the class lost this look: the character keeps its name, class, level and gear
+		if err := s.srv.db.SetAppearance(ctx, c.ID, look); err != nil {
+			slog.Error("migrate appearance", "character", c.ID, "err", err)
+		}
+		c.Appearance = look
+	}
 	class, ok := cfg.Classes[c.Class]
 	if !ok {
 		s.internal("load character", errors.New("class missing from config: "+c.Class))

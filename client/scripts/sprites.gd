@@ -5,15 +5,26 @@ const CLASSES: Array[String] = ["warrior", "archer", "mage", "assassin", "monkey
 const LONG_REACH := 4.5  ## from this reach up the staff is drawn at its grown length
 
 static var _cache := {}
+static var looks := {}  ## class -> the appearances it may be played with, when not both
 
 
 static func read_json(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
+## The appearances a class may be played with, as the server listed them.
+static func allowed(kind: String) -> Array:
+	return looks.get(kind, [0, 1])
+
+
 ## Even appearances are men, odd ones are women. A staff that has grown is a different drawing.
 static func model(kind: String, appearance: int, helm := false, reach := 0.0) -> String:
-	var name := "%s_%s%s" % [kind if kind in CLASSES else CLASSES[0], "f" if appearance % 2 else "m", "_helm" if helm and kind == "warrior" else ""]
+	var k: String = kind if kind in CLASSES else CLASSES[0]
+	var look := appearance
+	var can := allowed(k)
+	if not can.is_empty() and not can.has(look):
+		look = can[0]  # a look the class no longer has never resolves to a drawing
+	var name := "%s_%s%s" % [k, "f" if look % 2 else "m", "_helm" if helm and k == "warrior" else ""]
 	if kind == "monkey_king" and reach >= LONG_REACH:
 		name += "_long"
 	return name
@@ -127,12 +138,17 @@ static func character(name: String) -> SpriteFrames:
 	if _cache.has(name):
 		return _cache[name].frames
 	if not ResourceLoader.exists("res://assets/characters/%s.json" % name):
-		# a class whose art has not landed yet plays as the first class that has it
+		# no manifest: a grown staff falls back to the plain drawing, a class without art
+		# to the first class that has one, so a missing manifest never stops the game
+		var plain := name.trim_suffix("_long")
+		if plain != name and ResourceLoader.exists("res://assets/characters/%s.json" % plain):
+			push_warning("no manifest for %s, showing %s" % [name, plain])
+			return character(plain)
 		var fallback := model(CLASSES[0], 0)
 		if fallback == name:
-			push_error("no art for %s" % name)
+			push_error("no manifest for %s and nothing to fall back to" % name)
 			return SpriteFrames.new()
-		push_warning("no art for %s, showing %s" % [name, fallback])
+		push_error("no manifest for %s, showing %s" % [name, fallback])
 		return character(fallback)
 	var meta := read_json("res://assets/characters/%s.json" % name)
 	var path := "res://assets/characters/%s.webp" % name
@@ -147,7 +163,7 @@ static func character(name: String) -> SpriteFrames:
 		# the json's frames here made a mismatch silently change how long the animation lasts.
 		var count: int = (a.cells[0] as Array).size() if a.get("cells") and not a.cells.is_empty() else int(a.frames)
 		if int(a.frames) != count:
-			push_warning("%s %s: %d frames in the atlas, %d in the json" % [name, kind, count, a.frames])
+			push_error("%s %s: %d frames in the atlas, %d in its manifest" % [name, kind, count, a.frames])
 		var speed: float = float(count) / float(a.seconds) if float(a.get("seconds", 0.0)) > 0.0 else 1.0
 		for dir in 8:
 			var anim := "%s_%d" % [kind, dir]

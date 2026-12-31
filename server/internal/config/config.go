@@ -44,6 +44,9 @@ type Class struct {
 	Attributes Attributes `json:"attributes"`
 	LevelHP    int        `json:"level_hp"`
 	LevelMP    int        `json:"level_mp"`
+	// Appearances lists the looks this class may be played with; empty means all of them.
+	// 0 is the man and 1 the woman.
+	Appearances []int `json:"appearances"`
 }
 
 type Combat struct {
@@ -156,6 +159,40 @@ func Load(path string) (*Game, error) {
 		return nil, err
 	}
 	return &g, g.loadContent(filepath.Join(filepath.Dir(path), "content.json"))
+}
+
+// Looks is every appearance a class may be played with, in order.
+func (g *Game) Looks(class string) (out []int) {
+	if c, ok := g.Classes[class]; ok && len(c.Appearances) > 0 {
+		return append(out, c.Appearances...)
+	}
+	for i := range g.Appearances {
+		out = append(out, i)
+	}
+	return out
+}
+
+// AllowsAppearance reports whether a class may be played with this look.
+func (g *Game) AllowsAppearance(class string, appearance int) bool {
+	for _, a := range g.Looks(class) {
+		if a == appearance {
+			return true
+		}
+	}
+	return false
+}
+
+// Appearance turns a stored look into one the class still allows: a character that was
+// made with a look that has left the game keeps its class, level and belongings and
+// comes back as the first look the class has.
+func (g *Game) Appearance(class string, appearance int) int {
+	if g.AllowsAppearance(class, appearance) {
+		return appearance
+	}
+	if looks := g.Looks(class); len(looks) > 0 {
+		return looks[0]
+	}
+	return appearance
 }
 
 func (g *Game) validate() error {

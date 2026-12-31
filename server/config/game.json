@@ -97,7 +97,10 @@
     "spirit": 2
    },
    "level_hp": 10,
-   "level_mp": 5
+   "level_mp": 5,
+   "appearances": [
+    1
+   ]
   },
   "monkey_king": {
    "hp": 105,

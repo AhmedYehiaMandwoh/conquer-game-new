@@ -122,6 +122,8 @@ type (
 	AuthOK struct {
 		Token      string      `json:"token"`
 		Characters []Character `json:"characters"`
+		// Looks names the appearances a class may be played with, when it is not all of them.
+		Looks map[string][]int `json:"looks,omitempty"`
 	}
 	Point  [2]float64
 	Entity struct {

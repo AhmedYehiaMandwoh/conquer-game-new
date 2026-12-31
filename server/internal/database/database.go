@@ -207,6 +207,12 @@ func (db *DB) CreateCharacter(ctx context.Context, accountID int64, c Character,
 }
 
 // SaveCharacter stores progress and position. It ignores snapshots older than the one already stored.
+// SetAppearance stores the look a character is played with, after a class lost one of them.
+func (db *DB) SetAppearance(ctx context.Context, id int64, appearance int) error {
+	_, err := db.pool.Exec(ctx, `UPDATE characters SET appearance = $2 WHERE id = $1`, id, appearance)
+	return err
+}
+
 func (db *DB) SaveCharacter(ctx context.Context, c Character, at time.Time) error {
 	_, err := db.pool.Exec(ctx, `UPDATE characters SET map_id = $2, x = $3, y = $4, level = $5, xp = $6, points = $7,
 		strength = $8, agility = $9, vitality = $10, spirit = $11, hp = $12, mp = $13, gold = $15, state = coalesce($16, state), saved_at = $14
