@@ -12,18 +12,18 @@
  "rewards_s": 30,
  "failed_s": 4,
  "scaling": {
-  "level_hp": 0.28,
+  "level_hp": 0.3,
   "level_attack": 0.18,
   "level_defense": 0.22,
   "party_count": 0.6,
   "party_hp": 0.25,
   "party_attack": 0.08,
-  "party_boss": 0.85,
+  "party_boss": 1.0,
   "class_hp": {
-   "warrior": 1.0,
+   "warrior": 0.9,
    "mage": 1.05,
    "archer": 1.12,
-   "assassin": 1.5
+   "assassin": 1.4
   }
  },
  "stages": [
@@ -96,7 +96,7 @@
   "boar": {
    "look": "thorn_boar",
    "name": "Court Boar",
-   "hp": 125,
+   "hp": 135,
    "attack": 7.5,
    "defense": 4,
    "move_speed": 3.6,
@@ -106,7 +106,7 @@
   "wolf": {
    "look": "grey_wolf",
    "name": "Court Wolf",
-   "hp": 165,
+   "hp": 190,
    "attack": 8,
    "defense": 6,
    "move_speed": 4.6,
@@ -128,7 +128,7 @@
   "scorpion": {
    "look": "sand_scorpion",
    "name": "Court Scorpion",
-   "hp": 230,
+   "hp": 270,
    "attack": 8,
    "defense": 7,
    "move_speed": 3.4,
@@ -149,7 +149,7 @@
   "tiger": {
    "look": "ember_tiger",
    "name": "Court Tiger",
-   "hp": 330,
+   "hp": 380,
    "attack": 9,
    "defense": 8,
    "move_speed": 4.8,
@@ -182,7 +182,7 @@
    "look": "dusk_bear",
    "name": "Warden Beast",
    "boss": true,
-   "hp": 1900,
+   "hp": 2200,
    "attack": 9.6,
    "defense": 9,
    "move_speed": 4.0,
