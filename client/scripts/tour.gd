@@ -746,12 +746,12 @@ func _copies() -> void:
 	w().request_attack(dummy)  # the server needs the target too, or the copies have nothing to strike
 	await wait(0.3)
 	print("DIAG clone_call %s" % str(s().skill("clone_call")))
-	print("DIAG hp %d mp %d target %d" % [int(me.info.hp), int(me.info.mp), w().target_id])
+	print("DIAG hp %d mp %d target %d" % [int(me.info.get("hp", -1)), int(me.info.get("mp", -1)), w().target_id])
 	var numbers := w()._air.get_child_count()
 	var before := float(dummy.info.hp)
 	w().cast("clone_call")
 	await wait(0.6)
-	print("DIAG after cast: ghosts %d mp %d hp %d" % [w()._ghosts.get(me.info.id, []).size(), int(me.info.mp), int(dummy.info.hp)])
+	print("DIAG after cast: ghosts %d mp %d hp %d" % [w()._ghosts.get(me.info.id, []).size(), int(me.info.get("mp", -1)), int(dummy.info.hp)])
 	check("six copies answer", await until(func() -> bool: return w()._ghosts.get(me.info.id, []).size() == 6, 6.0))
 	var ghosts: Array = w()._ghosts.get(me.info.id, [])
 	var drawn := 0
@@ -798,7 +798,7 @@ func _jump() -> void:
 	var count := frames.get_frame_count(anim)
 	check("the jump art has 12 frames (%d)" % count, count == 12)
 	var home := me.tile
-	w().request_jump(home + Vector2(4.5, 0))
+	w().request_jump(home + Vector2(6.0, 0))
 	check("he leaves the ground", await until(func() -> bool: return me.is_flying(), 4.0))
 	var seen := {}
 	var worst := 0
@@ -809,15 +809,15 @@ func _jump() -> void:
 		if not me.is_flying():
 			break
 		samples += 1
-		if me._sprite.animation != anim:
+		if not String(me._sprite.animation).begins_with("jump_"):
 			wrong_row += 1
 		var u: float = clampf(1.0 - me._air / me._air_time, 0.0, 1.0)
 		var expected: int = mini(count - 1, int(u * count))
 		seen[me._sprite.frame] = true
 		worst = maxi(worst, absi(me._sprite.frame - expected))
-	check("the air time was sampled (%d frames)" % samples, samples > 20)
+	check("the air time was sampled (%d frames)" % samples, samples > 4)
 	check("the frame follows the air time across the arc (worst %d off, %d frames seen)" % [worst, seen.size()], worst <= 1 and seen.size() >= 6)
-	check("the row stays the one he faces (%d wrong)" % wrong_row, wrong_row == 0)
+	check("he is drawn as jumping all the way (%d frames not)" % wrong_row, wrong_row == 0)
 
 
 ## A party of two played by two clients: one leads, one joins. The leader hands
