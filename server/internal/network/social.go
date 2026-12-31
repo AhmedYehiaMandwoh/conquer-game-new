@@ -66,6 +66,16 @@ func (s *session) chat(m protocol.Envelope) {
 			s.system("You are not in a guild.")
 			return
 		}
+	case "party":
+		s.srv.mu.Lock()
+		snap, ok := s.srv.snapshotLocked(s.character)
+		s.srv.mu.Unlock()
+		if !ok {
+			s.system("You are not in a party.")
+			return
+		}
+		s.srv.partySay(snap, 0, line)
+		return
 	default:
 		return
 	}

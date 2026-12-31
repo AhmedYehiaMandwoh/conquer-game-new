@@ -32,7 +32,15 @@ type Server struct {
 	playing  map[int64]*session // by character, while in the world
 	invites  map[int64]invite   // guild invitations by invited character
 	wg       sync.WaitGroup
-	trials   *trial.Hall // nil without trials
+
+	// parties live only while their members do, so they are kept here and not
+	// in PostgreSQL
+	parties      map[string]*party
+	partyOf      map[int64]*party
+	partyInvites map[int64]partyInvite // by invited character
+	lastParty    int
+	partyRules   config.Party
+	trials       *trial.Hall // nil without trials
 }
 
 func New(ctx context.Context, cfg *config.Game, db *database.DB, zones map[string]*world.Zone) (*Server, error) {
@@ -40,6 +48,7 @@ func New(ctx context.Context, cfg *config.Game, db *database.DB, zones map[strin
 		return nil, fmt.Errorf("start map %q does not exist", cfg.StartMap)
 	}
 	return &Server{cfg: cfg, db: db, zones: zones, ctx: ctx, accounts: map[int64]*session{}, playing: map[int64]*session{}, invites: map[int64]invite{},
+		parties: map[string]*party{}, partyOf: map[int64]*party{}, partyInvites: map[int64]partyInvite{}, partyRules: cfg.Party,
 		auth: newIPLimiter(cfg.Limits.AuthPerMinute, cfg.Limits.AuthBurst)}, nil
 }
 

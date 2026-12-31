@@ -179,7 +179,7 @@ func (s *session) handle(m protocol.Envelope) {
 		}
 		s.kick("logout", "Signed out.")
 	case "move", "run", "jump", "attack", "cast", "revive", "spend", "talk", "pickup", "use", "discard", "unequip", "swap",
-		"buy", "sell", "temper", "quest_accept", "quest_finish", "chat", "guild", "trial":
+		"buy", "sell", "temper", "quest_accept", "quest_finish", "chat", "guild", "party", "trial":
 		if s.here() == nil {
 			s.fail("state", "Not in the world.")
 			return
@@ -271,6 +271,8 @@ func (s *session) play(m protocol.Envelope) {
 		s.chat(m)
 	case "guild":
 		s.guild(m)
+	case "party":
+		s.partyCommand(m)
 	}
 }
 
@@ -465,7 +467,9 @@ func (s *session) leave() {
 	s.srv.mu.Lock()
 	delete(s.srv.playing, s.character)
 	delete(s.srv.invites, s.character)
+	delete(s.srv.partyInvites, s.character)
 	s.srv.mu.Unlock()
+	s.leaveParty(true) // a party outlives the player who left it
 	s.place.Lock()
 	snap, ok := s.zone.Leave(s.character)
 	s.zone = nil
