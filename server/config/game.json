@@ -1,94 +1,325 @@
 {
-  "tick_ms": 50,
-  "autosave_seconds": 30,
-  "session_hours": 72,
-  "max_characters": 4,
-  "start_map": "twin_city",
-  "appearances": 2,
-  "limits": {
-    "messages_per_second": 20,
-    "message_burst": 40,
-    "auth_per_minute": 12,
-    "auth_burst": 8,
-    "max_connections": 500
+ "tick_ms": 50,
+ "autosave_seconds": 30,
+ "session_hours": 72,
+ "max_characters": 4,
+ "start_map": "twin_city",
+ "appearances": 2,
+ "limits": {
+  "messages_per_second": 20,
+  "message_burst": 40,
+  "auth_per_minute": 12,
+  "auth_burst": 8,
+  "max_connections": 500
+ },
+ "classes": {
+  "warrior": {
+   "hp": 120,
+   "mp": 30,
+   "move_speed": 5.0,
+   "attack": 14,
+   "defense": 10,
+   "range": 1.9,
+   "attack_ms": 900,
+   "power": "strength",
+   "attributes": {
+    "strength": 12,
+    "agility": 6,
+    "vitality": 12,
+    "spirit": 2
+   },
+   "level_hp": 14,
+   "level_mp": 3
   },
-  "classes": {
-    "warrior": {
-      "hp": 120,
-      "mp": 30,
-      "move_speed": 5.0,
-      "attack": 14,
-      "defense": 10,
-      "range": 1.9,
-      "attack_ms": 900,
-      "power": "strength",
-      "attributes": {"strength": 12, "agility": 6, "vitality": 12, "spirit": 2},
-      "level_hp": 14,
-      "level_mp": 3
-    },
-    "archer": {
-      "hp": 90,
-      "mp": 40,
-      "move_speed": 5.4,
-      "attack": 12,
-      "defense": 6,
-      "range": 7.0,
-      "attack_ms": 1000,
-      "power": "agility",
-      "attributes": {"strength": 6, "agility": 14, "vitality": 8, "spirit": 4},
-      "level_hp": 9,
-      "level_mp": 4
-    },
-    "mage": {
-      "hp": 70,
-      "mp": 100,
-      "move_speed": 5.0,
-      "attack": 15,
-      "defense": 4,
-      "range": 6.5,
-      "attack_ms": 1200,
-      "power": "spirit",
-      "attributes": {"strength": 3, "agility": 6, "vitality": 7, "spirit": 16},
-      "level_hp": 7,
-      "level_mp": 10
-    },
-    "assassin": {
-      "hp": 90,
-      "mp": 50,
-      "move_speed": 5.6,
-      "attack": 12,
-      "defense": 6,
-      "range": 1.7,
-      "attack_ms": 650,
-      "power": "agility",
-      "attributes": {"strength": 8, "agility": 14, "vitality": 8, "spirit": 2},
-      "level_hp": 10,
-      "level_mp": 5
-    }
+  "archer": {
+   "hp": 90,
+   "mp": 40,
+   "move_speed": 5.4,
+   "attack": 12,
+   "defense": 6,
+   "range": 7.0,
+   "attack_ms": 1000,
+   "power": "agility",
+   "attributes": {
+    "strength": 6,
+    "agility": 14,
+    "vitality": 8,
+    "spirit": 4
+   },
+   "level_hp": 9,
+   "level_mp": 4
   },
-  "combat": {
-    "hp_per_vitality": 6,
-    "mp_per_spirit": 4,
-    "attack_per_power": 1.6,
-    "defense_per_vitality": 0.6,
-    "defense_per_agility": 0.4,
-    "crit_per_agility": 0.005,
-    "crit_max": 0.4,
-    "crit_multiplier": 1.7,
-    "spread": 0.15,
-    "points_per_level": 4,
-    "level_attack": 2,
-    "xp_base": 70,
-    "xp_power": 1.6,
-    "max_level": 60,
-    "regen_delay_s": 5,
-    "regen_percent": 4,
-    "revive_delay_s": 3,
-    "corpse_s": 4
+  "mage": {
+   "hp": 70,
+   "mp": 100,
+   "move_speed": 5.0,
+   "attack": 15,
+   "defense": 4,
+   "range": 6.5,
+   "attack_ms": 1200,
+   "power": "spirit",
+   "attributes": {
+    "strength": 3,
+    "agility": 6,
+    "vitality": 7,
+    "spirit": 16
+   },
+   "level_hp": 7,
+   "level_mp": 10
   },
-  "monsters": {
-    "reed_bandit": {"name": "Reed Bandit", "level": 1, "hp": 70, "attack": 12, "defense": 4, "move_speed": 3.4, "range": 1.7, "attack_ms": 1400, "sight": 0, "leash": 14, "xp": 22, "respawn_s": 12},
-    "moss_ogre": {"name": "Moss Ogre", "level": 4, "hp": 220, "attack": 26, "defense": 12, "move_speed": 3.0, "range": 2.2, "attack_ms": 1900, "sight": 5, "leash": 15, "xp": 75, "respawn_s": 20},
-    "ashen_captain": {"name": "Ashen Captain", "level": 8, "hp": 620, "attack": 44, "defense": 24, "move_speed": 4.2, "range": 2.0, "attack_ms": 1200, "sight": 7, "leash": 18, "xp": 320, "respawn_s": 60}
+  "assassin": {
+   "hp": 90,
+   "mp": 50,
+   "move_speed": 5.6,
+   "attack": 12,
+   "defense": 6,
+   "range": 1.7,
+   "attack_ms": 650,
+   "power": "agility",
+   "attributes": {
+    "strength": 8,
+    "agility": 14,
+    "vitality": 8,
+    "spirit": 2
+   },
+   "level_hp": 10,
+   "level_mp": 5
   }
+ },
+ "combat": {
+  "hp_per_vitality": 6,
+  "mp_per_spirit": 4,
+  "attack_per_power": 1.6,
+  "defense_per_vitality": 0.6,
+  "defense_per_agility": 0.4,
+  "crit_per_agility": 0.005,
+  "crit_max": 0.4,
+  "crit_multiplier": 1.7,
+  "spread": 0.15,
+  "points_per_level": 4,
+  "level_attack": 2,
+  "xp_base": 70,
+  "xp_power": 1.6,
+  "max_level": 60,
+  "regen_delay_s": 5,
+  "regen_percent": 4,
+  "revive_delay_s": 3,
+  "corpse_s": 4,
+  "jump_range": 11,
+  "jump_speed": 17,
+  "jump_cooldown_s": 0.45,
+  "loot_owner_s": 12,
+  "loot_stay_s": 60,
+  "sell_percent": 30,
+  "potion_cooldown_s": 1.5,
+  "guild_cost": 500,
+  "guild_level": 5
+ },
+ "monsters": {
+  "training_dummy": {
+   "name": "Training Dummy",
+   "level": 3,
+   "hp": 400,
+   "attack": 1,
+   "defense": 4,
+   "move_speed": 1,
+   "range": 1,
+   "attack_ms": 1000,
+   "sight": 0,
+   "leash": 5,
+   "xp": 12,
+   "respawn_s": 6,
+   "gold": [
+    0,
+    0
+   ],
+   "loot": [],
+   "passive": true
+  },
+  "thorn_boar": {
+   "name": "Thorn Boar",
+   "level": 1,
+   "hp": 70,
+   "attack": 12,
+   "defense": 4,
+   "move_speed": 3.4,
+   "range": 1.8,
+   "attack_ms": 1400,
+   "sight": 0,
+   "leash": 14,
+   "xp": 22,
+   "respawn_s": 12,
+   "gold": [
+    3,
+    9
+   ],
+   "loot": [
+    [
+     "potion_hp",
+     0.16
+    ],
+    [
+     "potion_mp",
+     0.1
+    ],
+    [
+     "ring_bone",
+     0.03
+    ],
+    [
+     "boots_hide",
+     0.04
+    ]
+   ]
+  },
+  "grey_wolf": {
+   "name": "Grey Wolf",
+   "level": 3,
+   "hp": 150,
+   "attack": 20,
+   "defense": 8,
+   "move_speed": 4.6,
+   "range": 1.9,
+   "attack_ms": 1300,
+   "sight": 5,
+   "leash": 15,
+   "xp": 55,
+   "respawn_s": 16,
+   "gold": [
+    7,
+    16
+   ],
+   "loot": [
+    [
+     "potion_hp",
+     0.16
+    ],
+    [
+     "potion_mp",
+     0.1
+    ],
+    [
+     "necklace_fang",
+     0.05
+    ],
+    [
+     "armor_padded",
+     0.03
+    ]
+   ]
+  },
+  "sand_scorpion": {
+   "name": "Sand Scorpion",
+   "level": 5,
+   "hp": 270,
+   "attack": 30,
+   "defense": 16,
+   "move_speed": 3.8,
+   "range": 2.1,
+   "attack_ms": 1500,
+   "sight": 5,
+   "leash": 15,
+   "xp": 95,
+   "respawn_s": 20,
+   "gold": [
+    12,
+    26
+   ],
+   "loot": [
+    [
+     "potion_hp",
+     0.16
+    ],
+    [
+     "potion_mp",
+     0.1
+    ],
+    [
+     "ring_jade",
+     0.04
+    ],
+    [
+     "helmet_iron",
+     0.04
+    ]
+   ]
+  },
+  "ember_tiger": {
+   "name": "Ember Tiger",
+   "level": 7,
+   "hp": 430,
+   "attack": 42,
+   "defense": 20,
+   "move_speed": 5.2,
+   "range": 2.2,
+   "attack_ms": 1250,
+   "sight": 6,
+   "leash": 17,
+   "xp": 160,
+   "respawn_s": 26,
+   "gold": [
+    20,
+    42
+   ],
+   "loot": [
+    [
+     "potion_hp",
+     0.16
+    ],
+    [
+     "potion_mp",
+     0.1
+    ],
+    [
+     "necklace_jade",
+     0.04
+    ],
+    [
+     "armor_scale",
+     0.04
+    ]
+   ]
+  },
+  "dusk_bear": {
+   "name": "Dusk Bear",
+   "level": 10,
+   "hp": 1500,
+   "attack": 60,
+   "defense": 30,
+   "move_speed": 4.4,
+   "range": 2.6,
+   "attack_ms": 1600,
+   "sight": 7,
+   "leash": 18,
+   "xp": 900,
+   "respawn_s": 90,
+   "gold": [
+    150,
+    260
+   ],
+   "loot": [
+    [
+     "potion_hp",
+     1
+    ],
+    [
+     "potion_mp",
+     1
+    ],
+    [
+     "helmet_plumed",
+     0.3
+    ],
+    [
+     "armor_scale",
+     0.25
+    ],
+    [
+     "ring_ember",
+     0.25
+    ]
+   ],
+   "boss": true
+  }
+ }
 }

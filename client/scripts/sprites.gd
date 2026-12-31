@@ -1,8 +1,7 @@
 class_name Sprites
 ## Builds and caches SpriteFrames from the rendered character atlases.
 
-## Classes that already have finished models. The others follow in the same style.
-const CLASSES: Array[String] = ["warrior", "mage"]
+const CLASSES: Array[String] = ["warrior", "archer", "mage", "assassin"]
 
 static var _cache := {}
 
@@ -12,8 +11,66 @@ static func read_json(path: String) -> Dictionary:
 
 
 ## Even appearances are men, odd ones are women.
-static func model(kind: String, appearance: int) -> String:
-	return "%s_%s" % [kind if kind in CLASSES else CLASSES[0], "f" if appearance % 2 else "m"]
+static func model(kind: String, appearance: int, helm := false) -> String:
+	return "%s_%s%s" % [kind if kind in CLASSES else CLASSES[0], "f" if appearance % 2 else "m", "_helm" if helm and kind == "warrior" else ""]
+
+
+## A round picture of someone, cut from their standing sprite.
+static func portrait(name: String, size: float) -> TextureRect:
+	character(name)
+	var rect := TextureRect.new()
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.custom_minimum_size = Vector2.ONE * size
+	rect.size = Vector2.ONE * size
+	rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	rect.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var look := ShaderMaterial.new()
+	look.shader = preload("res://assets/shaders/portrait.gdshader")
+	rect.material = look
+	var face := "res://assets/ui/face_%s.png" % name.trim_suffix("_helm")
+	if ResourceLoader.exists(face):
+		rect.texture = load(face)
+		return rect
+	var frame: AtlasTexture = _cache[name].frames.get_frame_texture("idle_1" if tall(name) > 0 else "idle_0", 0)
+	rect.texture = frame.atlas
+	var sheet := frame.atlas.get_size()
+	var top := frame.region
+	var side := top.size.y * 0.34 if tall(name) == 0 and name != "training_dummy" else maxf(top.size.x, top.size.y)
+	var corner := Vector2(top.position.x + (top.size.x - side) / 2.0, top.position.y - side * 0.08 if tall(name) == 0 else top.get_center().y - side / 2.0)
+	look.set_shader_parameter("region", Vector4(corner.x / sheet.x, corner.y / sheet.y, side / sheet.x, side / sheet.y))
+	look.set_shader_parameter("cell", Vector4(top.position.x / sheet.x, top.position.y / sheet.y, top.size.x / sheet.x, top.size.y / sheet.y))
+	return rect
+
+
+## Height of a beast's back in metres; 0 for people.
+static func tall(name: String) -> float:
+	character(name)
+	return _cache[name].tall
+
+
+static func _hits(meta: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in meta.anims:
+		out[k] = meta.anims[k].get("hit", 0.45)
+	return out
+
+
+## Part of an attack that passes before the blow lands.
+static func hit(name: String, anim: String) -> float:
+	return _cache[name].hits.get(anim, 0.45)
+
+
+static func half(name: String) -> float:
+	character(name)
+	return _cache[name].half
+
+
+## Where the weapon is in one picture: a list of [root x, y, tip x, y].
+static func edges(name: String, anim: String, frame: int) -> Array:
+	var all: Dictionary = _cache[name].edges
+	var list: Array = all.get(anim, [])
+	return list[frame] if frame < list.size() else []
 
 
 static func scale_of(name: String) -> float:
@@ -27,11 +84,35 @@ static func anchor(name: String) -> Vector2:
 	return Vector2(a[0], a[1])
 
 
+static var _queue: Array[String] = []
+
+
+## Reads every kind of player in the background, one per call when it is ready, so that
+## someone new walking into view does not freeze the picture. Call it once per frame.
+static func warm(start := false) -> void:
+	if start:
+		_queue.clear()
+		for c in CLASSES:
+			for look in 2:
+				for helm in [false, true]:
+					var m := model(c, look, helm)
+					if not _cache.has(m) and m not in _queue:
+						_queue.append(m)
+	if _queue.is_empty():
+		return
+	var path := "res://assets/characters/%s.webp" % _queue[0]
+	match ResourceLoader.load_threaded_get_status(path):
+		ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_request(path)
+		ResourceLoader.THREAD_LOAD_LOADED, ResourceLoader.THREAD_LOAD_FAILED: character(_queue.pop_front())
+
+
 static func character(name: String) -> SpriteFrames:
 	if _cache.has(name):
 		return _cache[name].frames
 	var meta := read_json("res://assets/characters/%s.json" % name)
-	var sheet: Texture2D = load("res://assets/characters/%s.webp" % name)
+	var path := "res://assets/characters/%s.webp" % name
+	var reading := ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	var sheet: Texture2D = ResourceLoader.load_threaded_get(path) if reading else load(path)
 	var size := Vector2(meta.size, meta.size)
 	var frames := SpriteFrames.new()
 	frames.remove_animation(&"default")
@@ -49,5 +130,5 @@ static func character(name: String) -> SpriteFrames:
 				tex.region = Rect2(c[0], c[1], c[2], c[3])
 				tex.margin = Rect2(Vector2(c[4], c[5]), size - Vector2(c[2], c[3]))
 				frames.add_frame(anim, tex)
-	_cache[name] = {"frames": frames, "anchor": meta.anchor, "scale": meta.scale if meta.has("scale") else 1.0}
+	_cache[name] = {"frames": frames, "anchor": meta.anchor, "scale": meta.get("scale", 1.0), "tall": meta.get("tall", 0.0), "half": meta.get("half", 46.0), "edges": meta.get("edges", {}), "hits": _hits(meta)}
 	return frames

@@ -44,6 +44,7 @@ type Map struct {
 	spawns []Spawn
 
 	blocked []bool
+	reach   []bool // open tiles connected to the spawn point
 }
 
 // Spawn keeps Count monsters of one kind alive around a point.
@@ -126,7 +127,31 @@ func (m *Map) build(defs map[string]objectDef) error {
 	if !m.Walkable(m.Spawn.X, m.Spawn.Y) {
 		return fmt.Errorf("spawn point is blocked")
 	}
+	m.flood()
 	return nil
+}
+
+func (m *Map) flood() {
+	m.reach = make([]bool, len(m.blocked))
+	todo := [][2]int{{int(m.Spawn.X), int(m.Spawn.Y)}}
+	m.reach[todo[0][1]*m.Width+todo[0][0]] = true
+	for len(todo) > 0 {
+		c := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		for _, s := range steps[:4] {
+			x, y := c[0]+s[0], c[1]+s[1]
+			if m.open(x, y) && !m.reach[y*m.Width+x] {
+				m.reach[y*m.Width+x] = true
+				todo = append(todo, [2]int{x, y})
+			}
+		}
+	}
+}
+
+// Landable reports whether a jump may end at a point without trapping the jumper.
+func (m *Map) Landable(p Vec) bool {
+	x, y := int(math.Floor(p.X)), int(math.Floor(p.Y))
+	return m.inside(x, y) && m.reach[y*m.Width+x]
 }
 
 func (m *Map) inside(x, y int) bool { return x >= 0 && y >= 0 && x < m.Width && y < m.Height }

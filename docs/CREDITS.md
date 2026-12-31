@@ -7,6 +7,11 @@ Everything below is CC0 (public domain dedication); attribution is a courtesy.
 | Human bodies, skins, hair, base clothing | MakeHuman community asset packs, CC0 packs only: https://static.makehumancommunity.org/assets/assetpacks.html |
 | Movement and combat clips | Quaternius, Universal Animation Library 1 and 2: https://opengameart.org/content/universal-animation-library, https://opengameart.org/content/universal-animation-library-2 |
 | Stone, wood and grass photo textures | Poly Haven: https://polyhaven.com/textures |
+| Beasts (reshaped, recoloured and re-lit) | OpenGameArt, CC0: https://opengameart.org/content/wolf-1, https://opengameart.org/content/tiger, https://opengameart.org/content/boar, https://opengameart.org/content/alien-bug-animated, https://opengameart.org/content/white-bear-low-poly |
+| Music and birdsong | OpenGameArt, CC0: https://opengameart.org/content/asianoriental1, https://opengameart.org/content/asianoriental2, https://opengameart.org/content/battle-theme-a, https://opengameart.org/content/park-ambiences |
+| Sound effects | OpenGameArt, CC0: https://opengameart.org/content/rpg-sound-pack, https://opengameart.org/content/80-cc0-rpg-sfx, https://opengameart.org/content/80-cc0-creature-sfx, https://opengameart.org/content/100-cc0-sfx, https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud, https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes |
+
+The sign-in picture (`docs/concept/login.jpg`, cut up by `tools/ui/login.py`) and the interface concept were supplied by the project owner; confirm the rights to them before a public release.
 
 Tools: Blender with the MPFB add-on (neither is shipped with the game), Godot Engine (MIT).
 

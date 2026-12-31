@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Twin Realms"
-config/version="0.2.0"
+config/version="0.3.0"
 run/main_scene="res://scenes/main.tscn"
 run/max_fps=144
 config/features=PackedStringArray("4.8", "GL Compatibility")
@@ -14,6 +14,7 @@ config/icon="res://assets/ui/icon.png"
 [autoload]
 
 Net="*res://scripts/net.gd"
+Sound="*res://scripts/sound.gd"
 
 [display]
 

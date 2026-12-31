@@ -1,141 +1,207 @@
 class_name CharacterScreen
-extends Control
-## Pick a character or create one, with a live preview.
+extends Stage
+## Pick a character or create one. The heroes stand in the square and can be clicked.
 
 signal chosen(id: int)
 signal created(name: String, kind: String, appearance: int)
 signal signed_out
 
 const ABOUT := {
-	"warrior": "Heavy armour, with a glaive or a longsword.",
+	"warrior": "Heavy armour and a burning glaive, or a longsword.",
 	"archer": "Quick on their feet and deadly from afar.",
 	"mage": "Commands powerful magic. Fragile, with deep mana.",
 	"assassin": "Twin blades and the fastest stride in the realm.",
 }
+const LEFT := 816.0
+const WIDE := 414.0
 
 var _list: Array = []
 var _creating := false
 var _selected := 0
 var _kind := "warrior"
 var _look := 0
-var _spin := 0.0
-var _body: VBoxContainer
-var _preview: AnimatedSprite2D
+var _typed := ""
 var _status: Label
+var _side: Array = [null, null]  ## who stands left and right: {"kind", "look", "index"} or null
+var _heroes: Array[Control] = []
+var _names: Array[Button] = []
+var _rows: Array[Control] = []
+var _y := 0.0
 
 
 func show_characters(list: Array) -> void:
+	if list.size() != _list.size():
+		_typed = ""
 	_list = list
 	_creating = list.is_empty()
 	_selected = maxi(0, list.size() - 1)
 	_rebuild()
 
 
-func show_status(text: String) -> void:
+func show_status(text_: String) -> void:
 	if _status:
-		_status.text = text
+		_status.text = text_
 
 
 func _rebuild() -> void:
 	for c in get_children():
+		remove_child(c)
 		c.queue_free()
-	_body = UiSkin.dialog(self, 860)
-	var title := UiSkin.label("Create a character" if _creating else "Choose a character", 18, Color("ffd97a"))
+	for d in resized.get_connections():
+		resized.disconnect(d.callable)
+	board = Control.new()
+	_wind = Control.new()
+	_petals.clear()
+	_heroes.clear()
+	build("square.jpg")
+	var behind := Control.new()  # heroes stand behind the panel
+	behind.name = "Heroes"
+	behind.mouse_filter = MOUSE_FILTER_IGNORE
+	put(behind, Rect2(Vector2.ZERO, size_in))
+	put(UiSkin.picture(Stage.art("panel.png"), part("panel").size), part("panel"))
+	_names.clear()
+	for i in 2:
+		var b := Stage.button("", "red", _pick_side.bind(i))
+		put(b, Rect2(505 if i == 0 else 1275, 1012, 330, 49))
+		_names.append(b)
+	_y = 396.0
+	var title := Stage.text("Create a Character" if _creating else "Choose a Character", 22, Color("ffd98a"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(title)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 28)
-	_body.add_child(row)
-	var stage := Panel.new()
-	stage.custom_minimum_size = Vector2(400, 470)
-	row.add_child(stage)
-	_preview = AnimatedSprite2D.new()
-	_preview.centered = false
-	_preview.position = Vector2(200, 400)
-	_preview.scale = Vector2(1.7, 1.7)
-	stage.add_child(_preview)
-	var side := VBoxContainer.new()
-	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(side)
+	_row(title, 32)
 	if _creating:
-		_build_form(side)
+		_build_form()
 	else:
-		_build_list(side)
-	_status = UiSkin.label("", 11, Color("ff9a86"))
+		_build_list()
+	_status = Stage.text("", 18, Color("ff9a86"))
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_body.add_child(_status)
-	_body.add_child(UiSkin.button("Sign out", signed_out.emit))
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var plate := PanelContainer.new()
+	plate.add_theme_stylebox_override("panel", UiSkin.box(Color(0.10, 0.05, 0.05, 0.9), Color("b98a3c"), 2, 6, 8))
+	plate.mouse_filter = MOUSE_FILTER_IGNORE
+	plate.add_child(_status)
+	put(plate, Rect2(850, 822, 346, 40))
+	plate.visible = false
+	finish()
 	_refresh()
 
 
-func _build_list(side: VBoxContainer) -> void:
+func _process(delta: float) -> void:
+	super(delta)
+	if _status:
+		_status.get_parent().visible = _status.text != ""
+
+
+func _row(c: Control, high: float, gap := 7.0) -> void:
+	put(c, Rect2(LEFT, _y, WIDE, high))
+	_y += high + gap
+
+
+func _build_list() -> void:
+	_rows.clear()
 	for i in _list.size():
 		var c: Dictionary = _list[i]
-		var b := UiSkin.button("%s   Lv.%d %s" % [c.name, int(c.level), String(c["class"]).capitalize()], func() -> void:
+		var b := Stage.button("%s   Lv.%d %s" % [c.name, int(c.level), String(c["class"]).capitalize()], "red", func() -> void:
 			_selected = i
 			_refresh())
-		side.add_child(b)
-	side.add_child(UiSkin.button("+ New character", func() -> void:
+		_row(b, 47)
+		_rows.append(b)
+	_row(Stage.button("+ New Character", "red", func() -> void:
 		_creating = true
-		_rebuild()))
-	var gap := Control.new()
-	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	side.add_child(gap)
-	side.add_child(UiSkin.button("Enter world", func() -> void: chosen.emit(int(_list[_selected].id))))
+		_rebuild()), 47)
+	_y = 688.0
+	var go := Stage.button("Enter World", "gold", func() -> void: chosen.emit(int(_list[_selected].id)))
+	_row(go, 50)
+	_row(Stage.button("Sign Out", "red", signed_out.emit), 47)
 
 
-func _build_form(side: VBoxContainer) -> void:
-	var grid := GridContainer.new()
-	grid.columns = 2
-	side.add_child(grid)
-	var about := UiSkin.label("", 11)
+func _build_form() -> void:
+	_rows.clear()
+	var i := 0
 	for k: String in ABOUT:
-		var b := UiSkin.button(k.capitalize(), func() -> void:
+		var b := Stage.button(k.capitalize(), "red", func() -> void:
 			_kind = k
-			about.text = ABOUT[k]
 			_refresh())
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if k not in Sprites.CLASSES:
-			b.disabled = true
-			b.tooltip_text = "Coming soon"
-		grid.add_child(b)
-	about.text = ABOUT[_kind]
+		put(b, Rect2(LEFT + (i % 2) * 209.0, _y + (i / 2) * 53.0, 205, 47))
+		b.set_meta("kind", k)
+		_rows.append(b)
+		i += 1
+	_y += 110.0
+	var about := Stage.text("", 18)
+	about.name = "About"
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.custom_minimum_size = Vector2(360, 60)
-	side.add_child(about)
-	var looks := HBoxContainer.new()
-	looks.add_theme_constant_override("separation", 10)
-	side.add_child(looks)
-	for i in 2:
-		var b := UiSkin.button(["Man", "Woman"][i], func() -> void:
-			_look = i
-			_refresh())
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		looks.add_child(b)
-	var field := LineEdit.new()
-	field.placeholder_text = "Character name"
-	field.max_length = 16
-	side.add_child(field)
-	side.add_child(UiSkin.button("Create", func() -> void: created.emit(field.text.strip_edges(), _kind, _look)))
-	if not _list.is_empty():
-		side.add_child(UiSkin.button("Back", func() -> void:
+	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_row(about, 50)
+	var field_ := Stage.field("Character Name", "field_user")
+	field_.max_length = 16
+	field_.text = _typed
+	field_.text_changed.connect(func(t: String) -> void: _typed = t)
+	var make := func() -> void: created.emit(_typed.strip_edges(), _kind, _look)
+	field_.text_submitted.connect(func(_t: String) -> void: make.call())
+	_row(field_, 48, 9)
+	_row(Stage.button("Create", "gold", make), 50)
+	if _list.is_empty():
+		_row(Stage.button("Sign Out", "red", signed_out.emit), 47)
+	else:
+		_row(Stage.button("Back", "red", func() -> void:
 			_creating = false
-			_rebuild()))
+			_rebuild()), 47)
+
+
+## Man on the left and woman on the right, as in the picture.
+func _pick_side(i: int) -> void:
+	var who: Variant = _side[i]
+	if who == null:
+		return
+	if _creating:
+		_look = i
+	else:
+		_selected = who.index
+	_refresh()
 
 
 func _refresh() -> void:
-	var c: Dictionary = {"class": _kind, "appearance": _look} if _creating else _list[_selected]
-	var model := Sprites.model(c["class"], int(c.appearance))
-	_preview.sprite_frames = Sprites.character(model)
-	_preview.offset = -Sprites.anchor(model)
-	_preview.play("idle_0")
-
-
-func _process(delta: float) -> void:
-	_spin += delta
-	if _preview and _preview.sprite_frames:
-		var name_ := "idle_%d" % (int(_spin / 1.2) % 8)
-		if _preview.animation != name_:
-			var at := _preview.frame
-			_preview.play(name_)
-			_preview.frame = at
+	_side = [null, null]
+	if _creating:
+		for i in 2:
+			_side[i] = {"kind": _kind, "look": i, "index": 0, "name": ["Man", "Woman"][i]}
+		board.get_node("About").text = ABOUT[_kind]
+	else:
+		var order := range(_list.size())
+		order.erase(_selected)
+		for i: int in [_selected] + order:
+			var c: Dictionary = _list[i]
+			var at := int(c.appearance) % 2
+			if _side[at] == null:
+				_side[at] = {"kind": c["class"], "look": at, "index": i, "name": c.name}
+	for n in _heroes:
+		n.queue_free()
+	_heroes.clear()
+	for f in board.get_children():
+		if f is Flame:
+			f.queue_free()
+	for i in 2:
+		var who: Variant = _side[i]
+		_names[i].visible = who != null
+		if who == null:
+			continue
+		var on: bool = _look == i if _creating else who.index == _selected
+		_names[i].text = who.name
+		Stage.paint(_names[i], "gold" if on else "red")
+		var model := Sprites.model(who.kind, who.look)
+		var h: Dictionary = Stage.layout().heroes[model]
+		var pic := UiSkin.picture(Stage.art(model + ".png"), Vector2(h.at[2], h.at[3]))
+		pic.position = Vector2(h.at[0], h.at[1])
+		pic.mouse_filter = MOUSE_FILTER_STOP
+		pic.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		pic.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				Sound.play("click", 0.0, -6.0)
+				_pick_side(i))
+		board.get_node("Heroes").add_child(pic)
+		_heroes.append(pic)
+		if model == "warrior_m":
+			burn(h.blades, 0.5)
+	for i in _rows.size():
+		var on: bool = _rows[i].get_meta("kind") == _kind if _creating else i == _selected
+		Stage.paint(_rows[i], "gold" if on else "red")
+	board.move_child(_wind, -1)

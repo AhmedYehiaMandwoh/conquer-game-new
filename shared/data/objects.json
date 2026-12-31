@@ -9,6 +9,7 @@
   "stall_amber": {"footprint": [4, 3]},
   "stall_blue": {"footprint": [4, 3]},
   "stall_red": {"footprint": [4, 3]},
+  "trade_table": {"footprint": [2, 1]},
   "stone_lantern": {"footprint": [1, 1]},
   "barrel": {"footprint": [1, 1]},
   "crate": {"footprint": [1, 1]},

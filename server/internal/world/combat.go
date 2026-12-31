@@ -83,9 +83,18 @@ func (z *Zone) fight(u *unit, now time.Time) {
 		z.halt(u)
 		return
 	}
-	if d := u.Pos.dist(v.Pos); d <= u.reach || (d <= u.reach+swingLead && len(u.path) == 0) {
+	reach, p := u.reach, z.players[u.Info.ID]
+	if p != nil && p.queued != "" {
+		reach = max(reach, z.game.Content.Skills[p.queued].Range)
+	}
+	if d := u.Pos.dist(v.Pos); d <= reach || (d <= reach+swingLead && len(u.path) == 0) {
 		z.halt(u)
-		if !now.Before(u.swingAt) {
+		if now.Before(u.swingAt) {
+			return
+		}
+		if p != nil && p.queued != "" {
+			z.release(p, v, now)
+		} else {
 			z.swing(u, v, now)
 		}
 		return
@@ -104,20 +113,33 @@ func (z *Zone) fight(u *unit, now time.Time) {
 }
 
 func (z *Zone) swing(u, v *unit, now time.Time) {
-	c := &z.game.Combat
-	damage, crit := u.hit(v, c)
+	h := z.harm(u, v, 1, now)
+	u.swingAt = now.Add(u.interval)
+	z.broadcast(0, "attack", protocol.Attack{ID: u.Info.ID, Target: h.ID, Damage: h.Damage, Crit: h.Crit, HP: h.HP, MS: int(u.interval / time.Millisecond)})
+	z.settle(u, v, now)
+}
+
+// harm takes health from v. Announce the blow, then call settle.
+func (z *Zone) harm(u, v *unit, power float64, now time.Time) protocol.Hit {
+	damage, crit := u.hit(v, power, &z.game.Combat)
 	dealt := min(damage, v.HP)
 	v.HP -= dealt
-	u.swingAt, u.foughtAt, v.foughtAt = now.Add(u.interval), now, now
-	z.broadcast(0, "attack", protocol.Attack{ID: u.Info.ID, Target: v.Info.ID, Damage: damage, Crit: crit, HP: v.HP, MS: int(u.interval / time.Millisecond)})
+	u.foughtAt, v.foughtAt = now, now
 	if m := z.monsters[v.Info.ID]; m != nil {
 		m.hurtBy[u.Info.ID] += dealt
-		if m.target == 0 {
+		if m.target == 0 && !m.kind.Passive {
 			m.target, m.going = u.Info.ID, false
 		}
 	}
-	if !v.alive() {
-		z.die(v, now)
+	return protocol.Hit{ID: v.Info.ID, Damage: damage, Crit: crit, HP: v.HP}
+}
+
+func (z *Zone) settle(u, v *unit, now time.Time) {
+	if v.alive() {
+		return
+	}
+	z.die(v, now)
+	if u.target == v.Info.ID {
 		u.target = 0
 	}
 }
@@ -127,8 +149,10 @@ func (z *Zone) die(v *unit, now time.Time) {
 	z.broadcast(0, "die", protocol.Despawn{ID: v.Info.ID})
 	m := z.monsters[v.Info.ID]
 	if m == nil {
+		z.players[v.Info.ID].drop(z.game)
 		return
 	}
+	z.loot(m, now)
 	// experience follows the share of damage each player dealt
 	for id, dealt := range m.hurtBy {
 		p := z.players[id]
@@ -140,12 +164,13 @@ func (z *Zone) die(v *unit, now time.Time) {
 			scale = max(.1, 1-.15*float64(over)) // little to learn from weak foes
 		}
 		xp := int(math.Ceil(float64(m.kind.XP) * float64(dealt) / float64(m.MaxHP) * scale))
-		up := p.gain(xp, &z.game.Combat)
+		up := p.gain(xp, z.game)
 		p.Out.Send("xp", map[string]int{"amount": xp})
 		p.Out.Send("stats", p.stats(&z.game.Combat))
 		if up {
 			z.broadcast(0, "level_up", p.health())
 		}
+		z.count(p, m.Monster)
 	}
 }
 
@@ -159,6 +184,13 @@ func (z *Zone) think(m *monster, now time.Time) {
 		if since > max(m.kind.Respawn, z.game.Combat.Corpse) {
 			z.place(m)
 			z.broadcast(0, "spawn", m.entity())
+		}
+		return
+	}
+	if m.kind.Passive {
+		if len(m.hurtBy) > 0 && now.Sub(m.foughtAt).Seconds() > z.game.Combat.RegenDelay { // mended for the next student
+			m.HP, m.hurtBy = m.MaxHP, map[int64]int{}
+			z.broadcast(0, "health", m.health())
 		}
 		return
 	}
@@ -205,8 +237,11 @@ func (z *Zone) regenerate(p *Player, now time.Time) {
 	}
 	p.regenAt = now.Add(time.Second)
 	part := func(m int) int { return int(math.Ceil(float64(m) * c.RegenPercent / 100)) }
+	hurt := p.HP < p.MaxHP
 	p.HP, p.MP = min(p.MaxHP, p.HP+part(p.MaxHP)), min(p.MaxMP, p.MP+part(p.MaxMP))
-	z.broadcast(0, "health", p.health())
+	if hurt {
+		z.broadcast(0, "health", p.health())
+	}
 	p.Out.Send("stats", p.stats(c))
 }
 
@@ -214,10 +249,10 @@ func (z *Zone) regenerate(p *Player, now time.Time) {
 func (z *Zone) Attack(id, target int64) {
 	z.do(func() {
 		p, m := z.players[id], z.monsters[target] // players cannot be attacked yet
-		if p == nil || m == nil || !p.alive() || !m.alive() || p.target == target {
+		if p == nil || m == nil || !p.alive() || !m.alive() || p.target == target || p.air > 0 {
 			return
 		}
-		p.target, p.repathAt = target, time.Time{}
+		p.target, p.repathAt, p.queued, p.errand = target, time.Time{}, "", errand{}
 	})
 }
 
@@ -249,7 +284,7 @@ func (z *Zone) Spend(id int64, attribute string) {
 		p.Points--
 		hp, mp := p.MaxHP, p.MaxMP
 		alive := p.alive()
-		p.derive(&z.game.Combat)
+		p.derive(z.game)
 		if alive {
 			p.HP, p.MP = p.HP+p.MaxHP-hp, p.MP+p.MaxMP-mp
 		}

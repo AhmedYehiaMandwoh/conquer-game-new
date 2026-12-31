@@ -145,7 +145,7 @@ func (h *hero) self() protocol.Entity {
 
 func (h *hero) players() (n int) {
 	for _, e := range h.enter.Entities {
-		if e.Monster == "" {
+		if e.Monster == "" && e.NPC == nil {
 			n++
 		}
 	}
@@ -261,16 +261,16 @@ func TestStaleSaveIsIgnored(t *testing.T) {
 
 func TestProgressSurvivesRelogin(t *testing.T) {
 	url, _ := start(t, func(c *config.Game) {
-		m := c.Monsters["reed_bandit"]
+		m := c.Monsters["thorn_boar"]
 		m.HP, m.XP = 1, 75 // one hit, one level
-		c.Monsters["reed_bandit"] = m
+		c.Monsters["thorn_boar"] = m
 		k := c.Classes["warrior"]
 		k.MoveSpeed = 60
 		c.Classes["warrior"] = k
 	})
 	a := join(t, url, "warrior")
 	for _, e := range a.enter.Entities {
-		if e.Monster == "reed_bandit" {
+		if e.Monster == "thorn_boar" {
 			a.send("attack", protocol.AttackRequest{ID: e.ID})
 			break
 		}

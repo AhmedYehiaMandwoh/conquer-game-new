@@ -1,5 +1,7 @@
-"""Packs rendered frames into one trimmed atlas per character: pack.py CHARACTER..."""
+"""Packs rendered frames into one trimmed atlas per character: pack.py CHARACTER...
+CHARACTER_combo, when rendered, replaces the single attack by the three of the combo."""
 import json
+import math
 import sys
 from pathlib import Path
 from PIL import Image
@@ -7,31 +9,74 @@ from PIL import Image
 root = Path(__file__).resolve().parents[2]
 dst = root / "client/assets/characters"
 dst.mkdir(parents=True, exist_ok=True)
-W, PAD = 4096, 3
+PAD, LIMIT = 3, 8192
+PX, RISE, STEP = 112, math.sin(math.radians(30)), .4         # as in render.py; a blow carries the body at most STEP metres
+
+
+def rein(roots):
+    """Pixels to move each frame, so a leaping fighter stays at its place and begins and ends there."""
+    out = []
+    for f, (x, y) in enumerate(roots):
+        far = math.hypot(x, y)
+        t = f / (len(roots) - 1)
+        u = min(1, t / .25, (1 - t) / .3)
+        keep = min(far, STEP) * u * u * (3 - 2 * u) / far if far > .01 else 1
+        out.append((round(x * (keep - 1) * PX), round(-y * (keep - 1) * RISE * PX)))
+    return out
+
+
 for name in sys.argv[1:]:
     src = root / "builds/char/frames" / name
     meta = json.loads((src / "meta_0.json").read_text())
+    for f in src.glob("meta_[1-7].json"):
+        meta.get("edges", {}).update(json.loads(f.read_text()).get("edges", {}))
+    where, shift = {}, 0
+    extra = root / "builds/char/frames" / f"{name}_combo"
+    if extra.is_dir():
+        more = json.loads((extra / "meta_0.json").read_text())
+        for f in extra.glob("meta_[1-7].json"):
+            more.get("edges", {}).update(json.loads(f.read_text()).get("edges", {}))
+        shift = more["anchor"][0] - meta["anchor"][0]      # its frames are larger, the feet stay together
+        meta["anims"].update(more["anims"])
+        meta.setdefault("edges", {}).update(more.get("edges", {}))
+        meta["size"], meta["anchor"] = more["size"], more["anchor"]
+        where = dict.fromkeys(more["anims"], extra)
+    pull = {}
+    if (extra / "roots.json").exists():
+        pull = {k: rein(v) for k, v in json.loads((extra / "roots.json").read_text()).items()}
+        for k, v in pull.items():
+            for (dx, dy), blades in zip(v, meta.get("edges", {}).get(k, [])):
+                for b in blades:
+                    b[:] = [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]
     items = []
     for anim, a in meta["anims"].items():
+        move = 0 if anim in where else shift
         for d in range(8):
             for f in range(a["frames"]):
-                im = Image.open(src / f"{anim}_{d}_{f:02}.png")
+                dx, dy = pull[f"{anim}_{d}"][f] if f"{anim}_{d}" in pull else (0, 0)
+                file = where.get(anim, src) / f"{anim}_{d}_{f:02}.png"
+                wide = root / "builds/char/frames" / f"{name}_combo_wide" / file.name
+                more_room = 100 if anim in where and wide.exists() else 0      # WIDE in render.py
+                im = Image.open(wide if more_room else file)
                 box = im.getbbox()
                 if box[0] == 0 or box[1] == 0 or box[2] == im.width or box[3] == im.height:
                     print("warning: clipped", name, anim, d, f)
-                items.append((anim, d, f, box, im.crop(box)))
+                items.append((anim, d, f, (box[0] + move - more_room + dx, box[1] + move - more_room + dy), im.crop(box)))
     order = sorted(range(len(items)), key=lambda i: -items[i][4].height)
-    x = y = row = 0
-    spot = {}
-    for i in order:
-        im = items[i][4]
-        if x + im.width + PAD > W:
-            x, y, row = 0, y + row + PAD, 0
-        spot[i] = (x, y)
-        x, row = x + im.width + PAD, max(row, im.height)
-    h = (y + row + 3) // 4 * 4
-    if h > 8192:
-        raise SystemExit(f"{name}: atlas is {h} px tall, limit 8192")
+    for W in (4096, 6144, LIMIT):  # widen only when the sheet would be too tall for a graphics card
+        x = y = row = 0
+        spot = {}
+        for i in order:
+            im = items[i][4]
+            if x + im.width + PAD > W:
+                x, y, row = 0, y + row + PAD, 0
+            spot[i] = (x, y)
+            x, row = x + im.width + PAD, max(row, im.height)
+        h = (y + row + 3) // 4 * 4
+        if h <= LIMIT:
+            break
+    else:
+        raise SystemExit(f"{name}: atlas is {h} px tall, limit {LIMIT}")
     sheet = Image.new("RGBA", (W, h))
     for i, (anim, d, f, box, im) in enumerate(items):
         sheet.paste(im, spot[i])

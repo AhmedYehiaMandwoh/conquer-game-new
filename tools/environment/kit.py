@@ -628,6 +628,24 @@ def stall(cloth):
     b.done()
 
 
+def trade_table():
+    """The merchant's counter: a plank table with a chest and elixirs."""
+    b = Boxes()
+    b.box("wood", -.92, -.36, .62, .92, .36, .7)
+    for x in (-.82, .72):
+        for y in (-.3, .2):
+            b.box("wood", x, y, 0, x + .1, y + .1, .62)
+    b.box("wood", -.8, -.26, .2, .8, -.2, .27)
+    b.box("wood", -.8, .2, .2, .8, .26, .27)
+    b.box("wood", .3, -.2, .7, .74, .16, .98)
+    b.box("wood", .27, -.23, .98, .77, .19, 1.04)
+    b.done()
+    cloth = material("cloth", "7a2420", 0, .85, .3, 60, .2)
+    mesh("runner", [(-.35, -.4, .5), (.1, -.4, .5), (.1, -.375, .712), (-.35, -.375, .712), (.1, .375, .712), (-.35, .375, .712)], [(0, 1, 2, 3), (3, 2, 4, 5)], cloth, thick=.01)
+    for i, (x, y, c) in enumerate(((-.7, -.12, "c0281c"), (-.55, .1, "2458c8"), (-.5, -.2, "c0281c"), (-.2, .02, "2458c8"), (-.02, -.18, "3a9a48"))):
+        lathe(x, y, [(.05, .71), (.075, .75), (.08, .81), (.06, .87), (.025, .9), (.025, .95), (.034, .96), (.001, .975)], material(f"flask{i}", c, 0, .12, 0, 40, .15, emit=.25), 16)
+
+
 def portal():
     lathe(0, 0, [(1.95, 0), (1.95, .16), (1.8, .2), (1.8, .34), (1.62, .4), (.001, .4)], M["stone2"], 48)
     glow = material("rune", "4fd8ff", 0, .4, 0, 1, .1, emit=4)
@@ -708,7 +726,7 @@ OBJECTS = {
     "hall_jade_e": lambda: hall(10, 2.7, 2.3, .6, "jade", "e"),
     "pond": pond, "portal": portal,
     "stall_amber": lambda: stall("c8843a"), "stall_blue": lambda: stall("2c4a9a"), "stall_red": lambda: stall("9a2a24"),
-    "stone_lantern": post, "barrel": barrel, "crate": single_crate,
+    "trade_table": trade_table, "stone_lantern": post, "barrel": barrel, "crate": single_crate,
     "tree_green": lambda: tree("leaf", 5, 6.4), "tree_green2": lambda: tree("leaf", 11, 7.0),
     "tree_blossom": lambda: tree("blossom", 8, 6.0), "tree_blossom2": lambda: tree("blossom", 21, 6.8),
     "bush": lambda: bush("plain", 2), "bush_flowers": lambda: bush("flowers", 3),

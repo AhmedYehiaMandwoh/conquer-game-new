@@ -20,6 +20,7 @@ type unit struct {
 	MaxMP   int
 
 	attack, defense, crit, reach float64
+	air                          float64 // jump speed while airborne, else 0
 	interval                     time.Duration
 
 	path     []Vec
@@ -50,7 +51,11 @@ func (u *unit) wire() []protocol.Point {
 }
 
 func (u *unit) advance(dt float64) {
-	left := u.Speed * dt
+	speed := u.Speed
+	if u.air > 0 {
+		speed = u.air
+	}
+	left := speed * dt
 	for left > 0 && len(u.path) > 0 {
 		next := u.path[0]
 		d := u.Pos.dist(next)
@@ -69,13 +74,28 @@ func (u *unit) health() protocol.Health {
 }
 
 // hit rolls the damage u deals to v. It is always at least 1.
-func (u *unit) hit(v *unit, c *config.Combat) (damage int, crit bool) {
-	d := u.attack * u.attack / (u.attack + v.defense)
+func (u *unit) hit(v *unit, power float64, c *config.Combat) (damage int, crit bool) {
+	d := power * u.attack * u.attack / (u.attack + v.defense)
 	d *= 1 + c.Spread*(2*rand.Float64()-1)
 	if crit = rand.Float64() < u.crit; crit {
 		d *= c.CritMultiplier
 	}
 	return max(1, int(math.Round(d))), crit
+}
+
+func (p *Player) entity() protocol.Entity {
+	e := p.unit.entity()
+	e.Helm, e.Guild = p.Own.Gear["helmet"] != "", p.Guild.Name
+	if p.air > 0 {
+		e.Speed = p.air
+	}
+	return e
+}
+
+func (m *monster) entity() protocol.Entity {
+	e := m.unit.entity()
+	e.Boss = m.kind.Boss
+	return e
 }
 
 // Player is one connected character. Fill the exported fields, then Join a zone.
@@ -86,11 +106,22 @@ type Player struct {
 	Points int
 	XP     int
 	Out    Sender
+	Own    Belongings
+	Guild  Guild
+
+	errand   errand
+	queued   string // skill used as soon as the target is in reach
+	ready    map[string]time.Time
+	castAt   time.Time
+	potionAt time.Time
+	jumpAt   time.Time
+	then     *Vec // where to walk after landing
+	buffs    []buff
 }
 
 // NewPlayer restores a character. hp or mp below zero means full.
 func NewPlayer(info protocol.Character, pos Vec, class config.Class, out Sender, hp, mp int) *Player {
-	return &Player{unit: unit{Info: info, Pos: pos, Speed: class.MoveSpeed, HP: hp, MP: mp}, Class: class, Out: out}
+	return &Player{unit: unit{Info: info, Pos: pos, Speed: class.MoveSpeed, HP: hp, MP: mp}, Class: class, Out: out, ready: map[string]time.Time{}}
 }
 
 func (p *Player) total() config.Attributes {
@@ -99,7 +130,8 @@ func (p *Player) total() config.Attributes {
 }
 
 // derive recomputes everything that follows from class, level and attributes.
-func (p *Player) derive(c *config.Combat) {
+func (p *Player) derive(g *config.Game) {
+	c := &g.Combat
 	a, k := p.total(), p.Class
 	up := float64(p.Info.Level - 1)
 	p.MaxHP = k.HP + int(float64(a.Vitality)*c.HPPerVitality+up*float64(k.LevelHP))
@@ -107,6 +139,18 @@ func (p *Player) derive(c *config.Combat) {
 	p.attack = k.Attack + float64(*a.Ref(k.Power))*c.AttackPerPower + up*c.LevelAttack
 	p.defense = k.Defense + float64(a.Vitality)*c.DefensePerVitality + float64(a.Agility)*c.DefensePerAgility
 	p.crit = min(c.CritMax, float64(a.Agility)*c.CritPerAgility)
+	p.Speed = k.MoveSpeed
+	quick := 1.0
+	for _, name := range p.Own.Gear {
+		it := g.Content.Items[name]
+		p.MaxHP, p.MaxMP = p.MaxHP+it.HP, p.MaxMP+it.MP
+		p.attack, p.defense, p.crit, quick = p.attack+it.Attack, p.defense+it.Defense, p.crit+it.Crit, quick+it.Speed
+	}
+	for _, b := range p.buffs {
+		s := g.Content.Skills[b.skill]
+		p.attack, p.defense, p.crit, quick = p.attack*(1+s.Attack), p.defense*(1+s.Defense), p.crit+s.Crit, quick+s.Speed
+	}
+	p.Speed *= quick
 	p.reach, p.interval = k.Range, time.Duration(k.AttackMS)*time.Millisecond
 	if p.HP < 0 || p.HP > p.MaxHP {
 		p.HP = p.MaxHP
@@ -126,11 +170,12 @@ func NextXP(c *config.Combat, level int) int {
 
 func (p *Player) stats(c *config.Combat) protocol.Stats {
 	return protocol.Stats{Level: p.Info.Level, XP: p.XP, NextXP: NextXP(c, p.Info.Level), HP: p.HP, MaxHP: p.MaxHP, MP: p.MP, MaxMP: p.MaxMP,
-		Attack: int(p.attack), Defense: int(p.defense), Crit: p.crit, Points: p.Points, Attributes: p.total()}
+		Attack: int(p.attack), Defense: int(p.defense), Crit: p.crit, Points: p.Points, Speed: p.Speed, Attributes: p.total()}
 }
 
 // gain adds experience and reports whether the player levelled up.
-func (p *Player) gain(xp int, c *config.Combat) (up bool) {
+func (p *Player) gain(xp int, g *config.Game) (up bool) {
+	c := &g.Combat
 	if NextXP(c, p.Info.Level) == 0 {
 		return false
 	}
@@ -150,7 +195,7 @@ func (p *Player) gain(xp int, c *config.Combat) (up bool) {
 		up = true
 	}
 	if up {
-		p.derive(c)
+		p.derive(g)
 		p.HP, p.MP = p.MaxHP, p.MaxMP
 	}
 	return up

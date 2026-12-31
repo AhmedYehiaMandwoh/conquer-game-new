@@ -19,7 +19,16 @@ var _air := Node2D.new()  ## numbers and projectiles, above everything
 var _chunks := {}  ## path -> {"rect", "sprite"}
 var target_id := 0  ## monster this player is fighting
 var _hover: Actor
-var _trees: Array[Sprite2D] = []
+var _tall: Array[Sprite2D] = []  ## pieces that can hide someone
+var _holes: Array = []
+var _window := ShaderMaterial.new()
+var drops := {}  ## id -> Drop
+var session: Session
+var _hover_drop: Drop
+var _stalls: Array[Rect2] = []
+var _calm := 0.0
+
+signal defeated(actor: Actor)
 
 
 func setup(data: Dictionary) -> void:
@@ -34,10 +43,15 @@ func setup(data: Dictionary) -> void:
 	_build_objects()
 	for e: Dictionary in data.entities:
 		spawn(e)
+	if data.drops:
+		for d: Dictionary in data.drops:
+			drop(d)
+	refresh_marks()
 	add_child(_air)
 	add_child(_camera)
 	_camera.position = me().position + CENTER
 	_camera.make_current()
+	Sprites.warm(true)
 
 
 func me() -> Actor:
@@ -51,6 +65,8 @@ func spawn(entity: Dictionary) -> void:
 	actor.setup(entity, id == self_id)
 	actors[id] = actor
 	_sorted.add_child(actor)
+	actor.stepped.connect(_step.bind(actor))
+	actor.landed.connect(func() -> void: Sound.play("land", _far(actor), -6.0))
 
 
 func despawn(id: int) -> void:
@@ -69,27 +85,155 @@ func move(data: Dictionary) -> void:
 		actor.follow(data.path, data.speed)
 
 
+func jump(data: Dictionary) -> void:
+	var a: Actor = actors.get(int(data.id))
+	if a:
+		a.leap(Vector2(data.from[0], data.from[1]), Vector2(data.to[0], data.to[1]), float(data.ms) / 1000.0)
+		Sound.play("leap", _far(a), -3.0)
+
+
+func look(data: Dictionary) -> void:
+	var a: Actor = actors.get(int(data.id))
+	if a:
+		a.dress(data.helm)
+		a.set_guild(data.guild)
+
+
+## The sign over quest givers follows what the player can do there.
+func refresh_marks() -> void:
+	for a: Actor in actors.values():
+		if a.is_npc() and a.info.npc.role == "quest":
+			a.mark(session.quest_mark())
+
+
+func drop(data: Dictionary) -> void:
+	var d := Drop.new()
+	var title := "%d Gold" % int(data.gold) if data.has("gold") else String(session.item(data.item).get("name", data.item)) + (" x%d" % int(data.n) if int(data.get("n", 1)) > 1 else "")
+	d.setup(data, title)
+	drops[int(data.id)] = d
+	_sorted.add_child(d)
+
+
+func drop_gone(id: int) -> void:
+	if drops.has(id):
+		if _hover_drop == drops[id]:
+			_hover_drop = null
+		drops[id].queue_free()
+		drops.erase(id)
+
+
+func _far(a: Actor) -> float:
+	return a.tile.distance_to(me().tile) if me() else 0.0
+
+
+func _step(a: Actor) -> void:
+	if not a.is_player():
+		return
+	var row: String = map.tiles[clampi(int(a.tile.y), 0, int(map.height) - 1)]
+	var ground_: String = map.legend[row[clampi(int(a.tile.x), 0, int(map.width) - 1)]].tile
+	var kind := "wood" if ground_ == "deck" else "grass" if ground_ == "grass" else "stone"
+	Sound.play("step_" + kind, _far(a), -15.0 if a == me() else -20.0, 0.12)
+
+
+## The voice of a beast.
+func _growl(a: Actor, gain := -4.0) -> void:
+	if a.is_monster():
+		Sound.any({"thorn_boar": "boar", "grey_wolf": "wolf", "sand_scorpion": "scorpion", "ember_tiger": "tiger", "dusk_bear": "bear"}.get(a.info.monster, "wood"), _far(a), gain)
+
+
+func skill(data: Dictionary) -> void:
+	var from: Actor = actors.get(int(data.id))
+	if from == null:
+		return
+	var s := session.skill(data.skill)
+	var to: Actor = actors.get(int(data.get("target", 0)))
+	var at := Iso.to_screen(Vector2(data.at[0], data.at[1]))
+	var aim := at - from.position if at.distance_to(from.position) > 4.0 else Vector2.RIGHT.rotated(randf() * TAU)
+	var delay := 0.0
+	var fx: String = s.fx
+	if data.has("leap"):
+		var end := Vector2(data.leap[0], data.leap[1])
+		delay = clampf(from.tile.distance_to(end) / 22.0, 0.08, 0.35)
+		from.leap(from.tile, end, delay)
+		Sound.play("leap", _far(from))
+		var swing_in := func() -> void:
+			if is_instance_valid(from):
+				from.swing(to if is_instance_valid(to) else from, 420.0)
+		get_tree().create_timer(delay).timeout.connect(swing_in)
+	elif s.kind in ["buff", "heal"]:
+		pass
+	else:
+		if s.kind == "sweep":
+			from.spin(0.65)
+			delay = 0.2
+		else:
+			delay = from.swing(to if to else from, minf(float(data.ms), 700.0))
+	var show := func() -> void:
+		if not is_instance_valid(from):
+			return
+		var own: bool = s.kind in ["buff", "heal", "sweep"]
+		var hit := func() -> void:
+			_air.add_child(Fx.make(fx, from.position if own else at, float(s.get("radius", 1.2)), aim, from if s.kind in ["buff", "heal"] else null))
+			_skill_sound(s, _far(from))
+			for h: Dictionary in data.hits:
+				var v: Actor = actors.get(int(h.id))
+				if v:
+					_land(v, {"target": h.id, "damage": h.damage, "hp": h.hp, "crit": h.crit} if h.has("crit") else {"target": h.id, "damage": h.damage, "hp": h.hp}, from)
+		if s.kind in ["strike", "blast"] and s["class"] in ["mage", "archer"] and is_instance_valid(to):
+			var b := Bolt.new()
+			_air.add_child(b)
+			b.fly(from.chest() + Vector2(0, -50), to, hit, s["class"] == "archer", Color(1.0, 0.45, 0.1) if fx == "fire" else Color(0.2, 0.45, 1.0), 1.5)
+			Sound.play("bow" if s["class"] == "archer" else "bolt", _far(from))
+		else:
+			hit.call()
+	if delay > 0.0:
+		get_tree().create_timer(delay).timeout.connect(show)
+	else:
+		show.call()
+
+
+func _skill_sound(s: Dictionary, far: float) -> void:
+	match s.fx:
+		"fire": Sound.any("fire", far)
+		"slash", "whirl", "leap": Sound.any("clash", far)
+		"frost": Sound.play("frost", far)
+		"heal": Sound.play("heal", far)
+		"shield", "aura", "wind": Sound.play("buff", far)
+		"star": Sound.play("cast", far)
+		"rain", "arrow": Sound.play("arrow_hit", far)
+		_: Sound.play("bolt", far)
+
+
 func attack(data: Dictionary) -> void:
 	var from: Actor = actors.get(int(data.id))
 	var to: Actor = actors.get(int(data.target))
 	if from == null or to == null:
 		return
 	var delay := from.swing(to, float(data.ms))
-	if from.info["class"] == "mage":
-		get_tree().create_timer(delay).timeout.connect(func() -> void:
-			if is_instance_valid(from) and is_instance_valid(to):
-				_bolt(from, to, data))
+	if from.is_monster():
+		if randf() < 0.45:
+			_growl(from)
 	else:
-		get_tree().create_timer(delay).timeout.connect(_land.bind(to, data))
+		Sound.any("swing", _far(from), -6.0)
+	var ranged: bool = from.info["class"] in ["mage", "archer"]
+	get_tree().create_timer(delay).timeout.connect(func() -> void:
+		if not is_instance_valid(from) or not is_instance_valid(to):
+			return
+		if ranged:
+			_bolt(from, to, data)
+		else:
+			_land(to, data, from))
 
 
 func _bolt(from: Actor, to: Actor, data: Dictionary) -> void:
 	var orb := Bolt.new()
 	_air.add_child(orb)
-	orb.fly(from.chest() + Vector2(0, -60), to, _land.bind(to, data))
+	var archer: bool = from.info["class"] == "archer"
+	orb.fly(from.chest() + Vector2(0, 0 if archer else -60), to, _land.bind(to, data, from), archer)
+	Sound.play("bow" if archer else "bolt", _far(from), -5.0)
 
 
-func _land(to: Actor, data: Dictionary) -> void:
+func _land(to: Actor, data: Dictionary, from: Actor = null) -> void:
 	if not is_instance_valid(to):
 		return
 	if to.is_alive():
@@ -97,8 +241,19 @@ func _land(to: Actor, data: Dictionary) -> void:
 		to.struck()
 		if int(data.hp) <= 0:
 			to.fall()
+			if to.is_monster():
+				Sound.play("wood_1" if to.info.monster == "training_dummy" else "beast_die", _far(to))
+				if is_instance_valid(from) and from == me():
+					defeated.emit(to)
 	var mine: bool = int(data.target) == self_id
-	float_text(to.position + Vector2(randf_range(-18, 18), -190), str(int(data.damage)), Color("ff6a5a") if mine else Color("ffd84a") if data.has("crit") else Color.WHITE, 30 if data.has("crit") else 20)
+	var crit: bool = data.has("crit")
+	Sound.any("wood" if to.is_monster() and to.info.monster == "training_dummy" else "hit", _far(to), -1.0 if crit else -5.0)
+	if mine:
+		Sound.any("hurt", 0.0, -7.0)
+	elif randf() < 0.25:
+		_growl(to, -8.0)
+	var text := ("CRIT -%d" if crit else "-%d") % int(data.damage)
+	float_text(to.position + Vector2(randf_range(-26, 26), -190), text, Color("ff6a5a") if mine else Color("ff7a4a") if crit else Color.WHITE, 21 if crit else 17)
 
 
 func float_text(at: Vector2, text: String, color: Color, size := 18) -> void:
@@ -140,6 +295,7 @@ func level_up(data: Dictionary) -> void:
 	health(data)
 	var a: Actor = actors.get(int(data.id))
 	if a:
+		Sound.play("level_up", _far(a))
 		float_text(a.position + Vector2(0, -250), "LEVEL UP!", Color("ffe07a"), 28)
 		var ring := Bolt.new()
 		_air.add_child(ring)
@@ -157,6 +313,61 @@ func actor_at(point: Vector2) -> Actor:
 func request_attack(actor: Actor) -> void:
 	target_id = int(actor.info.id)
 	Net.send("attack", {"id": target_id})
+
+
+func npc_at(point: Vector2) -> Actor:
+	for a: Actor in actors.values():
+		if a.is_npc() and a.contains(point):
+			return a
+	# a market stall answers for its keeper
+	for r in _stalls:
+		if r.has_point(point):
+			var best: Actor
+			for a: Actor in actors.values():
+				if a.is_npc() and a.info.npc.role == "shop" and (best == null or a.position.distance_to(r.get_center()) < best.position.distance_to(r.get_center())):
+					best = a
+			return best
+	return null
+
+
+func drop_at(point: Vector2) -> Drop:
+	for d: Drop in drops.values():
+		if d.contains(point):
+			return d
+	return null
+
+
+## Closest thing on the ground that this player may take.
+func pick_nearest() -> bool:
+	var best: Drop
+	for d: Drop in drops.values():
+		if int(d.info.get("owner", 0)) not in [0, self_id]:
+			continue
+		var far := Vector2(d.info.x, d.info.y).distance_to(me().tile)
+		if far < 9.0 and (best == null or far < Vector2(best.info.x, best.info.y).distance_to(me().tile)):
+			best = d
+	if best:
+		target_id = 0
+		Net.send("pickup", {"id": int(best.info.id)})
+	return best != null
+
+
+func talk(npc: Actor) -> void:
+	target_id = 0
+	Net.send("talk", {"id": int(npc.info.id)})
+
+
+## Casts at the current target, or lets the server pick the closest enemy.
+func cast(name: String) -> void:
+	var s := session.skill(name)
+	if s.kind in ["strike", "blast", "leap"]:
+		var a: Actor = actors.get(target_id)
+		if a == null or not a.is_alive() or a.has_meta("dead"):
+			target_id = 0
+			for b: Actor in actors.values():
+				if b.is_monster() and b.is_alive() and not b.has_meta("dead") and b.tile.distance_to(me().tile) < 10.0 and (target_id == 0 or b.tile.distance_to(me().tile) < actors[target_id].tile.distance_to(me().tile)):
+					target_id = int(b.info.id)
+	Net.send("cast", {"skill": name, "target": target_id})
 
 
 func _build_ground() -> void:
@@ -192,23 +403,30 @@ func _stream(now := false) -> void:
 
 
 func _build_objects() -> void:
+	_window.shader = preload("res://assets/shaders/window.gdshader")
 	var meta := Sprites.read_json("res://assets/world/objects.json")
 	for o: Dictionary in map.objects + ground.scenery:
 		var info: Dictionary = meta[o.type]
 		var tex: Texture2D = load("res://assets/world/%s.png" % o.type)
 		var anchor := Vector2(info.anchor[0], info.anchor[1])
 		var at := Iso.to_screen(Vector2(o.x, o.y))
+		if o.type.begins_with("stall") or o.type == "trade_table":
+			_stalls.append(Rect2(at - anchor, tex.get_size()).grow(-20))
 		if maxf(info.footprint[0], info.footprint[1]) <= 1.0:
 			var s := _piece(tex, Rect2(Vector2.ZERO, tex.get_size()), at, anchor, 0.0)
 			if tex.get_height() > 300:
-				_trees.append(s)
+				s.material = _window
+				_tall.append(s)
 			continue
 		# wide things are cut into strips, each sorted by the ground line below it,
 		# so people pass correctly in front of and behind long or large shapes
 		var x := 0.0
 		while x < tex.get_width():
 			var w := minf(STRIP, tex.get_width() - x)
-			_piece(tex, Rect2(x, 0, w, tex.get_height()), at, anchor, _ground_line(x + w / 2.0 - anchor.x, info.footprint))
+			var strip := _piece(tex, Rect2(x, 0, w, tex.get_height()), at, anchor, _ground_line(x + w / 2.0 - anchor.x, info.footprint))
+			if o.type.begins_with("stall") or o.type.begins_with("hall") or o.type.begins_with("wall"):
+				strip.material = _window
+				_tall.append(strip)
 			x += w
 
 
@@ -236,18 +454,30 @@ func _piece(tex: Texture2D, region: Rect2, at: Vector2, anchor: Vector2, line: f
 	return s
 
 
-## Trees turn see-through while they cover this player or someone close by.
+## Tall things open a round window where they cover this player or someone close by.
 func _part_trees(delta: float) -> void:
-	var close: Array[Actor] = []
+	var hidden: Array[Actor] = []
 	for a: Actor in actors.values():
-		if a == me() or (a.is_alive() and a.tile.distance_to(me().tile) < 9.0):
-			close.append(a)
-	for s in _trees:
-		if absf(s.position.x - me().position.x) > 1500.0:
+		if hidden.size() == 4 or not (a == me() or (a.is_alive() and a.tile.distance_to(me().tile) < 9.0)):
 			continue
-		var crown := Rect2(s.position + s.offset, s.region_rect.size).grow(-30)
-		var covers := close.any(func(a: Actor) -> bool: return a.position.y < s.position.y and crown.has_point(a.chest()))
-		s.self_modulate.a = move_toward(s.self_modulate.a, 0.3 if covers else 1.0, delta * 3.0)
+		for s in _tall:
+			if s.position.y > a.position.y and Rect2(s.position + s.offset, s.region_rect.size).has_point(a.chest()):
+				hidden.append(a)
+				break
+	for h: Array in _holes:  # [actor, chest, strength, ground line]
+		h[2] = move_toward(h[2], 1.0 if is_instance_valid(h[0]) and h[0] in hidden else 0.0, delta * 4.0)
+		if is_instance_valid(h[0]):
+			h[1] = h[0].chest()
+			h[3] = h[0].position.y
+			hidden.erase(h[0])
+	_holes = _holes.filter(func(h: Array) -> bool: return h[2] > 0.0)
+	for a in hidden:
+		if _holes.size() < 4:
+			_holes.append([a, a.chest(), 0.01, a.position.y])
+	var data: Array[Vector4] = []
+	for i in 4:
+		data.append(Vector4(_holes[i][1].x, _holes[i][1].y, _holes[i][2], _holes[i][3]) if i < _holes.size() else Vector4(0, 0, 0, 1e9))
+	_window.set_shader_parameter("holes", data)
 
 
 func _draw_marker() -> void:
@@ -267,21 +497,40 @@ func request_move(tile: Vector2) -> void:
 	_marker.modulate.a = 1.0
 
 
+func request_jump(tile: Vector2) -> void:
+	target_id = 0
+	Net.send("jump", {"x": tile.x, "y": tile.y})
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		var at: Vector2 = make_input_local(event).position
-		var foe := actor_at(at)
-		if foe:
-			request_attack(foe)
-			return
-		_hold = HOLD_REPEAT
-		request_move(Iso.to_tile(at))
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or me() == null:
+		return
+	get_viewport().gui_release_focus()  # clicking the world ends typing
+	var at: Vector2 = make_input_local(event).position
+	if event.ctrl_pressed:
+		request_jump(Iso.to_tile(at))
+		return
+	var foe := actor_at(at)
+	if foe:
+		request_attack(foe)
+		return
+	var found := drop_at(at)
+	if found:
+		target_id = 0
+		Net.send("pickup", {"id": int(found.info.id)})
+		return
+	var npc := npc_at(at)
+	if npc:
+		talk(npc)
+		return
+	_hold = HOLD_REPEAT
+	request_move(Iso.to_tile(at))
 
 
 func _process(delta: float) -> void:
 	# keep walking toward the cursor while the button is held
 	if _hold > 0.0:
-		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_key_pressed(KEY_CTRL):
 			_hold -= delta
 			if _hold <= 0.0:
 				_hold = HOLD_REPEAT
@@ -290,15 +539,42 @@ func _process(delta: float) -> void:
 			_hold = 0.0
 	_marker.modulate.a = move_toward(_marker.modulate.a, 0.0, delta * 1.6)
 	_marker.queue_redraw()
-	var over := actor_at(get_global_mouse_position())
+	var mouse := get_global_mouse_position()
+	var on_ui := get_viewport().gui_get_hovered_control() != null
+	var found: Drop = null if on_ui else drop_at(mouse)
+	var over: Actor = null if on_ui else actor_at(mouse)
+	if over == null and found == null and not on_ui:
+		over = npc_at(mouse)
 	if over != _hover:
 		if _hover:
 			_hover.hovered = false
 		_hover = over
 		if _hover:
 			_hover.hovered = true
-	Input.set_default_cursor_shape(Input.CURSOR_CROSS if _hover else Input.CURSOR_ARROW)
+	if found != _hover_drop:
+		if _hover_drop:
+			_hover_drop.hovered = false
+		_hover_drop = found
+		if found:
+			found.hovered = true
+	if not on_ui:
+		Input.set_default_cursor_shape(Input.CURSOR_CROSS if over and over.is_monster() else Input.CURSOR_POINTING_HAND if over or found else Input.CURSOR_ARROW)
+	_mood(delta)
 	_stream()
+	Sprites.warm()
 	if me():
 		_part_trees(delta)
-		_camera.position = me().position + CENTER
+		_camera.position = me().position + CENTER - Vector2(0, me().height() * 0.35)
+
+
+## Music follows the place and the danger.
+func _mood(delta: float) -> void:
+	if me() == null:
+		return
+	var foe: Actor = actors.get(target_id)
+	if foe and foe.info.get("boss", false):
+		_calm = 8.0
+	_calm = maxf(0.0, _calm - delta)
+	var t := me().tile
+	var city := t.x < 52.0 and t.y < 52.0
+	Sound.music("battle" if _calm > 0.0 else "city" if city else "field", true)

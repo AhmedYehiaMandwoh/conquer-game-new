@@ -38,6 +38,8 @@ type session struct {
 	account   int64
 	token     string
 	character int64
+	name      string
+	talk      bucket
 	zone      *world.Zone
 }
 
@@ -172,7 +174,8 @@ func (s *session) handle(m protocol.Envelope) {
 			slog.Error("end session", "err", err)
 		}
 		s.kick("logout", "Signed out.")
-	case "move", "attack", "revive", "spend":
+	case "move", "jump", "attack", "cast", "revive", "spend", "talk", "pickup", "use", "discard", "unequip", "swap",
+		"buy", "sell", "quest_accept", "quest_finish", "chat", "guild":
 		if s.zone == nil {
 			s.fail("state", "Not in the world.")
 			return
@@ -200,6 +203,58 @@ func (s *session) play(m protocol.Envelope) {
 		}
 	case "revive":
 		s.zone.Revive(s.character)
+	case "jump":
+		if r, ok := decode[protocol.MoveRequest](s, m); ok {
+			s.zone.Jump(s.character, world.Vec{X: r.X, Y: r.Y})
+		}
+	case "cast":
+		if r, ok := decode[protocol.CastRequest](s, m); ok {
+			s.zone.Cast(s.character, r.Skill, r.Target)
+		}
+	case "talk":
+		if r, ok := decode[protocol.AttackRequest](s, m); ok {
+			s.zone.Talk(s.character, r.ID)
+		}
+	case "pickup":
+		if r, ok := decode[protocol.AttackRequest](s, m); ok {
+			s.zone.Pickup(s.character, r.ID)
+		}
+	case "use":
+		if r, ok := decode[protocol.SlotRequest](s, m); ok {
+			s.zone.Use(s.character, r.Slot)
+		}
+	case "discard":
+		if r, ok := decode[protocol.SlotRequest](s, m); ok {
+			s.zone.Discard(s.character, r.Slot)
+		}
+	case "unequip":
+		if r, ok := decode[protocol.UnequipRequest](s, m); ok {
+			s.zone.Unequip(s.character, r.Gear)
+		}
+	case "swap":
+		if r, ok := decode[protocol.SwapRequest](s, m); ok {
+			s.zone.Swap(s.character, r.From, r.To)
+		}
+	case "buy":
+		if r, ok := decode[protocol.TradeRequest](s, m); ok {
+			s.zone.Buy(s.character, r.NPC, r.Item, r.N)
+		}
+	case "sell":
+		if r, ok := decode[protocol.TradeRequest](s, m); ok {
+			s.zone.Sell(s.character, r.NPC, r.Slot, r.N)
+		}
+	case "quest_accept":
+		if r, ok := decode[protocol.QuestRequest](s, m); ok {
+			s.zone.AcceptQuest(s.character, r.ID)
+		}
+	case "quest_finish":
+		if r, ok := decode[protocol.QuestRequest](s, m); ok {
+			s.zone.FinishQuest(s.character, r.ID)
+		}
+	case "chat":
+		s.chat(m)
+	case "guild":
+		s.guild(m)
 	}
 }
 
@@ -365,8 +420,21 @@ func (s *session) enter(m protocol.Envelope) {
 	p := world.NewPlayer(public(c), world.Vec{X: c.X, Y: c.Y}, class, s, c.HP, c.MP)
 	p.XP, p.Points = c.XP, c.Points
 	p.Spent = config.Attributes{Strength: c.Strength, Agility: c.Agility, Vitality: c.Vitality, Spirit: c.Spirit}
+	if p.Own, err = world.Restore(cfg, c.Class, c.Gold, c.State); err != nil {
+		s.internal("load belongings", err)
+		return
+	}
+	g, err := s.srv.db.GuildOf(ctx, c.ID)
+	if err != nil {
+		s.internal("load guild", err)
+		return
+	}
+	p.Guild = world.Guild{ID: g.ID, Name: g.Name}
 	if z.Join(p) {
-		s.zone, s.character = z, c.ID
+		s.zone, s.character, s.name = z, c.ID, c.Name
+		s.srv.mu.Lock()
+		s.srv.playing[c.ID] = s
+		s.srv.mu.Unlock()
 		slog.Info("entered world", "character", c.ID, "map", z.Map.ID)
 	}
 }
@@ -375,6 +443,10 @@ func (s *session) leave() {
 	if s.zone == nil {
 		return
 	}
+	s.srv.mu.Lock()
+	delete(s.srv.playing, s.character)
+	delete(s.srv.invites, s.character)
+	s.srv.mu.Unlock()
 	snap, ok := s.zone.Leave(s.character)
 	s.zone = nil
 	if !ok {
@@ -390,6 +462,10 @@ func (s *session) leave() {
 
 // SaveSnapshot persists what a zone reported about a character.
 func SaveSnapshot(ctx context.Context, db *database.DB, s world.Snapshot) error {
+	state, err := json.Marshal(s.Own)
+	if err != nil {
+		return err
+	}
 	return db.SaveCharacter(ctx, database.Character{ID: s.CharacterID, MapID: s.MapID, X: s.Pos.X, Y: s.Pos.Y, Level: s.Level, XP: s.XP, Points: s.Points,
-		Strength: s.Spent.Strength, Agility: s.Spent.Agility, Vitality: s.Spent.Vitality, Spirit: s.Spent.Spirit, HP: s.HP, MP: s.MP}, s.At)
+		Strength: s.Spent.Strength, Agility: s.Spent.Agility, Vitality: s.Spent.Vitality, Spirit: s.Spent.Spirit, HP: s.HP, MP: s.MP, Gold: s.Own.Gold, State: state}, s.At)
 }

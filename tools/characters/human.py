@@ -81,6 +81,7 @@ class Human:
         self.tint(h, hair_color)
         self.parts = []
         self.cape = None
+        self.edges = {}
 
     def asset(self, folder, name, kind):
         f = glob.glob(f"{MH}/{folder}/{name}/*.mhclo")
@@ -317,6 +318,7 @@ def sword(h, steel, trim, grip, length=1.0, width=.036, hand="r", glow=None):
         parts.append(tube("core", [P(.13 + i / 12 * length * .8, 0, 0) for i in range(13)], .009, glow))
     for q in parts:
         h.rigid(q, f"hand_{hand}")
+    h.edges[hand] = (P(.15, 0, 0), P(.1 + length, 0, 0))
 
 
 def grip_frame(h, hand="r", roll=0.0):
@@ -393,6 +395,7 @@ def glaive(h, steel, edge, trim, shaft, length=1.0):
             f.use_smooth = False
     parts.append(tube("inlay", [P(.9 + t * L * .72, sum(profile(.09 + t * .72)) / 2 - .012, .0085) for t in [i / 16 for i in range(17)]], .0035, trim))
     parts.append(tube("inlay", [P(.9 + t * L * .72, sum(profile(.09 + t * .72)) / 2 - .012, -.0085) for t in [i / 16 for i in range(17)]], .0035, trim))
+    h.edges["r"] = (P(-.3), P(.86 + L, .05))
     for q in parts:
         h.rigid(q, "hand_r")
 
@@ -415,6 +418,7 @@ def staff(h, silver, shaft, trim):
             parts.append(tube("stud", [P(x0 - s * (.13 + i * .03), .0175, .004), P(x0 - s * (.13 + i * .03), .0215, .005)], .005, trim))
         for i in range(2):
             parts.append(curl(P, x0 - s * (.2 + .0 * i), i * 3.14, 1.7, .03, .005, silver, .0215))
+    h.edges["r"] = (P(.7), P(1.15))
     for q in parts:
         h.rigid(q, "hand_r")
 
@@ -430,26 +434,28 @@ def mats(cloth, armour, trim):
         blade=material("blade", "d4dde6", 1, .16, 0, 1, .08))
 
 
-def warrior_m():
+def warrior_m(helm=False):
     h = Human("warrior_m", dict(gender=1, age=.56, muscle=.92, weight=.56, proportions=.92, height=.62, cupsize=.5, firmness=.5),
-              "toigo_light_skin_male_bronze", "faydaen_hair_1", "1c1512")
+              "toigo_light_skin_male_bronze", "short04" if helm else "faydaen_hair_1", "1c1512")
     m = mats("7a1a20", "77818f", "c8963c")
     h.wear("matcreator_mc-bodysuit-2021", m["under"])
     h.wear("matcreator_mc-scifi-armor_jupiter7", m["steel"])
     h.wear("culturalibre_hero-heroine_gloves_1", m["leather"])
     h.tint(h.asset("clothes", "grinsegold_beard_sigmund_wip", "Clothes"), "1c1512")
     pauldrons(h, m["steel"], m["trim"], 1.22)
-    skirt(h, m["cloth"], m["trim"], .4, 6, .085, wide=1.24)
-    belt(h, m["leather"], m["trim"], 1.2)
+    skirt(h, m["cloth"], m["trim"], .4, 6, .1, wide=1.1)
+    belt(h, m["leather"], m["trim"], 1.06)
+    if helm:
+        helmet(h, m["steel"], m["trim"], material("plume", "8e1a1c", 0, .7, 0, 40, .4))
     h.cape = cape(h, m["cloth"], m["trim"])
     p = pole_mats()
     glaive(h, p["dark"], p["edge"], p["gilt"], p["shaft"])
     return h
 
 
-def warrior_f():
+def warrior_f(helm=False):
     h = Human("warrior_f", dict(gender=0, age=.52, muscle=.66, weight=.44, proportions=.95, height=.58, cupsize=.55, firmness=.8),
-              "toigo_light_skin_female_bronze_with_makeup", "long01", "2c1810")
+              "toigo_light_skin_female_bronze_with_makeup", "short02" if helm else "long01", "2c1810")
     m = mats("1d3f86", "aeb7c2", "d8b25a")
     h.wear("matcreator_mc-bodysuit-2021", m["under"])
     h.wear("matcreator_mc-scifi-armor_jupiter7", m["steel"])
@@ -457,13 +463,15 @@ def warrior_f():
     pauldrons(h, m["steel"], m["trim"], .95)
     skirt(h, m["cloth"], m["trim"], .4, 6, .12, wide=1.12)
     belt(h, m["leather"], m["trim"])
+    if helm:
+        helmet(h, m["steel"], m["trim"], material("plume", "24489a", 0, .7, 0, 40, .4))
     h.cape = cape(h, m["cloth"], m["trim"], 1.05, .22)
     sword(h, m["blade"], m["trim"], m["leather"], .92, .03)
     return h
 
 
 def pole_mats():
-    return dict(dark=material("darksteel", "4a4c52", 1, .36, .45, 35, .45), edge=material("edge", "e6ebf0", 1, .16, .1, 60, .08),
+    return dict(dark=material("darksteel", "6a2c16", .9, .36, .45, 35, .5, emit=.35), edge=material("edge", "ff8a2a", .3, .3, .2, 40, .3, emit=2.2),
                 gilt=material("gilt", "c08a34", 1, .3, .35, 40, .35), shaft=material("shaft", "241a18", .2, .45, .4, 60, .3),
                 silver=material("silver", "9aa0a8", 1, .34, .35, 45, .55), lacquer=material("lacquer", "5c1a14", .05, .28, .25, 50, .3))
 
@@ -486,80 +494,257 @@ def mage(name, gender):
     return h
 
 
-def reed_bandit():
-    h = Human("reed_bandit", dict(gender=1, age=.6, muscle=.72, weight=.5, proportions=.7, height=.5, cupsize=.5, firmness=.5),
-              "toigo_light_skin_male_bronze", "short04", "1a1210")
-    m = mats("5a4a2c", "6a6660", "6b5a3a")
-    h.wear("rehmanpolanski_viking_tunic", material("tunic", "55512f", 0, .85, .6, 60, .35))
-    h.wear("rehmanpolanski_viking_pants", material("pants", "2f2620", 0, .85, .5, 60, .3))
-    h.wear("rehmanpolanski_viking_boots", m["leather"])
-    h.tint(h.asset("clothes", "wdg_scruffy_beard", "Clothes"), "1a1210")
-    belt(h, m["leather"], m["trim"], 1.1)
-    pauldrons(h, m["leather"], m["trim"], .9, 2)
-    sword(h, m["steel"], m["leather"], m["leather"], .72, .045)
-    return h
+def crown(h):
+    """Highest point of the finished head; raw vertices ignore the body shape."""
+    bpy.context.view_layer.update()
+    a = h.bone("head")[0]
+    e = h.body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = e.to_mesh()
+    z = max(v.z for v in (h.body.matrix_world @ q.co for q in me.vertices) if abs(v.x) < .07 and abs(v.y - a.y) < .1)
+    e.to_mesh_clear()
+    return z
 
 
-def recolor_skin(h, color, amount=.85):
-    """Pulls the painted skin toward one hue while keeping pores and shading."""
-    for m in h.body.data.materials:
-        nt = m.node_tree
-        for b in [x for x in nt.nodes if x.type == "BSDF_PRINCIPLED"]:
-            s = b.inputs["Base Color"]
-            if not s.links:
-                continue
-            bw, mul, mix = nt.nodes.new("ShaderNodeRGBToBW"), nt.nodes.new("ShaderNodeVectorMath"), nt.nodes.new("ShaderNodeMix")
-            mul.operation, mix.data_type = "SCALE", "RGBA"
-            mul.inputs[0].default_value = [c * 1.9 for c in lin(color)[:3]]
-            mix.inputs["Factor"].default_value = amount
-            src = s.links[0].from_socket
-            nt.links.new(src, bw.inputs[0])
-            nt.links.new(bw.outputs[0], mul.inputs["Scale"])
-            nt.links.new(src, mix.inputs["A"])
-            nt.links.new(mul.outputs[0], mix.inputs["B"])
-            nt.links.new(mix.outputs["Result"], s)
+def helmet(h, steel, trim, plume):
+    """Open steppe helmet: ridged bowl, brow band, cheek and neck guards, and a long horse-hair plume."""
+    a, b = h.bone("head")
+    top = crown(h)
+    cy, z0 = a.y - .012, top - .118          # brow line
+    rx, ry = .092, .112
+
+    def bowl(u, v):
+        t, q = u * 2 * math.pi, v * math.pi / 2
+        k = math.cos(q) ** .82 * (1 + .022 * math.cos(t * 8) * math.cos(q))
+        return Vector((math.sin(t) * rx * k, cy - math.cos(t) * ry * k, z0 + .142 * math.sin(q) ** 1.05))
+    h.rigid(grid("bowl", bowl, 48, 12, steel, closed=True, thick=.006), "head")
+    band = lambda u, v: Vector((math.sin(u * 6.2832) * (rx + .006), cy - math.cos(u * 6.2832) * (ry + .006), z0 - .012 + v * .03 + .012 * max(0, math.cos(u * 6.2832)) ** 8))
+    h.rigid(grid("brow", band, 48, 2, trim, closed=True, thick=.006), "head")
+    for i in range(8):                          # ribs up to the finial
+        h.rigid(tube("rib", [bowl(i / 8, k / 10) * 1.0 + Vector((0, 0, .002)) for k in range(10)], .0042, trim), "head")
+    tip = z0 + .142
+    for z, r0 in ((0, .022), (.02, .014), (.034, .019)):
+        h.rigid(tube("finial", [(0, cy, tip + z - .008), (0, cy, tip + z + .012)], r0, trim), "head")
+
+    def guard(u, v):                            # lamellar curtain round the neck, open at the face
+        t = (.19 + .62 * u) * 2 * math.pi
+        row = 1 + .03 * (v * 5 % 1)
+        return Vector((math.sin(t) * (rx + .004 + .03 * v) * row, cy - math.cos(t) * (ry + .004 + .022 * v) * row, z0 - .012 - .15 * v))
+    h.rigid(grid("guard", guard, 40, 20, steel, thick=.005), "head")
+    h.rigid(tube("hem", [guard(i / 40, 1) for i in range(41)], .005, trim), "head")
+    for i in range(110):                        # plume: strands that rise, then fall behind
+        t = i * 2.399
+        w = .05 * math.sqrt(i / 110)
+        dx, dy = math.sin(t) * w, math.cos(t) * w
+        L = .4 + .12 * ((i * 37) % 10) / 10
+        pts = [(dx * (.25 + 1.3 * q), cy + dy * (.25 + q) + .30 * q ** 1.5 + .02, tip + .03 + .15 * math.sin(min(1, q * 1.5) * math.pi * .62) - L * max(0, q - .3) ** 1.5) for q in [k / 9 for k in range(10)]]
+        h.attach(tube("plume", pts, .0042, plume, taper=[1 - .07 * k for k in range(10)]), lambda p: {"head": 1})
 
 
-def moss_ogre():
-    h = Human("moss_ogre", dict(gender=1, age=.75, muscle=1.0, weight=.95, proportions=.35, height=.9, cupsize=.6, firmness=.4),
-              "old_caucasian_male", "sonntag78_junglebook_hair", "14160e")
-    recolor_skin(h, "5f7a3c")
-    m = mats("3e3322", "55524a", "8a7a50")
-    h.wear("rehmanpolanski_viking_pants", material("pants", "3a2c1e", 0, .9, .8, 40, .4))
-    skirt(h, material("fur", "4a3826", 0, .95, 1.2, 35, .5), m["leather"], .42, 6, .12, wide=1.3)
-    belt(h, m["leather"], m["steel"], 1.33)
-    pauldrons(h, m["steel"], m["leather"], 1.7, 2)
-    P = grip_frame(h)
-    wood, iron = material("club", "4a3420", 0, .85, 1.2, 22, .5), m["steel"]
-    parts = [turned(P, [(-.2 + 1.15 * t, .024 + .07 * max(0, t - .3) ** 1.1) for t in [i / 24 for i in range(25)]] + [(.97, .06), (1.0, .001)], wood, 16, lambda a, x: 1 + .1 * math.sin(a * 3 + x * 9))]
-    for x in (.55, .75, .9):
-        r = .026 + .07 * max(0, (x + .2) / 1.15 - .3) ** 1.1
-        parts.append(turned(P, [(x - .03, r), (x - .028, r + .012), (x + .028, r + .014), (x + .03, r)], iron))
-        for i in range(6):
-            a = i / 6 * 2 * math.pi + x * 5
-            parts.append(tube("spike", [P(x, math.cos(a) * r, math.sin(a) * r), P(x, math.cos(a) * (r + .075), math.sin(a) * (r + .075))], .016, iron, taper=[1.2, .1]))
+def bow(h, wood, trim, string):
+    """Recurved composite bow in the left fist. Returns the string anchor used for drawing."""
+    P = grip_frame(h, "l")
+    N = 36
+    limb = lambda t: (t * .78, .02 - .15 * math.sin(min(1, abs(t) * 1.08) * math.pi / 2) ** 2 + .2 * max(0, abs(t) - .74) ** 1.25 * 2.4)
+    pts = [limb(i / N * 2 - 1) for i in range(N + 1)]
+    F = lambda along, back: P(along, -back - .0, 0)
+    parts = [tube("bow", [F(x, -y) for x, y in pts], .0155, wood, taper=[.55 + .75 * (1 - abs(i / N * 2 - 1)) for i in range(N + 1)]),
+             tube("grip", [F(-.07, -.02), F(.07, -.02)], .021, trim)]
+    for k in (-1, 1):
+        for q in (.2, .55, .97):
+            x, y = limb(k * q)
+            parts.append(tube("ring", [F(x - .012, -y), F(x + .012, -y)], .019 if q < .9 else .013, trim))
+    a, b = limb(-.97), limb(.97)
+    parts.append(tube("string", [F(a[0], -a[1]), F(b[0], -b[1])], .0028, string))
     for q in parts:
-        h.rigid(q, "hand_r")
+        h.rigid(q, "hand_l")
+
+
+def quiver(h, leather, trim, shaft, feather):
+    a, b = h.bone("spine_03")[0], h.bone("spine_03")[1]
+    base = Vector((.1, max(a.y, b.y) + .15, a.z - .2))
+    d = Vector((-.42, .03, 1)).normalized()
+    side = d.cross(Vector((0, 1, 0))).normalized()
+    out = side.cross(d).normalized()
+    ring = lambda x, r, t: base + d * x + side * math.cos(t) * r + out * math.sin(t) * r * .75
+    h.rigid(grid("quiver", lambda u, v: ring(v * .5, .05 + .016 * v, u * 6.2832), 20, 6, leather, closed=True, thick=.008), "spine_03")
+    for v in (.03, .3, .49):
+        h.rigid(tube("hoop", [ring(v, .056 + .016 * v * 2, i / 20 * 6.2832) for i in range(21)], .006, trim), "spine_03")
+    for i in range(9):
+        t = i * 2.4
+        c = ring(.1, .032 * math.sqrt(i / 9), t) - base
+        p = base + c
+        h.rigid(tube("arrow", [p, p + d * (.56 + .03 * (i % 3))], .0045, shaft), "spine_03")
+        e = p + d * (.47 + .03 * (i % 3))
+        for k in range(3):
+            q = k * 2.094 + i
+            w = side * math.cos(q) + out * math.sin(q)
+            h.rigid(mesh("fletch", [e, e + w * .024 + d * .02, e + w * .024 + d * .085, e + d * .1], [(0, 1, 2, 3)], feather, thick=.002), "spine_03")
+
+
+def hood(h, cloth, trim):
+    """Deep hood with a pointed brow; leaves the face open."""
+    a, _ = h.bone("head")
+    top = crown(h)
+    cy, cz = a.y - .005, top - .12
+
+    def f(u, v):
+        t = (u - .5) * 2                        # ear to ear over the head
+        q = v                                   # brow to nape
+        ang = t * math.pi * .74
+        depth = -.128 + .27 * q
+        w = .108 + .028 * math.sin(q * math.pi) - .02 * q
+        ht = .142 + .03 * math.sin(q * math.pi * .8) - .1 * q ** 2.2
+        low = max(0, abs(t) - .62) / .38
+        return Vector((math.sin(ang) * w * (1 - .1 * low), cy + depth + .03 * low * (1 - q), cz + math.cos(ang) * ht - .1 * low))
+    h.rigid(grid("hood", f, 30, 16, cloth, thick=.008, sub=1), "head")
+    h.rigid(tube("hoodrim", [f(i / 40, 0) for i in range(41)], .006, trim), "head")
+
+    def cowl(u, v):
+        t = u * 2 * math.pi
+        r = .085 + .15 * v ** 1.1
+        return Vector((math.sin(t) * r * 1.12, cy + .02 - math.cos(t) * r * .82, cz - .085 - .15 * v + .035 * math.sin(v * math.pi)))
+    h.rigid(grid("cowl", cowl, 40, 8, cloth, closed=True, thick=.01, sub=1), "spine_03")
+    h.rigid(tube("cowlrim", [cowl(i / 40, 1) for i in range(41)], .006, trim), "spine_03")
+
+
+def straps(h, leather, trim):
+    """Crossed baldrics over the chest with small buckles."""
+    a = h.bone("spine_02")[0]
+    for s in (1, -1):
+        pts = []
+        for i in range(25):
+            t = i / 24
+            hit, at, n, _ = h.body.ray_cast(Vector((s * (.15 - .3 * t), -2, a.z + .27 - .33 * t)), Vector((0, 1, 0)))
+            if hit:
+                pts.append(at + n * .03)
+        h.attach(tube("strap", pts, .014, leather), lambda p: {"spine_03": min(1, max(0, (p.z - a.z) / .16)), "spine_01": 1 - min(1, max(0, (p.z - a.z) / .16))})
+
+
+def archer(name, gender):
+    man = gender == 1
+    h = Human(name, dict(gender=gender, age=.52, muscle=.78 if man else .62, weight=.46 if man else .4, proportions=.95, height=.62 if man else .58, cupsize=.5, firmness=.8),
+              "toigo_light_skin_male_bronze" if man else "toigo_light_skin_female_bronze_with_makeup", "short02" if man else "ponytail01", "3a2416" if man else "5a2c14")
+    m = mats("2f5136" if man else "2c6a5a", "6d6a5e", "c09a4a")
+    hide = material("hide", "5a3b24", 0, .55, .6, 45, .35)
+    h.wear("matcreator_mc-bodysuit-2021", material("under", "2c3324" if man else "233330", 0, .8, .6, 80, .3))
+    h.wear("culturalibre_hero-heroine_gloves_1", hide)
+    h.wear("rehmanpolanski_viking_boots" if man else "culturalibre_heroine_boots_1", hide)
+    if man:
+        h.wear("rehmanpolanski_viking_tunic", m["cloth"])
+    else:
+        h.wear("matcreator_mc-scifi-armor_jupiter7", hide)
+    pauldrons(h, hide, m["trim"], .9 if man else .82, 2)
+    skirt(h, m["cloth"], m["trim"], .34, 4, .1, gap=.2, wide=1.16 if man else 1.12)
+    belt(h, m["leather"], m["trim"], 1.13 if man else 1.05)
+    h.cape = cape(h, m["cloth"], m["trim"], .85, .2)
+    quiver(h, hide, m["trim"], material("ash", "b08d5a", 0, .6), material("feather", "d8d2c4", 0, .8))
+    bow(h, material("yew", "6e3218", 0, .35, .4, 60, .35), m["trim"], material("string", "e8e0cc", 0, .7))
     return h
 
 
-def ashen_captain():
-    h = Human("ashen_captain", dict(gender=1, age=.7, muscle=.95, weight=.55, proportions=.85, height=.85, cupsize=.5, firmness=.5),
-              "old_caucasian_male", "long01", "b9b9b4")
-    recolor_skin(h, "8a8f94", .9)
-    m = mats("1c1a20", "34363c", "8e2a1c")
-    glow = material("ember", "ff4a18", 0, .5, 0, 1, .1, emit=5)
-    h.wear("matcreator_mc-bodysuit-2021", m["under"])
-    h.wear("matcreator_mc-scifi-armor_jupiter7", m["steel"])
+def assassin(name, gender):
+    man = gender == 1
+    h = Human(name, dict(gender=gender, age=.5, muscle=.8 if man else .66, weight=.44 if man else .38, proportions=.98, height=.6 if man else .57, cupsize=.5, firmness=.8),
+              "toigo_light_skin_male_bronze" if man else "toigo_light_skin_female_bronze_with_makeup", "short04" if man else "bob02", "15110f" if man else "1a0f16")
+    m = mats("3a1c46" if man else "571426", "4c505a", "a9adb6")
+    hide = material("hide", "201a1e", 0, .42, .6, 45, .35)
+    h.wear("matcreator_mc-bodysuit-2021", material("under", "17151b", 0, .7, .6, 80, .3))
+    h.wear("matcreator_mc-scifi-armor_jupiter7", hide)
+    h.wear("culturalibre_hero-heroine_gloves_1", hide)
+    pauldrons(h, m["steel"], m["trim"], .78, 2)
+    skirt(h, m["cloth"], m["trim"], .44, 4, .07, gap=.34, wide=1.1)
+    belt(h, m["leather"], m["trim"], 1.04)
+    if man:
+        hood(h, m["cloth"], m["trim"])
+    else:
+        h.cape = cape(h, m["cloth"], m["trim"], .7, .13)
+    for hand in "rl":
+        sword(h, m["blade"], m["trim"], m["leather"], .5, .028, hand)
+    return h
+
+
+def civilian(name, gender, skin, hair, tone, clothes, robe, trim, hat=None, weight=.45, age=.55, beard=None):
+    h = Human(name, dict(gender=gender, age=age, muscle=.55, weight=weight, proportions=.85, height=.55, cupsize=.45, firmness=.7), skin, hair, tone)
+    for piece, color in clothes:
+        h.wear(piece, material(piece, color, 0, .82, .5, 60, .25))
+    if beard:
+        h.tint(h.asset("clothes", beard, "Clothes"), tone)
+    cloth, gilt = material("sash", robe, 0, .75, .4, 60, .2), material("trim", trim, .2, .5, .2, 40, .2)
+    belt(h, cloth, gilt, (1.1 if gender else 1.0) if len(clothes) > 2 else (1.06 if gender else .96))
+    top, y = h.bone("pelvis")[0].z + .06, h.bone("pelvis")[0].y
+
+    def tail(u, v, x=0.0):                      # sash ends hanging in front
+        return Vector((x + (u - .5) * (.07 + .02 * v), y - .165 - .035 * v, top - .42 * v))
+    for x, k in ((.02, 1), (-.05, .8)):
+        h.attach(grid("sash", lambda u, v: tail(u, v * k, x), 4, 8, cloth, thick=.006), lambda p: {"pelvis": .5, "thigh_l": .25, "thigh_r": .25})
+    if hat:
+        a = h.bone("head")[0]
+        z = crown(h)
+        h.rigid(turned(lambda q, x=0.0, y=0.0: Vector((x, a.y - .01 + y, z - .05 + q)), [(0, .102), (.03, .106), (.05, .1), (.07, .085), (.075, .06), (.12, .055), (.13, .04), (.135, .001)], material("hat", hat, 0, .8, .4, 50, .2), 28), "head")
+    return h
+
+
+def guard():
+    h = Human("guard", dict(gender=1, age=.58, muscle=.88, weight=.55, proportions=.85, height=.62, cupsize=.5, firmness=.5), "toigo_light_skin_male_bronze", "short04", "1c1512")
+    m = mats("5a1a18", "7a5a48", "b98a3c")
+    h.wear("matcreator_mc-bodysuit-2021", material("under", "4a1614", 0, .8, .5, 90, .3))
+    h.wear("matcreator_mc-scifi-armor_jupiter7", material("lamellar", "6a3a2a", .5, .42, .9, 42, .35, kind="scales"))
     h.wear("culturalibre_hero-heroine_gloves_1", m["leather"])
-    h.wear("culturalibre_skull_helmet", material("bone", "b8b09c", 0, .6, .6, 30, .45))
-    pauldrons(h, m["steel"], m["trim"], 1.4)
-    skirt(h, m["cloth"], m["trim"], .5, 6, .09, wide=1.12)
-    belt(h, m["leather"], m["trim"], 1.13)
-    h.cape = cape(h, m["cloth"], m["trim"], 1.15, .28)
-    sword(h, m["steel"], m["trim"], m["leather"], 1.25, .062, glow=glow)
+    pauldrons(h, m["steel"], m["trim"], 1.05)
+    skirt(h, material("plates", "6a2a20", .3, .45, .9, 45, .35, kind="scales"), m["trim"], .46, 6, .08, wide=1.1)
+    belt(h, m["leather"], m["trim"], 1.06)
+    helmet(h, material("helm", "8d939c", 1, .3, .25, 30, .3), m["trim"], material("plume", "8e1a1c", 0, .7, 0, 40, .4))
+    sword(h, m["blade"], m["trim"], m["leather"], .85, .032)
     return h
 
 
-CHARACTERS = {"warrior_m": warrior_m, "warrior_f": warrior_f, "mage_m": lambda: mage("mage_m", 1), "mage_f": lambda: mage("mage_f", 0),
-              "reed_bandit": reed_bandit, "moss_ogre": moss_ogre, "ashen_captain": ashen_captain}
+TOWN = {
+    "elder": lambda: civilian("elder", 1, "middleage_asian_male", "rehmanpolanski_hair_bun_brown", "d8d8d6", [("matcreator_mc-bodysuit-2021", "2a2c3c"), ("donitz_monk_robe", "8d8f9c")], "3a4468", "c8b27a", age=.85, weight=.4, beard="rehmanpolanski_beard_viking"),
+    "merchant": lambda: civilian("merchant", 1, "middleage_asian_male", "short04", "1a1412", [("matcreator_mc-bodysuit-2021", "222a38"), ("donitz_monk_robe", "34507a")], "24385c", "c8a24a", hat="22304c", weight=.62, age=.65, beard="wdg_scruffy_beard"),
+    "smith": lambda: civilian("smith", 1, "toigo_light_skin_male_bronze", "short04", "15100e", [("rehmanpolanski_viking_pants", "2f2620"), ("rehmanpolanski_viking_boots", "3a261b"), ("rehmanpolanski_viking_tunic", "7a3a22")], "3a261b", "8a6a3a", weight=.6, age=.6, beard="grinsegold_beard_sigmund_wip"),
+    "tailor": lambda: civilian("tailor", 0, "toigo_light_skin_with_natural_makeup", "rehmanpolanski_hair_bun_brown", "17100e", [("matcreator_mc-bodysuit-2021", "5a2a3c"), ("donitz_monk_robe", "b05a78")], "7a2c4c", "e0c070"),
+    "townsman_a": lambda: civilian("townsman_a", 1, "toigo_light_skin_male_bronze", "rehmanpolanski_hair_bun_brown", "17100e", [("rehmanpolanski_viking_pants", "3a3c42"), ("rehmanpolanski_viking_boots", "2c2420"), ("rehmanpolanski_viking_tunic", "8a949c")], "59646e", "3c444c"),
+    "townsman_b": lambda: civilian("townsman_b", 1, "middleage_asian_male", "rehmanpolanski_hair_bun_brown", "1c1410", [("rehmanpolanski_viking_pants", "4a3a2c"), ("rehmanpolanski_viking_boots", "2c2018"), ("rehmanpolanski_viking_tunic", "8a6a48")], "6a4a30", "3a281a"),
+    "townswoman": lambda: civilian("townswoman", 0, "toigo_light_skin_with_natural_makeup", "long01", "120d0c", [("matcreator_mc-bodysuit-2021", "c8c4b8"), ("donitz_monk_robe", "5a86b8")], "3a5f94", "d8d0b8"),
+    "guard": guard,
+}
+
+
+class Dummy:
+    """Wooden training figure on a post. It only sways and breaks."""
+    cape, edges = None, {}
+
+    def __init__(self):
+        self.rig = bpy.data.objects.new("Dummy", None)
+        self.body = bpy.data.objects.new("Pivot", None)
+        for o in (self.rig, self.body):
+            bpy.context.scene.collection.objects.link(o)
+        self.body.parent = self.rig
+        wood, dark, rope = material("wood", "8f7046", 0, .75, .9, 18, .3), material("dark", "6a4626", 0, .8, .9, 18, .35), material("rope", "c8ab74", 0, .9, .8, 90, .3)
+        up = lambda q, x=0.0, y=0.0: Vector((x, y, q))
+        arm = lambda q, x=0.0, y=0.0: Vector((q, x, 1.28 + y))
+        parts = [turned(up, [(0, .3), (.05, .3), (.08, .26), (.09, .06)], dark, 24), turned(up, [(.05, .055), (.8, .05), (1.7, .045)], dark, 14),
+                 turned(up, [(.78, .1), (.8, .135), (.95, .14), (1.12, .165), (1.3, .19), (1.38, .17), (1.42, .08), (1.44, .05)], wood, 24),
+                 turned(up, [(1.45, .05), (1.48, .09), (1.56, .118), (1.64, .115), (1.72, .08), (1.75, .001)], wood, 24),
+                 turned(arm, [(-.62, .001), (-.6, .06), (-.55, .07), (-.42, .055), (-.2, .06), (0, .06), (.2, .06), (.42, .055), (.55, .07), (.6, .06), (.62, .001)], wood, 16)]
+        for z, r0 in ((.86, .143), (1.08, .163), (1.2, .18), (1.46, .062), (.5, .058)):
+            for k in range(3):
+                parts.append(tube("rope", [(math.sin(i / 24 * 6.2832) * (r0 + .008), math.cos(i / 24 * 6.2832) * (r0 + .008), z + k * .02) for i in range(25)], .011, rope))
+        for s in (-1, 1):
+            for k in range(3):
+                parts.append(tube("rope", [(s * (.3 + k * .02), math.sin(i / 16 * 6.2832) * .066, 1.28 + math.cos(i / 16 * 6.2832) * .066) for i in range(17)], .01, rope))
+        for q in parts:
+            q.parent = self.body
+
+    def pose(self, anim, t):
+        a = 0
+        if anim == "hit":
+            a = 15 * math.sin(t * math.pi * 2.5) * (1 - t) ** 1.3
+        elif anim == "death":
+            a = 84 * min(1, t / .8) ** 2 - 5 * math.sin(max(0, t - .8) / .2 * math.pi)
+        self.body.rotation_euler = (math.radians(a), 0, 0)
+
+
+CHARACTERS = {**TOWN, "training_dummy": Dummy, "warrior_m": warrior_m, "warrior_f": warrior_f, "warrior_m_helm": lambda: warrior_m(True), "warrior_f_helm": lambda: warrior_f(True), "mage_m": lambda: mage("mage_m", 1), "mage_f": lambda: mage("mage_f", 0),
+              "archer_m": lambda: archer("archer_m", 1), "archer_f": lambda: archer("archer_f", 0),
+              "assassin_m": lambda: assassin("assassin_m", 1), "assassin_f": lambda: assassin("assassin_f", 0)}

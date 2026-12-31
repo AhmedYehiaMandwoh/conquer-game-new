@@ -5,7 +5,7 @@ package protocol
 import "encoding/json"
 
 // Version changes whenever client and server stop being compatible.
-const Version = 2
+const Version = 3
 
 // Envelope wraps every message: "t" names the type, "d" holds its payload.
 type Envelope struct {
@@ -47,9 +47,42 @@ type (
 	SpendRequest struct {
 		Attribute string `json:"attribute"`
 	}
+	// MoveRequest names a destination; "jump" uses it too.
 	MoveRequest struct {
 		X float64 `json:"x"`
 		Y float64 `json:"y"`
+	}
+	CastRequest struct {
+		Skill  string `json:"skill"`
+		Target int64  `json:"target"`
+	}
+	// SlotRequest points at a bag slot: "use", "equip" and "discard".
+	SlotRequest struct {
+		Slot int `json:"slot"`
+	}
+	SwapRequest struct {
+		From int `json:"from"`
+		To   int `json:"to"`
+	}
+	UnequipRequest struct {
+		Gear string `json:"gear"`
+	}
+	TradeRequest struct {
+		NPC  int64  `json:"npc"`
+		Item string `json:"item"` // buying
+		Slot int    `json:"slot"` // selling
+		N    int    `json:"n"`
+	}
+	QuestRequest struct {
+		ID string `json:"id"`
+	}
+	ChatRequest struct {
+		Channel string `json:"channel"`
+		Text    string `json:"text"`
+	}
+	GuildRequest struct {
+		Action string `json:"action"`
+		Name   string `json:"name"`
 	}
 )
 
@@ -80,6 +113,10 @@ type (
 		X       float64 `json:"x"`
 		Y       float64 `json:"y"`
 		Speed   float64 `json:"speed"`
+		Helm    bool    `json:"helm,omitempty"`
+		Guild   string  `json:"guild,omitempty"`
+		Boss    bool    `json:"boss,omitempty"`
+		NPC     *NPC    `json:"npc,omitempty"`
 		// Path holds the remaining waypoints when the entity is walking.
 		Path []Point `json:"path,omitempty"`
 	}
@@ -88,6 +125,84 @@ type (
 		Speed float64 `json:"speed"`
 		// Path starts at the authoritative current position.
 		Path []Point `json:"path"`
+	}
+	NPC struct {
+		Key   string     `json:"key"`
+		Title string     `json:"title"`
+		Role  string     `json:"role"`
+		Model string     `json:"model"`
+		Face  [2]float64 `json:"face"`
+	}
+	// Jump starts at From; the entity lands on To after MS.
+	Jump struct {
+		ID   int64 `json:"id"`
+		From Point `json:"from"`
+		To   Point `json:"to"`
+		MS   int   `json:"ms"`
+	}
+	Hit struct {
+		ID     int64 `json:"id"`
+		Damage int   `json:"damage"`
+		Crit   bool  `json:"crit,omitempty"`
+		HP     int   `json:"hp"`
+	}
+	// Skill announces a cast and everything it struck. At is the centre of its effect.
+	Skill struct {
+		ID     int64  `json:"id"`
+		Skill  string `json:"skill"`
+		Target int64  `json:"target,omitempty"`
+		At     Point  `json:"at"`
+		Leap   *Point `json:"leap,omitempty"`
+		Hits   []Hit  `json:"hits"`
+		MS     int    `json:"ms"`
+	}
+	Cooldown struct {
+		Skill string `json:"skill"`
+		MS    int    `json:"ms"`
+	}
+	Buff struct {
+		Skill string `json:"skill"`
+		MS    int    `json:"ms"`
+	}
+	Drop struct {
+		ID    int64   `json:"id"`
+		Item  string  `json:"item,omitempty"`
+		Gold  int     `json:"gold,omitempty"`
+		N     int     `json:"n,omitempty"`
+		X     float64 `json:"x"`
+		Y     float64 `json:"y"`
+		Owner int64   `json:"owner,omitempty"`
+	}
+	Look struct {
+		ID    int64  `json:"id"`
+		Helm  bool   `json:"helm"`
+		Guild string `json:"guild"`
+	}
+	Dialog struct {
+		ID    int64    `json:"id"`
+		Lines []string `json:"lines"`
+		Shop  []string `json:"shop,omitempty"`
+	}
+	Quests struct {
+		Active map[string]int `json:"active"` // kills so far
+		Done   []string       `json:"done"`
+	}
+	Chat struct {
+		Channel string `json:"channel"`
+		From    string `json:"from,omitempty"`
+		Text    string `json:"text"`
+	}
+	GuildMember struct {
+		Name   string `json:"name"`
+		Class  string `json:"class"`
+		Level  int    `json:"level"`
+		Leader bool   `json:"leader"`
+		Online bool   `json:"online"`
+	}
+	Guild struct {
+		Name    string        `json:"name"` // empty when in no guild
+		Leader  bool          `json:"leader"`
+		Members []GuildMember `json:"members"`
 	}
 	Despawn struct {
 		ID int64 `json:"id"`
@@ -120,6 +235,7 @@ type (
 		Defense    int     `json:"defense"`
 		Crit       float64 `json:"crit"`
 		Points     int     `json:"points"`
+		Speed      float64 `json:"speed"`
 		Attributes any     `json:"attributes"`
 	}
 	WorldEnter struct {
@@ -127,5 +243,9 @@ type (
 		Stats    Stats    `json:"stats"`
 		Map      any      `json:"map"`
 		Entities []Entity `json:"entities"`
+		Drops    []Drop   `json:"drops"`
+		Bag      any      `json:"bag"`
+		Quests   Quests   `json:"quests"`
+		Catalog  any      `json:"catalog"`
 	}
 )

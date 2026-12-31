@@ -99,6 +99,16 @@
    3
   ]
  },
+ "trade_table": {
+  "anchor": [
+   82,
+   98
+  ],
+  "footprint": [
+   2,
+   1
+  ]
+ },
  "stone_lantern": {
   "anchor": [
    41,

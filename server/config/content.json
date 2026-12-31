@@ -1,0 +1,1000 @@
+{
+ "start": {
+  "gold": 100,
+  "items": [
+   [
+    "potion_hp",
+    5
+   ],
+   [
+    "potion_mp",
+    5
+   ]
+  ],
+  "gear": {
+   "warrior": "glaive_1",
+   "mage": "staff_1",
+   "archer": "bow_1",
+   "assassin": "blades_1"
+  },
+  "bag": 36
+ },
+ "items": {
+  "potion_hp": {
+   "name": "Red Elixir",
+   "slot": "potion",
+   "price": 12,
+   "level": 1,
+   "text": "Restores 90 health.",
+   "heal_hp": 90,
+   "stack": 99
+  },
+  "potion_mp": {
+   "name": "Blue Elixir",
+   "slot": "potion",
+   "price": 14,
+   "level": 1,
+   "text": "Restores 70 mana.",
+   "heal_mp": 70,
+   "stack": 99
+  },
+  "potion_hp2": {
+   "name": "Great Red Elixir",
+   "slot": "potion",
+   "price": 45,
+   "level": 6,
+   "text": "Restores 280 health.",
+   "heal_hp": 280,
+   "stack": 99
+  },
+  "potion_mp2": {
+   "name": "Great Blue Elixir",
+   "slot": "potion",
+   "price": 50,
+   "level": 6,
+   "text": "Restores 200 mana.",
+   "heal_mp": 200,
+   "stack": 99
+  },
+  "glaive_1": {
+   "name": "Recruit's Glaive",
+   "slot": "weapon",
+   "price": 60,
+   "level": 1,
+   "text": "",
+   "classes": [
+    "warrior"
+   ],
+   "attack": 4,
+   "crit": 0
+  },
+  "glaive_2": {
+   "name": "Ember Glaive",
+   "slot": "weapon",
+   "price": 420,
+   "level": 4,
+   "text": "",
+   "classes": [
+    "warrior"
+   ],
+   "attack": 13,
+   "crit": 0.02
+  },
+  "glaive_3": {
+   "name": "Sunforged Glaive",
+   "slot": "weapon",
+   "price": 1900,
+   "level": 9,
+   "text": "",
+   "classes": [
+    "warrior"
+   ],
+   "attack": 27,
+   "crit": 0.04
+  },
+  "staff_1": {
+   "name": "Novice Staff",
+   "slot": "weapon",
+   "price": 60,
+   "level": 1,
+   "text": "",
+   "classes": [
+    "mage"
+   ],
+   "attack": 4,
+   "crit": 0
+  },
+  "staff_2": {
+   "name": "Cloudscroll Staff",
+   "slot": "weapon",
+   "price": 420,
+   "level": 4,
+   "text": "",
+   "classes": [
+    "mage"
+   ],
+   "attack": 13,
+   "crit": 0.02
+  },
+  "staff_3": {
+   "name": "Stormcloud Staff",
+   "slot": "weapon",
+   "price": 1900,
+   "level": 9,
+   "text": "",
+   "classes": [
+    "mage"
+   ],
+   "attack": 27,
+   "crit": 0.04
+  },
+  "bow_1": {
+   "name": "Hunter's Bow",
+   "slot": "weapon",
+   "price": 60,
+   "level": 1,
+   "text": "",
+   "classes": [
+    "archer"
+   ],
+   "attack": 4,
+   "crit": 0
+  },
+  "bow_2": {
+   "name": "Yew Longbow",
+   "slot": "weapon",
+   "price": 420,
+   "level": 4,
+   "text": "",
+   "classes": [
+    "archer"
+   ],
+   "attack": 13,
+   "crit": 0.02
+  },
+  "bow_3": {
+   "name": "Gale Bow",
+   "slot": "weapon",
+   "price": 1900,
+   "level": 9,
+   "text": "",
+   "classes": [
+    "archer"
+   ],
+   "attack": 27,
+   "crit": 0.04
+  },
+  "blades_1": {
+   "name": "Street Blades",
+   "slot": "weapon",
+   "price": 60,
+   "level": 1,
+   "text": "",
+   "classes": [
+    "assassin"
+   ],
+   "attack": 4,
+   "crit": 0
+  },
+  "blades_2": {
+   "name": "Dusk Blades",
+   "slot": "weapon",
+   "price": 420,
+   "level": 4,
+   "text": "",
+   "classes": [
+    "assassin"
+   ],
+   "attack": 13,
+   "crit": 0.02
+  },
+  "blades_3": {
+   "name": "Moonless Blades",
+   "slot": "weapon",
+   "price": 1900,
+   "level": 9,
+   "text": "",
+   "classes": [
+    "assassin"
+   ],
+   "attack": 27,
+   "crit": 0.04
+  },
+  "helmet_iron": {
+   "name": "Iron Helmet",
+   "slot": "helmet",
+   "price": 180,
+   "level": 3,
+   "text": "",
+   "defense": 5,
+   "hp": 20
+  },
+  "helmet_plumed": {
+   "name": "Plumed War Helmet",
+   "slot": "helmet",
+   "price": 900,
+   "level": 6,
+   "text": "Worn by the gate guards. Shows on warriors.",
+   "defense": 11,
+   "hp": 60
+  },
+  "armor_padded": {
+   "name": "Padded Armour",
+   "slot": "armor",
+   "price": 150,
+   "level": 2,
+   "text": "",
+   "defense": 7,
+   "hp": 25
+  },
+  "armor_scale": {
+   "name": "Scale Armour",
+   "slot": "armor",
+   "price": 950,
+   "level": 7,
+   "text": "",
+   "defense": 17,
+   "hp": 80
+  },
+  "boots_hide": {
+   "name": "Hide Boots",
+   "slot": "boots",
+   "price": 90,
+   "level": 1,
+   "text": "",
+   "defense": 2,
+   "speed": 0.03
+  },
+  "boots_wind": {
+   "name": "Windstep Boots",
+   "slot": "boots",
+   "price": 700,
+   "level": 6,
+   "text": "",
+   "defense": 5,
+   "speed": 0.08
+  },
+  "ring_bone": {
+   "name": "Bone Ring",
+   "slot": "ring",
+   "price": 80,
+   "level": 1,
+   "text": "",
+   "attack": 2
+  },
+  "ring_jade": {
+   "name": "Jade Ring",
+   "slot": "ring",
+   "price": 380,
+   "level": 5,
+   "text": "",
+   "attack": 5,
+   "crit": 0.02
+  },
+  "ring_ember": {
+   "name": "Ember Ring",
+   "slot": "ring",
+   "price": 1500,
+   "level": 9,
+   "text": "Warm to the touch.",
+   "attack": 11,
+   "crit": 0.04
+  },
+  "necklace_fang": {
+   "name": "Fang Necklace",
+   "slot": "necklace",
+   "price": 160,
+   "level": 2,
+   "text": "",
+   "attack": 2,
+   "mp": 20
+  },
+  "necklace_jade": {
+   "name": "Jade Necklace",
+   "slot": "necklace",
+   "price": 640,
+   "level": 6,
+   "text": "",
+   "hp": 50,
+   "mp": 60
+  }
+ },
+ "skills": {
+  "ember_cut": {
+   "name": "Ember Cut",
+   "class": "warrior",
+   "level": 1,
+   "kind": "strike",
+   "mp": 5,
+   "cooldown_s": 3,
+   "fx": "slash",
+   "text": "A burning cut at one enemy.",
+   "power": 1.6
+  },
+  "fire_wave": {
+   "name": "Fire Wave",
+   "class": "warrior",
+   "level": 2,
+   "kind": "blast",
+   "mp": 9,
+   "cooldown_s": 6,
+   "fx": "fire",
+   "text": "A wave of fire around the target.",
+   "power": 1.35,
+   "radius": 2.6,
+   "range": 5
+  },
+  "dragon_leap": {
+   "name": "Dragon Leap",
+   "class": "warrior",
+   "level": 3,
+   "kind": "leap",
+   "mp": 10,
+   "cooldown_s": 9,
+   "fx": "leap",
+   "text": "Leap onto an enemy and strike all around it.",
+   "power": 1.7,
+   "radius": 2.4,
+   "range": 9
+  },
+  "whirl": {
+   "name": "Whirling Glaive",
+   "class": "warrior",
+   "level": 3,
+   "kind": "sweep",
+   "mp": 12,
+   "cooldown_s": 7,
+   "fx": "whirl",
+   "text": "Spin the blade through everyone near you.",
+   "power": 1.5,
+   "radius": 2.8
+  },
+  "iron_wall": {
+   "name": "Iron Wall",
+   "class": "warrior",
+   "level": 3,
+   "kind": "buff",
+   "mp": 10,
+   "cooldown_s": 20,
+   "fx": "shield",
+   "text": "Defense up 60% for 12 seconds.",
+   "defense": 0.6,
+   "duration_s": 12
+  },
+  "war_spirit": {
+   "name": "War Spirit",
+   "class": "warrior",
+   "level": 3,
+   "kind": "buff",
+   "mp": 12,
+   "cooldown_s": 25,
+   "fx": "aura",
+   "text": "Attack up 35% for 12 seconds.",
+   "attack": 0.35,
+   "duration_s": 12
+  },
+  "spirit_bolt": {
+   "name": "Spirit Bolt",
+   "class": "mage",
+   "level": 1,
+   "kind": "strike",
+   "mp": 9,
+   "cooldown_s": 2.5,
+   "fx": "bolt",
+   "text": "A heavy bolt of spirit light.",
+   "power": 1.7,
+   "range": 8
+  },
+  "flame_burst": {
+   "name": "Flame Burst",
+   "class": "mage",
+   "level": 2,
+   "kind": "blast",
+   "mp": 18,
+   "cooldown_s": 6,
+   "fx": "fire",
+   "text": "Fire erupts around the target.",
+   "power": 1.45,
+   "radius": 3,
+   "range": 8
+  },
+  "frost_ring": {
+   "name": "Frost Ring",
+   "class": "mage",
+   "level": 3,
+   "kind": "sweep",
+   "mp": 20,
+   "cooldown_s": 9,
+   "fx": "frost",
+   "text": "Ice bursts outward around you.",
+   "power": 1.6,
+   "radius": 3.4
+  },
+  "mend": {
+   "name": "Mend",
+   "class": "mage",
+   "level": 3,
+   "kind": "heal",
+   "mp": 22,
+   "cooldown_s": 8,
+   "fx": "heal",
+   "text": "Restores 35% of your health.",
+   "heal": 0.35
+  },
+  "ward": {
+   "name": "Cloud Ward",
+   "class": "mage",
+   "level": 3,
+   "kind": "buff",
+   "mp": 20,
+   "cooldown_s": 22,
+   "fx": "shield",
+   "text": "Defense up 80% for 12 seconds.",
+   "defense": 0.8,
+   "duration_s": 12
+  },
+  "star_fall": {
+   "name": "Star Fall",
+   "class": "mage",
+   "level": 6,
+   "kind": "blast",
+   "mp": 40,
+   "cooldown_s": 16,
+   "fx": "star",
+   "text": "Stars fall on a wide area.",
+   "power": 2.6,
+   "radius": 4,
+   "range": 8
+  },
+  "piercing_shot": {
+   "name": "Piercing Shot",
+   "class": "archer",
+   "level": 1,
+   "kind": "strike",
+   "mp": 6,
+   "cooldown_s": 3,
+   "fx": "arrow",
+   "text": "One arrow, straight through.",
+   "power": 1.7,
+   "range": 9
+  },
+  "arrow_rain": {
+   "name": "Arrow Rain",
+   "class": "archer",
+   "level": 2,
+   "kind": "blast",
+   "mp": 12,
+   "cooldown_s": 7,
+   "fx": "rain",
+   "text": "Arrows fall around the target.",
+   "power": 1.35,
+   "radius": 3,
+   "range": 8.5
+  },
+  "fire_arrow": {
+   "name": "Fire Arrow",
+   "class": "archer",
+   "level": 3,
+   "kind": "blast",
+   "mp": 13,
+   "cooldown_s": 6,
+   "fx": "fire",
+   "text": "The arrow bursts into flame.",
+   "power": 1.6,
+   "radius": 2,
+   "range": 9
+  },
+  "swift_wind": {
+   "name": "Swift Wind",
+   "class": "archer",
+   "level": 3,
+   "kind": "buff",
+   "mp": 10,
+   "cooldown_s": 20,
+   "fx": "wind",
+   "text": "Move 30% faster for 10 seconds.",
+   "speed": 0.3,
+   "duration_s": 10
+  },
+  "hawk_eye": {
+   "name": "Hawk Eye",
+   "class": "archer",
+   "level": 3,
+   "kind": "buff",
+   "mp": 12,
+   "cooldown_s": 25,
+   "fx": "aura",
+   "text": "Critical chance up 25 points for 12 seconds.",
+   "crit": 0.25,
+   "duration_s": 12
+  },
+  "storm_volley": {
+   "name": "Storm Volley",
+   "class": "archer",
+   "level": 6,
+   "kind": "blast",
+   "mp": 26,
+   "cooldown_s": 14,
+   "fx": "rain",
+   "text": "A storm of arrows.",
+   "power": 2.4,
+   "radius": 3.6,
+   "range": 9
+  },
+  "twin_fang": {
+   "name": "Twin Fang",
+   "class": "assassin",
+   "level": 1,
+   "kind": "strike",
+   "mp": 6,
+   "cooldown_s": 2.5,
+   "fx": "slash",
+   "text": "Both blades at once.",
+   "power": 1.65
+  },
+  "shadow_step": {
+   "name": "Shadow Step",
+   "class": "assassin",
+   "level": 2,
+   "kind": "leap",
+   "mp": 9,
+   "cooldown_s": 6,
+   "fx": "leap",
+   "text": "Appear beside an enemy and cut.",
+   "power": 1.6,
+   "radius": 1.6,
+   "range": 9
+  },
+  "blade_storm": {
+   "name": "Blade Storm",
+   "class": "assassin",
+   "level": 3,
+   "kind": "sweep",
+   "mp": 13,
+   "cooldown_s": 7,
+   "fx": "whirl",
+   "text": "Cuts everyone around you.",
+   "power": 1.55,
+   "radius": 2.6
+  },
+  "night_veil": {
+   "name": "Night Veil",
+   "class": "assassin",
+   "level": 3,
+   "kind": "buff",
+   "mp": 11,
+   "cooldown_s": 20,
+   "fx": "wind",
+   "text": "Move 35% faster for 8 seconds.",
+   "speed": 0.35,
+   "duration_s": 8
+  },
+  "killer_focus": {
+   "name": "Killer Focus",
+   "class": "assassin",
+   "level": 3,
+   "kind": "buff",
+   "mp": 12,
+   "cooldown_s": 25,
+   "fx": "aura",
+   "text": "Critical chance up 30 points for 10 seconds.",
+   "crit": 0.3,
+   "duration_s": 10
+  },
+  "execution": {
+   "name": "Execution",
+   "class": "assassin",
+   "level": 6,
+   "kind": "strike",
+   "mp": 24,
+   "cooldown_s": 14,
+   "fx": "slash",
+   "text": "One terrible cut.",
+   "power": 3.2
+  }
+ },
+ "quests": [
+  {
+   "id": "first_steps",
+   "name": "First Steps",
+   "level": 1,
+   "monster": "training_dummy",
+   "count": 1,
+   "xp": 20,
+   "gold": 30,
+   "items": [
+    "potion_hp"
+   ],
+   "text": "Show me you can hold a weapon. Break one of the training dummies beside the pond.",
+   "done": "Good arm. Take this, you will need it out there."
+  },
+  {
+   "id": "boar_trouble",
+   "name": "Trouble in the Fields",
+   "level": 1,
+   "monster": "thorn_boar",
+   "count": 6,
+   "xp": 90,
+   "gold": 60,
+   "items": [
+    "boots_hide"
+   ],
+   "text": "Boars are digging up the fields beyond the south gate. Drive off six of them.",
+   "done": "The farmers can sleep tonight. These boots are yours."
+  },
+  {
+   "id": "wolf_pack",
+   "name": "The Grey Pack",
+   "level": 3,
+   "monster": "grey_wolf",
+   "count": 8,
+   "xp": 260,
+   "gold": 140,
+   "items": [
+    "armor_padded"
+   ],
+   "text": "Wolves have come down from the hills. Hunt eight before they reach the walls.",
+   "done": "Eight pelts. The gate guards send their thanks, and this armour."
+  },
+  {
+   "id": "stingers",
+   "name": "Stingers by the Road",
+   "level": 5,
+   "monster": "sand_scorpion",
+   "count": 8,
+   "xp": 480,
+   "gold": 260,
+   "items": [
+    "ring_jade"
+   ],
+   "text": "Something with too many legs hunts travellers in the north-east fields. Eight of them must go.",
+   "done": "The road is open again. Wear this ring well."
+  },
+  {
+   "id": "burning_stripes",
+   "name": "Burning Stripes",
+   "level": 7,
+   "monster": "ember_tiger",
+   "count": 8,
+   "xp": 900,
+   "gold": 420,
+   "items": [
+    "helmet_plumed"
+   ],
+   "text": "The ember tigers hunt by daylight now. Bring down eight.",
+   "done": "A hunter's work. A guard captain's helmet for you."
+  },
+  {
+   "id": "dusk_bear",
+   "name": "The Dusk Bear",
+   "level": 9,
+   "monster": "dusk_bear",
+   "count": 1,
+   "xp": 2000,
+   "gold": 1000,
+   "items": [
+    "ring_ember"
+   ],
+   "text": "In the far south-east waits a bear with a crest of bone. End it, and take friends with you.",
+   "done": "Then the stories were true, and so are you."
+  }
+ ],
+ "npcs": {
+  "twin_city": [
+   {
+    "id": "elder",
+    "name": "Elder Shen",
+    "title": "Quest Giver",
+    "role": "quest",
+    "model": "elder",
+    "x": 20.5,
+    "y": 11.5,
+    "face": [
+     1,
+     1
+    ],
+    "lines": [
+     "The city stands because someone always stood up for it."
+    ]
+   },
+   {
+    "id": "guard_a",
+    "name": "Guard",
+    "title": "Guard",
+    "role": "talk",
+    "model": "guard",
+    "x": 20.5,
+    "y": 16.5,
+    "face": [
+     1,
+     0
+    ],
+    "lines": [
+     "Boars and wolves roam south of the gate. Tigers and scorpions keep to the east, across the bridge.",
+     "Hold Ctrl and click to jump. It has saved my life twice."
+    ]
+   },
+   {
+    "id": "guard_b",
+    "name": "Guard",
+    "title": "Guard",
+    "role": "talk",
+    "model": "guard",
+    "x": 33.5,
+    "y": 48.5,
+    "face": [
+     0,
+     1
+    ],
+    "lines": [
+     "Beyond this gate the city cannot help you.",
+     "If you see the bear with the bone crest, run."
+    ]
+   },
+   {
+    "id": "guard_c",
+    "name": "Guard",
+    "title": "Guard",
+    "role": "talk",
+    "model": "guard",
+    "x": 49.5,
+    "y": 29.5,
+    "face": [
+     1,
+     0
+    ],
+    "lines": [
+     "Across the bridge: wolves, then scorpions to the north and tigers to the south."
+    ]
+   },
+   {
+    "id": "merchant",
+    "name": "Merchant Bao",
+    "title": "Merchant",
+    "role": "shop",
+    "model": "merchant",
+    "x": 20.5,
+    "y": 23.5,
+    "face": [
+     1,
+     0
+    ],
+    "shop": [
+     "potion_hp",
+     "potion_mp",
+     "potion_hp2",
+     "potion_mp2",
+     "ring_bone",
+     "necklace_fang"
+    ],
+    "lines": []
+   },
+   {
+    "id": "grocer",
+    "name": "Grocer Lin",
+    "title": "Market",
+    "role": "shop",
+    "model": "tailor",
+    "x": 25.5,
+    "y": 43.5,
+    "face": [
+     0,
+     1
+    ],
+    "shop": [
+     "potion_hp",
+     "potion_mp",
+     "potion_hp2",
+     "potion_mp2"
+    ],
+    "lines": []
+   },
+   {
+    "id": "smith",
+    "name": "Smith Garo",
+    "title": "Weapons",
+    "role": "shop",
+    "model": "smith",
+    "x": 31.5,
+    "y": 45.5,
+    "face": [
+     0,
+     1
+    ],
+    "shop": [
+     "glaive_1",
+     "glaive_2",
+     "glaive_3",
+     "staff_1",
+     "staff_2",
+     "staff_3",
+     "bow_1",
+     "bow_2",
+     "bow_3",
+     "blades_1",
+     "blades_2",
+     "blades_3"
+    ],
+    "lines": []
+   },
+   {
+    "id": "tailor",
+    "name": "Tailor Mei",
+    "title": "Armour",
+    "role": "shop",
+    "model": "tailor",
+    "x": 38.5,
+    "y": 43.5,
+    "face": [
+     0,
+     1
+    ],
+    "shop": [
+     "helmet_iron",
+     "helmet_plumed",
+     "armor_padded",
+     "armor_scale",
+     "boots_hide",
+     "boots_wind"
+    ],
+    "lines": []
+   },
+   {
+    "id": "jeweller",
+    "name": "Jeweller Ono",
+    "title": "Jewellery",
+    "role": "shop",
+    "model": "merchant",
+    "x": 45.5,
+    "y": 35.5,
+    "face": [
+     -1,
+     0
+    ],
+    "shop": [
+     "ring_bone",
+     "ring_jade",
+     "necklace_fang",
+     "necklace_jade"
+    ],
+    "lines": []
+   },
+   {
+    "id": "town_0",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townsman_a",
+    "x": 21.5,
+    "y": 9.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 2,
+    "lines": [
+     "Lovely blossoms this year."
+    ]
+   },
+   {
+    "id": "town_1",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townsman_a",
+    "x": 20.5,
+    "y": 19.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 3,
+    "lines": [
+     "The merchant by the barrels has the best elixirs."
+    ]
+   },
+   {
+    "id": "town_2",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townsman_b",
+    "x": 24.5,
+    "y": 19.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 3,
+    "lines": [
+     "I would not go past the bridge without a friend."
+    ]
+   },
+   {
+    "id": "town_3",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townsman_b",
+    "x": 26.5,
+    "y": 18.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 3,
+    "lines": [
+     "They say the dragon in the fountain was alive once."
+    ]
+   },
+   {
+    "id": "town_4",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townswoman",
+    "x": 28.5,
+    "y": 19.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 2.5,
+    "lines": [
+     "The elder is looking for brave people. He is by the great hall."
+    ]
+   },
+   {
+    "id": "town_5",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townswoman",
+    "x": 36.5,
+    "y": 43.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 4,
+    "lines": [
+     "The market has everything today."
+    ]
+   },
+   {
+    "id": "town_6",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townsman_a",
+    "x": 42.5,
+    "y": 28.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 4,
+    "lines": [
+     "The portal? It has been asleep for years."
+    ]
+   },
+   {
+    "id": "town_7",
+    "name": "Townsfolk",
+    "title": "",
+    "role": "talk",
+    "model": "townsman_b",
+    "x": 22.5,
+    "y": 34.5,
+    "face": [
+     1,
+     1
+    ],
+    "wander": 3,
+    "lines": [
+     "Watch your step near the water."
+    ]
+   }
+  ]
+ }
+}

@@ -2,7 +2,7 @@
 
 An original online isometric MMORPG for Windows. Working title.
 
-**Status: Milestone 2.** Accounts, characters, Twin City and the fields around it, click-to-move, real-time multiplayer, monsters, combat, experience, levels and attributes work. Warrior and Mage are playable (man or woman); Archer and Assassin exist on the server but have no models yet. There are no items, quests, skills or chat yet. See `docs/ROADMAP.md`.
+**Status: Milestone 3 (0.3.0).** Accounts, up to four characters each, all four classes (man or woman), Twin City and the fields around it, click-to-move and Ctrl-click jumps, real-time multiplayer, beasts, three-blow combos, 24 skills, items, equipment, shops, quests, chat, guilds, a full map, music and sound work. Parties, friends, more maps and the installer are still to come. See `docs/ROADMAP.md`.
 
 ## Play
 
@@ -22,6 +22,8 @@ docker build -t mmorpg-godot:4.8 deployment/godot
 docker run --rm -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/build_windows.sh release
 bash tools/e2e/stack.sh up      # throwaway server and database
 docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/e2e/two_clients.sh ws://tr-e2e-server:7777/ws /work/builds/tests/NEW_FOLDER
+# play one client with real clicks: play, skills, combo or hunt:MONSTER (seed.sh makes the levelled sk_CLASS accounts)
+docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 sh /work/tools/e2e/tour.sh ws://tr-e2e-server:7777/ws /work/builds/tests/NEW_FOLDER play warrior 0
 bash tools/e2e/stack.sh down
 ```
 
@@ -31,6 +33,7 @@ Art is modelled and rendered in Blender, also in a container (NVIDIA GPU recomme
 docker build -t mmorpg-blender:5.3 deployment/blender
 docker run --rm -v mmorpg-assets:/assets -v "$PWD:/work" mmorpg-godot:4.8 sh -c "sh /work/tools/characters/fetch_assets.sh; sh /work/tools/environment/fetch_textures.sh"
 bash tools/characters/render_all.sh warrior_m && python tools/characters/pack.py warrior_m
+ANIMS=combo bash tools/characters/render_all.sh warrior_m && bash tools/characters/finish_combo.sh warrior_m && python tools/characters/pack.py warrior_m   # the three attacks
 bash tools/environment/build.sh objects && bash tools/environment/build.sh ground twin_city && python tools/environment/pack.py twin_city
 ```
 

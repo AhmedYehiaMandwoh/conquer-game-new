@@ -121,19 +121,19 @@ class Library:
             pb["pelvis"].location += self.rest["pelvis"].inverted() @ Vector((0, 0, (self.rest_hip - pb["pelvis"].head.z) * .4))
 
 
-def carry(rig, forward=.24, side=.42, height=.06, lean=(.1, .06), weight=1.0):
-    """Holds a pole upright in the right hand: the arm follows by two-bone IK. Character faces -Y.
+def carry(rig, forward=.24, side=.42, height=.06, lean=(.1, .06), weight=1.0, hand="r"):
+    """Holds a pole (or bow) upright in one hand: the arm follows by two-bone IK. Character faces -Y.
     weight blends from the clip (0) to the carried pose (1)."""
     view = bpy.context.view_layer
     b, rest = rig.pose.bones, rig.data.bones
     view.update()
-    sgn = 1 if rest["hand_r"].head_local.x > 0 else -1
+    sgn = 1 if rest[f"hand_{hand}"].head_local.x > 0 else -1
     hip = b["pelvis"].head
-    shoulder = b["upperarm_r"].head.copy()
+    shoulder = b[f"upperarm_{hand}"].head.copy()
     goal = Vector((hip.x + sgn * side, hip.y - forward, hip.z + height))
-    clip = {n: b[n].rotation_quaternion.copy() for n in ("upperarm_r", "lowerarm_r", "hand_r")}
-    l1 = (rest["lowerarm_r"].head_local - rest["upperarm_r"].head_local).length
-    l2 = (rest["hand_r"].head_local - rest["lowerarm_r"].head_local).length
+    clip = {n: b[n].rotation_quaternion.copy() for n in (f"upperarm_{hand}", f"lowerarm_{hand}", f"hand_{hand}")}
+    l1 = (rest[f"lowerarm_{hand}"].head_local - rest[f"upperarm_{hand}"].head_local).length
+    l2 = (rest[f"hand_{hand}"].head_local - rest[f"lowerarm_{hand}"].head_local).length
     d = goal - shoulder
     L = min(d.length, (l1 + l2) * .995)
     d.normalize()
@@ -148,16 +148,16 @@ def carry(rig, forward=.24, side=.42, height=.06, lean=(.1, .06), weight=1.0):
         pb = b[name]
         turn = (b[child].head - pb.head).rotation_difference(to - pb.head)
         pb.matrix = Matrix.LocRotScale(pb.head.copy(), turn @ pb.matrix.to_quaternion(), None)
-    point("upperarm_r", "lowerarm_r", elbow)
-    point("lowerarm_r", "hand_r", wrist)
+    point(f"upperarm_{hand}", f"lowerarm_{hand}", elbow)
+    point(f"lowerarm_{hand}", f"hand_{hand}", wrist)
     view.update()
-    r = {n: rest[n].head_local for n in ("hand_r", "middle_01_r", "index_01_r", "pinky_01_r")}
-    up0, palm0 = (r["index_01_r"] - r["pinky_01_r"]).normalized(), (r["middle_01_r"] - r["hand_r"]).normalized()
+    r = {n: rest[n].head_local for n in (f"hand_{hand}", f"middle_01_{hand}", f"index_01_{hand}", f"pinky_01_{hand}")}
+    up0, palm0 = (r[f"index_01_{hand}"] - r[f"pinky_01_{hand}"]).normalized(), (r[f"middle_01_{hand}"] - r[f"hand_{hand}"]).normalized()
     up1 = Vector((sgn * lean[1], -lean[0], 1)).normalized()
     palm1 = (wrist - elbow).normalized()
     m0, m1 = frame_of(Vector(), up0, palm0), frame_of(Vector(), up1, palm1)
-    hand = b["hand_r"]
-    hand.matrix = Matrix.LocRotScale(hand.head.copy(), m1 @ m0.inverted() @ rest["hand_r"].matrix_local.to_quaternion(), None)
+    fist = b[f"hand_{hand}"]
+    fist.matrix = Matrix.LocRotScale(fist.head.copy(), m1 @ m0.inverted() @ rest[f"hand_{hand}"].matrix_local.to_quaternion(), None)
     view.update()
     for n, q in clip.items():
         b[n].rotation_quaternion = q.slerp(b[n].rotation_quaternion, weight)

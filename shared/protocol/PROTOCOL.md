@@ -1,4 +1,4 @@
-# Wire protocol, version 2
+# Wire protocol, version 3
 
 WebSocket text frames at `/ws`, each `{"t": type, "d": payload}`. Go types: `server/internal/protocol`.
 Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per second.
@@ -12,6 +12,18 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `enter` | `character_id` | `world_enter` |
 | `move` | `x`, `y` (destination only) | `move` broadcast |
 | `attack` | `id` of a monster | the server walks into range and keeps swinging until `move`, death or a new target |
+| `jump` | `x`, `y` | `jump` broadcast; the server shortens the leap to `jump_range` |
+| `cast` | `skill`, `target` (0: none) | walks into range, then `skill` broadcast and `cooldown` |
+| `talk` | `id` of a townsperson | walks there, then `dialog` |
+| `pickup` | `id` of a drop | walks there, then `got` |
+| `use` | `slot` in the bag | drinks a potion or wears gear |
+| `unequip` | `gear`: `weapon`, `helmet`, `armor`, `necklace`, `ring` or `boots` | `bag`, `stats` |
+| `swap` | `from`, `to` | `bag` |
+| `discard` | `slot` | the item falls to the ground |
+| `buy`, `sell` | `npc`, `item` or `slot`, `n` | `traded`, `bag` |
+| `quest_accept`, `quest_finish` | `id`, next to the quest giver | `quests` |
+| `chat` | `channel`: `world` or `guild`, `text` | `chat` |
+| `guild` | `action`: `info`, `create`, `invite`, `accept`, `decline`, `leave` or `kick`, and `name` | `guild_info` |
 | `spend` | `attribute`: `strength`, `agility`, `vitality` or `spirit` | `stats` |
 | `revive` | | after the delay in `game.json`: `spawn` at the city, `stats` |
 | `leave_world` | | `auth_ok` |
@@ -21,9 +33,21 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | Server sends | Payload |
 |---|---|
 | `auth_ok` | `token`, `characters[]` |
-| `world_enter` | `self_id`, `stats`, `map` (whole map file), `entities[]` |
-| `spawn` | entity: character fields, `hp`, `max_hp`, `x`, `y`, `speed`, optional `path`; monsters add `monster` and have negative ids. Replaces any entity with the same id |
+| `world_enter` | `self_id`, `stats`, `map` (without spawn data), `entities[]`, `drops[]`, `bag`, `quests`, `catalog` (`items`, `skills`, `quests`, `rules`) |
+| `spawn` | entity: character fields, `hp`, `max_hp`, `x`, `y`, `speed`, optional `path`; players add `helm` and `guild`, monsters `monster` and `boss`, townspeople `npc`; only players have positive ids. Replaces any entity with the same id |
 | `attack` | one swing and its outcome: `id`, `target`, `damage`, `crit`, `hp` left, `ms` until the next swing |
+| `jump` | `id`, `from`, `to`, `ms` in the air |
+| `skill` | `id`, `skill`, `target`, `at`, optional `leap`, `hits[]` (`id`, `damage`, `crit`, `hp`), `ms` |
+| `cooldown` | `skill` (`potion` for potions), `ms` |
+| `buffs` | the owner's running effects: `[{skill, ms}]` |
+| `drop`, `drop_gone`, `got` | something on the ground: `id`, `item` or `gold`, `n`, `x`, `y`, `owner` |
+| `bag` | `gold`, `slots[]`, `gear` |
+| `traded` | `item`, `n` (negative when sold), `gold` |
+| `look` | `id`, `helm`, `guild` when someone's appearance changes |
+| `dialog` | `id`, `lines[]`, `shop[]` |
+| `quests`, `quest_done` | `active` (kills per quest), `done[]` |
+| `chat` | `channel` (`world`, `guild`, `system`), `from`, `text` |
+| `guild_info`, `guild_invite` | the member list; `guild`, `from` |
 | `die` | `id` |
 | `health` | `id`, `hp`, `max_hp`, `level` |
 | `level_up` | same as `health` |

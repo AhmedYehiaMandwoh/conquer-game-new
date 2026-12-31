@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 type Attributes struct {
@@ -63,6 +64,15 @@ type Combat struct {
 	RegenPercent       float64 `json:"regen_percent"`
 	ReviveDelay        float64 `json:"revive_delay_s"`
 	Corpse             float64 `json:"corpse_s"`
+	JumpRange          float64 `json:"jump_range"` // tiles
+	JumpSpeed          float64 `json:"jump_speed"`
+	JumpCooldown       float64 `json:"jump_cooldown_s"` // after landing
+	LootOwner          float64 `json:"loot_owner_s"`    // only the best damage dealer may pick up at first
+	LootStay           float64 `json:"loot_stay_s"`
+	SellPercent        int     `json:"sell_percent"`
+	PotionCooldown     float64 `json:"potion_cooldown_s"`
+	GuildCost          int     `json:"guild_cost"`
+	GuildLevel         int     `json:"guild_level"`
 }
 
 type Monster struct {
@@ -78,6 +88,10 @@ type Monster struct {
 	Leash     float64 `json:"leash"` // gives up this far from home
 	XP        int     `json:"xp"`
 	Respawn   float64 `json:"respawn_s"`
+	Gold      [2]int  `json:"gold"` // least and most dropped
+	Loot      []Loot  `json:"loot"`
+	Passive   bool    `json:"passive,omitempty"` // never moves or strikes
+	Boss      bool    `json:"boss,omitempty"`
 }
 
 type Limits struct {
@@ -100,6 +114,8 @@ type Game struct {
 
 	Combat   Combat             `json:"combat"`
 	Monsters map[string]Monster `json:"monsters"`
+
+	Content Content `json:"-"`
 }
 
 func Load(path string) (*Game, error) {
@@ -111,7 +127,10 @@ func Load(path string) (*Game, error) {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return &g, g.validate()
+	if err := g.validate(); err != nil {
+		return nil, err
+	}
+	return &g, g.loadContent(filepath.Join(filepath.Dir(path), "content.json"))
 }
 
 func (g *Game) validate() error {
@@ -133,7 +152,8 @@ func (g *Game) validate() error {
 			return fmt.Errorf("game config: monster %q is invalid", name)
 		}
 	}
-	if c := g.Combat; c.CritMultiplier < 1 || c.Spread < 0 || c.Spread >= 1 || c.XPBase <= 0 || c.XPPower < 1 || c.MaxLevel < 1 || c.PointsPerLevel < 0 {
+	if c := g.Combat; c.CritMultiplier < 1 || c.Spread < 0 || c.Spread >= 1 || c.XPBase <= 0 || c.XPPower < 1 || c.MaxLevel < 1 || c.PointsPerLevel < 0 ||
+		c.JumpRange <= 0 || c.JumpSpeed <= 0 || c.SellPercent < 0 || c.SellPercent > 100 || c.GuildCost < 0 {
 		return errors.New("game config: invalid combat values")
 	}
 	return nil

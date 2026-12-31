@@ -3,20 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjarlh6gc060v"
-path="res://.godot/imported/mage_f.webp-b24dd05466b9a00b321ab4788c148339.ctex"
+path.bptc="res://.godot/imported/mage_f.webp-b24dd05466b9a00b321ab4788c148339.bptc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/characters/mage_f.webp"
-dest_files=["res://.godot/imported/mage_f.webp-b24dd05466b9a00b321ab4788c148339.ctex"]
+dest_files=["res://.godot/imported/mage_f.webp-b24dd05466b9a00b321ab4788c148339.bptc.ctex"]
 
 [params]
 
-compress/mode=1
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.92
 compress/uastc_level=0

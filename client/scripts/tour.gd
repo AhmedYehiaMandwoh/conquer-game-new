@@ -1,0 +1,467 @@
+class_name Tour
+extends Node
+## Debug builds only: plays the real game with real mouse and key events and checks the result.
+## --tour=play     a new character: jump, shop, map, fight, quest, chat, windows
+## --tour=skills   next to the training dummies: every learned skill
+## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
+## --tour=hunt:grey_wolf   looks for that beast and fights it
+
+var main: Node
+var what := ""
+var report := ""
+var results := {}
+
+var _ctrl := false
+var _frames := PackedFloat32Array()
+
+
+func _process(delta: float) -> void:
+	_frames.append(delta)
+
+
+func w() -> World:
+	return main._world
+
+
+func hud() -> Hud:
+	return main._hud
+
+
+func s() -> Session:
+	return main._session
+
+
+func begin() -> void:
+	await wait(2.5)
+	if what == "play":
+		await _play()
+		check("tour finished", results.has("walking and hits make sound"))
+	elif what == "skills":
+		await _skills()
+	elif what == "combo":
+		await _blows()
+	elif what.begins_with("hunt:"):
+		await _hunt(what.substr(5))
+	_finish()
+
+
+func _finish() -> void:
+	var failed := results.keys().filter(func(k: String) -> bool: return not results[k])
+	print("TOUR %s: %d checks, %d failed %s" % [what, results.size(), failed.size(), failed])
+	_frames.sort()
+	print("FRAMES %d, middle %.1f ms, slowest 1 in 100 %.1f ms, on %s" % [_frames.size(), _frames[_frames.size() / 2] * 1000.0, _frames[int(_frames.size() * 0.99)] * 1000.0, RenderingServer.get_video_adapter_name()])
+	print("SOUNDS ", Sound.played)
+	get_tree().quit(1 if failed or results.size() < 2 else 0)
+
+
+func wait(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func until(cond: Callable, limit := 8.0) -> bool:
+	var end := Time.get_ticks_msec() + int(limit * 1000)
+	while Time.get_ticks_msec() < end:
+		if w() and w().me() and cond.call():
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func check(name: String, ok: bool) -> void:
+	results[name] = ok
+	print("CHECK %s %s" % ["ok  " if ok else "FAIL", name])
+
+
+func shot(tag: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s_%s.png" % [report, tag])
+
+
+func mouse(at: Vector2, down: bool, button := MOUSE_BUTTON_LEFT) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down and button == MOUSE_BUTTON_LEFT else 0
+	e.pressed = down
+	e.ctrl_pressed = _ctrl
+	e.position = at
+	e.global_position = at
+	Input.parse_input_event(e)
+
+
+func move(at: Vector2, held := false) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = at
+	e.global_position = at
+	e.relative = Vector2(3, 3)
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	Input.parse_input_event(e)
+
+
+func click(at: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	move(at)
+	await get_tree().process_frame
+	mouse(at, true, button)
+	await get_tree().process_frame
+	mouse(at, false, button)
+	await get_tree().process_frame
+
+
+func click_world(at: Vector2) -> void:
+	await click(get_viewport().get_screen_transform() * get_viewport().canvas_transform * at)
+
+
+func middle(c: Control) -> Vector2:
+	return get_viewport().get_screen_transform() * c.get_global_rect().get_center()
+
+
+func key(code: Key, text := "") -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = down
+		if text != "":
+			e.unicode = text.unicode_at(0)
+		Input.parse_input_event(e)
+		await get_tree().process_frame
+
+
+func find_button(root: Node, text: String) -> Button:
+	for c in root.find_children("*", "Button", true, false):
+		if c.text == text and c.is_visible_in_tree():
+			return c
+	return null
+
+
+func npc(role: String, title := "") -> Actor:
+	for a: Actor in w().actors.values():
+		if a.is_npc() and a.info.npc.role == role and (title == "" or a.info.npc.title == title):
+			return a
+	return null
+
+
+func foe(kind: String) -> Actor:
+	var best: Actor
+	for a: Actor in w().actors.values():
+		if a.is_monster() and a.is_alive() and not a.has_meta("dead") and a.info.monster == kind and (best == null or a.tile.distance_to(w().me().tile) < best.tile.distance_to(w().me().tile)):
+			best = a
+	return best
+
+
+## Walks with the large map, like a player would.
+func travel(to: Vector2, limit := 25.0) -> bool:
+	if not hud().windows.is_open("map"):
+		await key(KEY_M)
+		await wait(0.3)
+	var map: MapView = hud().windows._map
+	await click(get_viewport().get_screen_transform() * (map.get_global_transform() * map.to_view(to)))
+	await key(KEY_M)
+	return await until(func() -> bool: return w().me().tile.distance_to(to) < 1.6, limit)
+
+
+func type(field: LineEdit, text: String) -> void:
+	await click(middle(field))
+	for c in text:
+		await key(OS.find_keycode_from_string(c.to_upper()), c)
+
+
+func menus(user: String, password: String) -> void:
+	what = "menus"
+	await wait(2.5)
+	var l: LoginScreen = main._login
+	await shot("login")
+	await click(middle(l._forgot))
+	check("forgot password explains", l._status.text != "")
+	await click(middle(l._swap))
+	check("register mode", l._registering and l._repeat.visible)
+	await type(l._user, user)
+	await type(l._pass, password)
+	await type(l._repeat, "wrong")
+	await click(middle(l._go))
+	check("different passwords are refused", l._status.text.contains("match"))
+	await shot("register")
+	l._repeat.clear()
+	await type(l._repeat, password)
+	await click(middle(l._go))
+	await wait(1.5)
+	check("account opens character creation", main._characters != null and main._characters._creating)
+	var c: CharacterScreen = main._characters
+	if c == null:
+		_finish()
+		return
+	for k: String in ["archer", "mage", "assassin", "warrior"]:
+		await click(middle(find_button(c, k.capitalize())))
+		await wait(0.3)
+		check("choose " + k, c._kind == k)
+		await shot("create_" + k)
+	for i in 2:
+		if i == 1:
+			await click(middle(find_button(c, "+ New Character")))
+			await wait(0.2)
+		await click(get_viewport().get_screen_transform() * (c._heroes[1 - i].get_global_transform() * (c._heroes[1 - i].size * Vector2(0.62, 0.5))))
+		check("click the %s" % ["woman", "man"][i], c._look == 1 - i)
+		var field: LineEdit = c.find_children("*", "LineEdit", true, false)[0]
+		await type(field, "h" + user.right(8) + ["a", "b"][i])
+		await click(middle(find_button(c, "Create")))
+		await wait(1.2)
+		check("character %d created" % (i + 1), c._list.size() == i + 1 and not c._creating)
+	await shot("list")
+	await click(middle(find_button(c, "Enter World")))
+	await wait(3.0)
+	check("enters the world", main._world != null)
+	_finish()
+
+
+func _play() -> void:
+	await shot("1_start")
+	var from := w().me().tile
+	_ctrl = true
+	await click_world(Iso.to_screen(from + Vector2(4, 1)))
+	_ctrl = false
+	check("ctrl click jumps", await until(func() -> bool: return w().me().is_flying(), 2.0))
+	await wait(0.15)
+	await shot("2_jump")
+	check("lands where clicked", await until(func() -> bool: return not w().me().is_flying() and w().me().tile.distance_to(from + Vector2(4, 1)) < 1.0, 3.0))
+	# the market
+	await travel(Vector2(28.5, 42.5))
+	await wait(0.5)
+	var stall: Rect2 = w()._stalls[0]
+	for r in w()._stalls:
+		if r.get_center().distance_to(w().me().position) < stall.get_center().distance_to(w().me().position):
+			stall = r
+	await click_world(stall.get_center() + Vector2(0, stall.size.y * 0.1))
+	check("stall opens shop and bag", await until(func() -> bool: return hud().windows.is_open("shop") and hud().windows.is_open("inventory"), 10.0))
+	await wait(0.5)
+	await shot("3_shop")
+	var gold := int(s().bag.gold)
+	var b := find_button(hud().windows._win.shop, "Buy")
+	if b:
+		await click(middle(b))
+	check("buying costs gold", await until(func() -> bool: return int(s().bag.gold) < gold, 3.0))
+	gold = int(s().bag.gold)
+	await click(middle(hud().windows._bag[0]), MOUSE_BUTTON_RIGHT)
+	check("right click sells", await until(func() -> bool: return int(s().bag.gold) > gold, 3.0))
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	check("escape closes windows", not hud().windows.is_open("shop") and not hud().windows.is_open("inventory"))
+	# quest
+	await key(KEY_M)
+	await wait(0.4)
+	await shot("4_map")
+	await key(KEY_M)
+	check("map click walks", await travel(Vector2(20.5, 14.5), 40.0))
+	await wait(0.5)
+	await click_world(npc("quest").position + Vector2(0, -90))
+	check("elder talks", await until(func() -> bool: return hud().windows.is_open("talk"), 6.0))
+	await wait(0.3)
+	await shot("5_quest")
+	b = find_button(hud().windows._win.talk, "Accept")
+	if b:
+		await click(middle(b))
+	check("quest accepted", await until(func() -> bool: return not s().quests.active.is_empty(), 3.0))
+	await key(KEY_ESCAPE)
+	# training dummies
+	check("walk to the yard", await travel(Vector2(28.5, 24.2), 40.0))
+	await wait(0.4)
+	var d := foe("training_dummy")
+	await click_world(d.position + Vector2(0, -70))
+	check("click attacks", await until(func() -> bool: return d.info.hp < d.info.max_hp, 6.0))
+	await shot("6_fight")
+	var mp := float(s().stats.mp)
+	await key(KEY_1)
+	check("key 1 casts", await until(func() -> bool: return float(s().stats.mp) < mp, 3.0))
+	await wait(0.2)
+	await shot("7_skill")
+	await wait(1.0)
+	await shot("8_fight")
+	# chat
+	await key(KEY_ENTER)
+	for c in "hello":
+		await key(OS.find_keycode_from_string(c.to_upper()), c)
+	await key(KEY_ENTER)
+	check("chat arrives", await until(func() -> bool: return hud()._lines.any(func(l: Dictionary) -> bool: return l.channel == "world" and l.text == "hello"), 3.0))
+	check("typing did not trigger keys", not hud().windows.is_open("character"))
+	for k: Array in [[KEY_C, "character"], [KEY_K, "skills"], [KEY_Q, "quest"], [KEY_G, "guild"], [KEY_ESCAPE, "system"]]:
+		if k[1] != "system":
+			await key(k[0])
+		else:
+			hud().windows.toggle("system")
+		await wait(0.4)
+		check("window " + k[1], hud().windows.is_open(k[1]))
+		if k[1] == "skills":
+			await _drag_skill()
+		await shot("9_" + k[1])
+		await key(KEY_ESCAPE)
+		await wait(0.1)
+	check("music plays", Sound._music.playing)
+	check("walking and hits make sound", Sound.played.has("step_stone") and Sound.played.keys().any(func(k: String) -> bool: return k.begins_with("wood_")))
+
+
+## Drags the third skill onto the tenth square of the bar.
+func _drag_skill() -> void:
+	var slots: Array = hud().windows._win.skills.find_children("*", "Slot", true, false)
+	if slots.size() < 3:
+		check("drag skill to bar", false)
+		return
+	var a := middle(slots[2])
+	var b := middle(hud()._bar[9])
+	move(a)
+	await get_tree().process_frame
+	mouse(a, true)
+	for i in 9:
+		await get_tree().process_frame
+		move(a.lerp(b, i / 8.0), true)
+	await get_tree().process_frame
+	mouse(b, false)
+	await wait(0.2)
+	check("drag skill to bar", hud()._bar[9].what == slots[2].what)
+
+
+func _skills() -> void:
+	await travel(Vector2(28.5, 24.4) if s().kind in ["warrior", "assassin"] else Vector2(28.5, 26.5), 40.0)
+	await wait(0.6)
+	var n := 0
+	for k in s().skills():
+		n += 1
+		if int(s().skill(k).level) > int(s().stats.level):
+			continue
+		var d := foe("training_dummy")
+		if d:
+			w().target_id = int(d.info.id)
+		var mp := float(s().stats.mp)
+		w().cast(k)
+		check("cast " + k, await until(func() -> bool: return float(s().stats.mp) < mp or s().cooldown(k) > 0.0, 5.0))
+		for i in 3:
+			await wait([0.1, 0.22, 0.25][i])
+			await shot("%s_%d_%s_%d" % [s().kind, n, k, i])
+		await wait(1.6)
+	await shot("%s_end" % s().kind)
+
+
+## A dummy that stands; the classes take different ones, so tests can run side by side.
+func _mark() -> Actor:
+	var up := w().actors.values().filter(func(a: Actor) -> bool: return a.is_monster() and a.info.monster == "training_dummy" and a.is_alive() and not a.has_meta("dead"))
+	up.sort_custom(func(x: Actor, y: Actor) -> bool: return x.info.id < y.info.id)
+	return up[["warrior", "mage", "archer", "assassin"].find(w().me().info["class"]) % up.size()] if up else null
+
+
+func anim_now(a: Actor) -> String:
+	return "%s:%d" % [a._sprite.animation, a._sprite.frame]
+
+
+func _blows() -> void:
+	check("a dummy stands nearby", await until(func() -> bool: return _mark() != null, 12.0))
+	var d := _mark()
+	if d == null:
+		return
+	await click_world(d.position + Vector2(0, -40))
+	var a := w().me()
+	check("starts to fight", await until(func() -> bool: return a._act == "attack", 12.0))
+	var seen := {}
+	var gap := 0.0
+	var longest := 0.0
+	var cuts := 0
+	var last := ""
+	var slow := PackedFloat32Array()
+	var began := Time.get_ticks_msec()
+	var taken := 0
+	var settled := 0
+	while Time.get_ticks_msec() - began < 14000:
+		await get_tree().process_frame
+		var dt := get_process_delta_time()
+		if taken >= 24:  # taking pictures is slow in itself, and the frame after the last one still shows it
+			settled += 1
+			if settled > 3:
+				slow.append(dt)
+				if dt > 0.025:
+					print("slow frame %.0f ms at %d ms in %s" % [dt * 1000.0, Time.get_ticks_msec() - began, anim_now(a)])
+		if not is_instance_valid(d) or not d.is_alive() or d.has_meta("dead"):  # felled: on to another; that pause is not the fighter's
+			d = _mark()
+			if d:
+				await click_world(d.position + Vector2(0, -40))
+				await until(func() -> bool: return a._act == "", 3.0)  # the last blow at the felled one ends
+				await until(func() -> bool: return a._act == "attack", 6.0)
+			gap = 0.0
+			continue
+		var anim := String(a._sprite.animation)
+		if a._act == "attack":
+			seen[anim.get_slice("_", 0)] = seen.get(anim.get_slice("_", 0), 0) + 1
+			gap = 0.0
+		else:
+			gap += dt
+			longest = maxf(longest, gap)
+		if a._act == "attack" and anim != last:
+			cuts += 1
+		last = anim
+		if report != "" and taken < 24 and Time.get_ticks_msec() - began > taken * 125:
+			taken += 1
+			var at: Vector2 = get_viewport().get_screen_transform() * get_viewport().canvas_transform * a.position
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().get_region(Rect2i(int(at.x) - 260, int(at.y) - 330, 520, 440)).save_png("%s_blow%02d.png" % [report, taken])
+	slow.sort()
+	print("BLOWS %s, changes %d, longest pause %.0f ms, frame middle %.1f ms, slowest %.1f ms" % [seen, cuts, longest * 1000.0, slow[slow.size() / 2] * 1000.0, slow[-1] * 1000.0])
+	check("all three blows are used", seen.size() == 3)
+	check("no pause between blows", longest < 0.05)
+	if DisplayServer.get_name() == "Windows":
+		check("no slow frame in a fight", slow[-1] < 0.034)
+	# walking away stops the blow at once
+	await click_world(a.position + Vector2(-420, 160))
+	check("walks away from a fight", await until(func() -> bool: return a.is_walking() and a._act == "", 1.5))
+
+
+func _hunt(kind: String) -> void:
+	check("a %s is on the map" % kind, foe(kind) != null)
+	if foe(kind) == null:
+		return
+	# walk up to it; it wanders, so aim again until it is close
+	for i in 6:
+		if foe(kind) and foe(kind).tile.distance_to(w().me().tile) > 5.0:
+			await travel(foe(kind).tile, 9.0)
+	check("reached " + kind, foe(kind) != null and foe(kind).tile.distance_to(w().me().tile) < 9.0)
+	await shot(kind + "_0")
+	var id := 0
+	for i in 8:  # beasts move, so a click can miss
+		var a := foe(kind)
+		if a == null:
+			break
+		await click_world(a.position + Vector2(0, -50))
+		if await until(func() -> bool: return w().target_id != 0, 0.6):
+			id = w().target_id
+			break
+	check("click targets " + kind, id != 0)
+	check("fights " + kind, await until(func() -> bool: return not _up(id) or w().actors[id].info.hp < w().actors[id].info.max_hp, 15.0))
+	var before := s().amount("potion_hp2")
+	for i in 3:
+		await wait(0.6)
+		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):  # others may have joined in
+			await key(KEY_F1)
+		await shot("%s_%d" % [kind, i + 1])
+	var end := Time.get_ticks_msec() + 75000
+	while _up(id) and w().me().is_alive() and Time.get_ticks_msec() < end:
+		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):
+			await key(KEY_F1)
+		await key([KEY_1, KEY_2, KEY_3][randi() % 3])
+		if w().target_id != id and _up(id):
+			w().request_attack(w().actors[id])
+		await wait(0.5)
+	check("defeated " + kind, w().me().is_alive() and not _up(id))
+	print("potions used: ", before - s().amount("potion_hp2"))
+	await wait(0.4)
+	await shot(kind + "_4")
+	if w().me().is_alive() and float(w().me().info.hp) < float(w().me().info.max_hp) - 20.0:
+		await wait(1.7)  # a potion taken a moment ago makes the next one wait 1.5 s
+		before = s().amount("potion_hp2")
+		var hp := float(w().me().info.hp)
+		await key(KEY_F1)
+		check("F1 drinks and heals", await until(func() -> bool: return s().amount("potion_hp2") == before - 1 and float(w().me().info.hp) > hp, 2.5))
+	for d: Drop in w().drops.values():
+		if int(d.info.get("owner", 0)) == w().self_id:
+			var n := int(d.info.id)
+			await key(KEY_SPACE)
+			check("space picks up the drop", await until(func() -> bool: return not w().drops.has(n), 8.0) or w().drops.size() == 0)
+			print("alive: ", w().me().is_alive(), " at ", w().me().tile, " drop ", d.info if is_instance_valid(d) else {})
+			break
+
+
+func _up(id: int) -> bool:
+	return w().actors.has(id) and w().actors[id].is_alive() and not w().actors[id].has_meta("dead")

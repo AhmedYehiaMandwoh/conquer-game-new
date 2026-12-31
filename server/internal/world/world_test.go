@@ -22,6 +22,7 @@ func shipped(t *testing.T) *Map {
 }
 
 func TestPathsStayOnWalkableGround(t *testing.T) {
+	t.Parallel()
 	m := shipped(t)
 	r := rand.New(rand.NewSource(1))
 	for range 400 {
@@ -45,6 +46,7 @@ func TestPathsStayOnWalkableGround(t *testing.T) {
 }
 
 func TestPathGoesAroundPond(t *testing.T) {
+	t.Parallel()
 	m := shipped(t)
 	path := m.FindPath(Vec{25.5, 32.5}, Vec{37.5, 32.5})
 	if len(path) < 2 || path[len(path)-1] != (Vec{37.5, 32.5}) {
@@ -59,11 +61,15 @@ func TestPathGoesAroundPond(t *testing.T) {
 type recorder struct {
 	mu   sync.Mutex
 	seen []string
+	last map[string]any
 }
 
-func (r *recorder) Send(kind string, _ any) {
+func (r *recorder) Send(kind string, v any) {
 	r.mu.Lock()
-	r.seen = append(r.seen, kind)
+	if r.last == nil {
+		r.last = map[string]any{}
+	}
+	r.seen, r.last[kind] = append(r.seen, kind), v
 	r.mu.Unlock()
 }
 
@@ -90,7 +96,8 @@ func testZone(t *testing.T, tune func(*config.Game)) *Zone {
 
 func hero(z *Zone, id int64, class string, at Vec) (*Player, *recorder) {
 	out := &recorder{}
-	p := NewPlayer(protocol.Character{ID: id, Level: 1}, at, z.game.Classes[class], out, -1, -1)
+	p := NewPlayer(protocol.Character{ID: id, Level: 1, Class: class}, at, z.game.Classes[class], out, -1, -1)
+	p.Own, _ = Restore(z.game, class, 0, nil)
 	z.Join(p)
 	return p, out
 }
@@ -104,6 +111,12 @@ func (r *recorder) count(kind string) (n int) {
 		}
 	}
 	return
+}
+
+func (r *recorder) latest(kind string) any {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.last[kind]
 }
 
 func until(t *testing.T, what string, ok func() bool) {
@@ -135,13 +148,14 @@ func nearest(z *Zone, kind string) (id int64, at Vec) {
 }
 
 func TestKillingGivesExperienceAndMonsterReturns(t *testing.T) {
+	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["reed_bandit"]
+		m := c.Monsters["thorn_boar"]
 		m.HP, m.XP, m.Respawn = 40, 100, .5
-		c.Monsters["reed_bandit"] = m
+		c.Monsters["thorn_boar"] = m
 		c.Combat.Corpse = .2
 	})
-	id, at := nearest(z, "reed_bandit")
+	id, at := nearest(z, "thorn_boar")
 	p, out := hero(z, 1, "warrior", at)
 	z.Attack(1, id)
 	until(t, "a level", func() bool { return out.count("level_up") > 0 })
@@ -162,13 +176,14 @@ func TestKillingGivesExperienceAndMonsterReturns(t *testing.T) {
 }
 
 func TestDeathAndRevive(t *testing.T) {
+	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["ashen_captain"]
+		m := c.Monsters["ember_tiger"]
 		m.Attack = 5000
-		c.Monsters["ashen_captain"] = m
+		c.Monsters["ember_tiger"] = m
 		c.Combat.ReviveDelay = .3
 	})
-	_, at := nearest(z, "ashen_captain")
+	_, at := nearest(z, "ember_tiger")
 	p, out := hero(z, 1, "mage", at) // standing in sight is enough to be attacked
 	until(t, "death", func() bool { return out.count("die") > 0 })
 	var spot Vec
@@ -193,12 +208,13 @@ func TestDeathAndRevive(t *testing.T) {
 }
 
 func TestCombatRules(t *testing.T) {
+	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["reed_bandit"]
+		m := c.Monsters["thorn_boar"]
 		m.HP, m.MoveSpeed = 100000, .001
-		c.Monsters["reed_bandit"] = m
+		c.Monsters["thorn_boar"] = m
 	})
-	id, at := nearest(z, "reed_bandit")
+	id, at := nearest(z, "thorn_boar")
 	p, out := hero(z, 1, "warrior", at)
 	hero(z, 2, "warrior", at)
 	z.Attack(1, 2) // other players are not targets
@@ -216,7 +232,7 @@ func TestCombatRules(t *testing.T) {
 	}
 	var mine int
 	z.do(func() { mine = z.monsters[id].hurtBy[1] })
-	swings := out.count("attack") - before // the bandit strikes back too, at its own pace
+	swings := out.count("attack") - before // the boar strikes back too, at its own pace
 	if limit := int(2000/900) + 1 + int(2000/1400) + 1; swings > limit || mine == 0 {
 		t.Fatalf("%d swings in two seconds, limit %d, damage %d", swings, limit, mine)
 	}
@@ -229,12 +245,13 @@ func TestCombatRules(t *testing.T) {
 }
 
 func TestMonsterGivesUpFarFromHome(t *testing.T) {
+	t.Parallel()
 	z := testZone(t, func(c *config.Game) {
-		m := c.Monsters["reed_bandit"]
+		m := c.Monsters["thorn_boar"]
 		m.HP, m.Leash, m.MoveSpeed = 100000, 2, 8
-		c.Monsters["reed_bandit"] = m
+		c.Monsters["thorn_boar"] = m
 	})
-	id, at := nearest(z, "reed_bandit")
+	id, at := nearest(z, "thorn_boar")
 	_, out := hero(z, 1, "warrior", at)
 	z.Attack(1, id)
 	until(t, "a hit", func() bool { return out.count("attack") > 0 })
@@ -246,6 +263,7 @@ func TestMonsterGivesUpFarFromHome(t *testing.T) {
 }
 
 func TestZoneMovementIsAuthoritative(t *testing.T) {
+	t.Parallel()
 	z := testZone(t, nil)
 	m, speed := z.Map, z.game.Classes["warrior"].MoveSpeed
 	// a saved position inside a building falls back to the spawn point
@@ -264,6 +282,7 @@ func TestZoneMovementIsAuthoritative(t *testing.T) {
 }
 
 func TestStoppedZoneRefusesPlayers(t *testing.T) {
+	t.Parallel()
 	cfg, _ := config.Load("../../config/game.json")
 	z, err := NewZone(shipped(t), cfg, func([]Snapshot) {})
 	if err != nil {

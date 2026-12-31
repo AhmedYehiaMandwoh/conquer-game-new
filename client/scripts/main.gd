@@ -8,11 +8,11 @@ var _character := 0  ## re-entered automatically after a connection loss
 var _final_notice := ""  ## set when the server closed us on purpose
 var _world: World
 var _hud: Hud
+var _session: Session
 var _login: LoginScreen
 var _characters: CharacterScreen
 var _ui := CanvasLayer.new()
 var _root := Control.new()
-var _backdrop := TextureRect.new()
 var _notice := UiSkin.label("", 14, Color("ffd97a"))
 
 
@@ -22,11 +22,6 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_root)
-	_backdrop.texture = load("res://assets/ui/title.png")
-	_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_backdrop.modulate = Color(0.92, 0.92, 0.94)
-	_full(_backdrop)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_notice.offset_top = 70
@@ -54,6 +49,7 @@ func _clear() -> void:
 	_login = null
 	_characters = null
 	_hud = null
+	_session = null
 	_world = null
 
 
@@ -63,10 +59,10 @@ func _raise_notice(text: String) -> void:
 
 
 func _show_login(status := "") -> void:
+	Sound.music("field")
 	_clear()
 	_token = ""
 	_character = 0
-	_backdrop.visible = true
 	_login = LoginScreen.new()
 	_full(_login)
 	_login.submitted.connect(func(kind: String, user: String, password: String) -> void:
@@ -105,7 +101,6 @@ func _on_message(kind: String, data: Variant) -> void:
 					return
 			if _characters == null:
 				_clear()
-				_backdrop.visible = true
 				_characters = CharacterScreen.new()
 				_full(_characters)
 				_characters.chosen.connect(func(id: int) -> void: Net.send("enter", {"character_id": id}))
@@ -116,13 +111,17 @@ func _on_message(kind: String, data: Variant) -> void:
 		"world_enter":
 			_clear()
 			_character = int(data.self_id)
-			_backdrop.visible = false
 			_world = World.new()
 			add_child(_world)
+			for e: Dictionary in data.entities:
+				if int(e.id) == _character:
+					_session = Session.new(data, e)
+			_world.session = _session
 			_world.setup(data)
 			_hud = Hud.new()
 			_full(_hud)
-			_hud.setup(_world, data)
+			_hud.setup(_world, _session)
+			Net.send("guild", {"action": "info"})
 			_hud.leave_requested.connect(func() -> void:
 				_character = 0
 				Net.send("leave_world"))
@@ -151,12 +150,53 @@ func _on_message(kind: String, data: Variant) -> void:
 		"level_up":
 			if _world:
 				_world.level_up(data)
-		"stats":
-			if _hud:
-				_hud.show_stats(data)
+		"stats", "bag", "quests", "guild_info", "cooldown", "buffs":
+			if _session:
+				_session.receive(kind, data)
 		"xp":
 			if _world:
-				_world.float_text(_world.me().position + Vector2(0, -230), "+%d XP" % int(data.amount), Color("9fe0a0"), 16)
+				_world.float_text(_world.me().position + Vector2(randf_range(-20, 20), -120), "+%d EXP" % int(data.amount), Color("ffe58a"), 15)
+		"jump":
+			if _world:
+				_world.jump(data)
+		"skill":
+			if _world:
+				_world.skill(data)
+		"look":
+			if _world:
+				_world.look(data)
+		"drop":
+			if _world:
+				_world.drop(data)
+				Sound.any("coin" if data.has("gold") else "wood", Vector2(data.x, data.y).distance_to(_world.me().tile), -10.0)
+		"drop_gone":
+			if _world:
+				_world.drop_gone(int(data.id))
+		"got":
+			if _hud:
+				if data.has("gold"):
+					Sound.any("coin")
+					_world.float_text(_world.me().position + Vector2(0, -150), "+%d Gold" % int(data.gold), Color("ffd24a"), 14)
+				else:
+					Sound.play("pick")
+					_hud.say("system", "You picked up %s." % _session.item(data.item).name)
+		"traded":
+			if _hud:
+				Sound.any("coin")
+				_hud.say("system", "%s %d %s for %d gold." % ["Bought" if int(data.n) > 0 else "Sold", absi(int(data.n)), _session.item(data.item).name, absi(int(data.gold))])
+		"dialog":
+			if _hud:
+				_hud.windows.dialog(data)
+		"quest_done":
+			if _hud:
+				Sound.play("level_up", 0.0, -6.0)
+				_hud.say("system", "Quest finished.")
+		"chat":
+			if _hud:
+				_hud.say(data.channel, data.text, data.get("from", ""))
+		"guild_invite":
+			if _hud:
+				_hud.windows.invited(data)
 		"kicked":
 			_final_notice = data.message
 		"error":

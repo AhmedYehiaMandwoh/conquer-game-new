@@ -2,6 +2,7 @@ class_name Actor
 extends Node2D
 ## A character in the world. It replays routes computed by the server.
 
+const HOLD := 0.16  ## the last pose of a blow waits this long for the next one, which the network may delay
 const CATCH_UP := 10.0  ## how quickly small corrections are blended in
 const TURN_SPEED := 14.0  ## radians per second
 const STRIDE := 5.2  ## tiles per second at which the running feet do not slide
@@ -23,25 +24,53 @@ var _act_left := 0.0
 var _flash := 0.0
 var _bar_shown := 0.0  ## health as drawn, follows the real value smoothly
 var _top := 0.0
-var hovered := false
+var hovered := false:
+	set(v):
+		hovered = v
+		_name_tag()
+
+var _model := ""
+var _flame: Flame
+var _air := 0.0  ## seconds left of a jump
+var _air_time := 1.0
+var _air_height := 0.0
+var _stride := 0.0
+var _mark: Sprite2D
+var _was := Vector2.ZERO
+var _act_time := 0.0
+var _combo := 0  ## which blow of the combo came last
+var _swung := -100000
+
+signal stepped
+signal landed
 
 
 func setup(entity: Dictionary, is_self: bool) -> void:
 	info = entity
-	var model: String = entity.monster if is_monster() else Sprites.model(entity["class"], int(entity.appearance))
-	_top = 205.0 * Sprites.scale_of(model)
 	_bar_shown = float(entity.hp)
 	for s: AnimatedSprite2D in [_shadow, _sprite]:
-		s.sprite_frames = Sprites.character(model)
 		s.centered = false
-		s.offset = -Sprites.anchor(model)
 		add_child(s)
+	_flame = Flame.new()
+	_flame.source = _sprite
+	add_child(_flame)
+	dress(entity.get("helm", false))
 	_shadow.transform = SHADOW
 	_shadow.self_modulate = Color(0.02, 0.03, 0.08, 0.42)
 	var dark := ShaderMaterial.new()
 	dark.shader = preload("res://assets/shadow.gdshader")
 	_shadow.material = dark
 	_label = UiSkin.label("", 11, Color("7fd0ff") if is_self else Color("ffb8a0") if is_monster() else Color.WHITE)
+	if is_npc() and entity.npc.title != "":
+		_label.add_theme_color_override("font_color", Color("ffd97a"))
+		var name_ := UiSkin.label(entity.name, 11)
+		name_.name = "Name"
+		name_.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_.add_theme_constant_override("outline_size", 6)
+		name_.size = Vector2(300, 25)
+		name_.position = Vector2(-150, -_top - 36)
+		name_.z_index = 10
+		add_child(name_)
 	var label := _label
 	_name_tag()
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -50,13 +79,20 @@ func setup(entity: Dictionary, is_self: bool) -> void:
 	label.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.06, 0.9))
 	label.size = Vector2(300, 50)
 	label.position = Vector2(-150, -_top - 62)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if not is_npc() or entity.npc.title == "" else VERTICAL_ALIGNMENT_TOP
 	label.z_index = 10
 	add_child(label)
 	tile = Vector2(entity.x, entity.y)
+	_was = tile
+	if is_npc():
+		_heading = Iso.angle(Vector2(entity.npc.face[0], entity.npc.face[1]))
+		_angle = _heading
+		if entity.npc.role == "shop":
+			mark("coin")
 	if entity.has("path"):
 		follow(entity.path, entity.speed)
 	_sprite.play("idle_0")
-	_sprite.frame = randi() % 10  # a crowd should not breathe in step
+	_sprite.frame = randi() % maxi(1, _sprite.sprite_frames.get_frame_count("idle_0"))  # a crowd should not breathe in step
 	_show()
 
 
@@ -73,6 +109,73 @@ func follow(route: Array, speed: float) -> void:
 	_speed = speed
 
 
+## Chooses the model; a warrior's helmet is a model of its own.
+func dress(helm: bool) -> void:
+	info.helm = helm
+	_model = info.monster if is_monster() else info.npc.model if is_npc() else Sprites.model(info["class"], int(info.appearance), helm)
+	for s: AnimatedSprite2D in [_shadow, _sprite]:
+		var anim := s.animation
+		s.sprite_frames = Sprites.character(_model)
+		s.offset = -Sprites.anchor(_model)
+		if s.sprite_frames.has_animation(anim):
+			s.play(anim)
+	_top = Sprites.tall(_model) * 97.0 + 34.0 if Sprites.tall(_model) > 0.0 else 205.0 * Sprites.scale_of(_model)
+	_flame.model = _model
+	_flame.burning = _model.begins_with("warrior_m")
+	_flame.tint = {"warrior": Color(1.0, 0.5, 0.12), "assassin": Color(0.7, 0.4, 1.0), "mage": Color(0.4, 0.65, 1.0)}.get(info["class"], Color(0.8, 0.85, 1.0))
+
+
+func model() -> String:
+	return _model
+
+
+## Shows a sign above the head: "quest", "ask", "coin" or nothing.
+func mark(kind: String) -> void:
+	if _mark == null:
+		_mark = Sprite2D.new()
+		_mark.z_index = 11
+		add_child(_mark)
+	_mark.visible = kind != ""
+	if kind != "":
+		_mark.texture = load("res://assets/ui/skin/g_%s.png" % kind)
+		_mark.position = Vector2(0, -_top - (100 if kind != "coin" else 84))
+
+
+func is_npc() -> bool:
+	return info.has("npc")
+
+
+func is_player() -> bool:
+	return not is_monster() and not is_npc()
+
+
+func is_flying() -> bool:
+	return _air > 0.0
+
+
+## Leaps in an arc; the server already decided where it ends.
+func leap(from: Vector2, to: Vector2, seconds: float) -> void:
+	follow([[from.x, from.y], [to.x, to.y]], maxf(0.1, from.distance_to(to)) / maxf(0.05, seconds))
+	_air = seconds
+	_air_time = seconds
+	_air_height = 46.0 + from.distance_to(to) * 13.0
+	_act = ""
+
+
+func face(at: Vector2) -> void:
+	if at.distance_to(tile) > 0.05:
+		_heading = Iso.angle(at - tile)
+
+
+## Direction the sprite looks, as an angle in screen space.
+func heading_on_screen() -> float:
+	return atan2(cos(_angle) * 0.5, -sin(_angle))
+
+
+func height() -> float:
+	return _air_height * sin(PI * clampf(1.0 - _air / _air_time, 0.0, 1.0)) if _air > 0.0 else 0.0
+
+
 func is_monster() -> bool:
 	return info.has("monster")
 
@@ -82,7 +185,21 @@ func is_alive() -> bool:
 
 
 func _name_tag() -> void:
-	_label.text = "%s\nLv.%d" % [info.name, int(info.level)]
+	if is_npc() and info.npc.title == "":
+		_label.visible = hovered  # ordinary townsfolk stay anonymous until pointed at
+	if is_monster() and info.monster == "training_dummy":
+		_label.text = "\n" + info.name
+		_label.add_theme_color_override("font_color", Color("f3dca0"))
+		return
+	if is_npc():
+		_label.text = info.npc.title if info.npc.title != "" else info.name
+	else:
+		_label.text = "%s%s\nLv.%d" % ["[%s] " % info.guild if info.get("guild", "") != "" else "", info.name, int(info.level)]
+
+
+func set_guild(name: String) -> void:
+	info.guild = name
+	_name_tag()
 
 
 func set_health(hp: int, max_hp := 0, level := 0) -> void:
@@ -95,13 +212,14 @@ func set_health(hp: int, max_hp := 0, level := 0) -> void:
 
 
 ## Plays a one-shot animation, squeezed to fit the time available.
-func _perform(kind: String, limit := INF) -> float:
+func _perform(kind: String, limit := INF, fill := false) -> float:
 	var frames := _sprite.sprite_frames
 	if not frames.has_animation(kind + "_0"):
 		return 0.0
 	var length := frames.get_frame_count(kind + "_0") / frames.get_animation_speed(kind + "_0")
-	_act = kind
-	_act_left = minf(length, limit)
+	_act = "attack" if kind.begins_with("attack") else kind
+	_act_left = limit if fill else minf(length, limit)
+	_act_time = 0.0
 	_sprite.speed_scale = length / _act_left
 	_sprite.play("%s_%d" % [kind, Iso.row(_angle)])
 	_sprite.set_frame_and_progress(0, 0.0)
@@ -114,7 +232,25 @@ func swing(target: Actor, ms: float) -> float:
 	if target != self:
 		_heading = Iso.angle(target.tile - tile)
 		_angle = _heading
-	return _perform("attack", ms / 1000.0 * 0.95) * 0.45
+	# blows that follow each other form a combo: cut, spin, leaping strike. Each lasts until
+	# the next one is due, so the fighter never freezes between them.
+	var now := Time.get_ticks_msec()
+	_combo = (_combo + 1) % 3 if now - _swung < ms * 1.7 else 0
+	_swung = now
+	var kind := "attack%d" % (_combo + 1) if _combo > 0 else "attack"
+	if not _sprite.sprite_frames.has_animation(kind + "_0"):
+		return _perform("attack", ms / 1000.0 * 0.95) * 0.45
+	var lands := _perform(kind, ms / 1000.0 * 0.98, true) * Sprites.hit(_model, kind)
+	_act_left += HOLD
+	return lands
+
+
+## A full turn on the spot with the weapon out.
+func spin(seconds: float) -> void:
+	_path.clear()
+	_perform("attack2", seconds, true)
+	_combo = 1
+	_swung = Time.get_ticks_msec()
 
 
 func struck() -> void:
@@ -132,11 +268,12 @@ func fall() -> void:
 
 
 func contains(point: Vector2) -> bool:
-	return Rect2(position + Vector2(-46, -_top), Vector2(92, _top + 14)).has_point(point)
+	var half := Sprites.half(_model)
+	return Rect2(position + Vector2(-half, -_top - height()), Vector2(half * 2.0, _top + 14)).has_point(point)
 
 
 func chest() -> Vector2:
-	return position + Vector2(0, -_top * 0.6)
+	return position + Vector2(0, -_top * 0.6 - height())
 
 
 func _draw() -> void:
@@ -144,11 +281,11 @@ func _draw() -> void:
 		return
 	if hovered:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
-		draw_arc(Vector2.ZERO, 46.0, 0, TAU, 40, Color("ff5a3c") if is_monster() else Color("8fd8ff"), 4.0, true)
+		draw_arc(Vector2.ZERO, 46.0, 0, TAU, 40, Color("ff5a3c") if is_monster() else Color("ffd97a") if is_npc() else Color("8fd8ff"), 4.0, true)
 		draw_set_transform(Vector2.ZERO)
 	var hurt: bool = int(info.hp) < int(info.max_hp)
-	if hurt or hovered:
-		var at := Vector2(-44, -_top - 8)
+	if not is_npc() and (hurt or hovered):
+		var at := Vector2(-44, -_top - 8 - height())
 		draw_rect(Rect2(at - Vector2.ONE * 2, Vector2(92, 11)), Color(0.05, 0.02, 0.03, 0.85))
 		draw_rect(Rect2(at, Vector2(88.0 * clampf(_bar_shown / float(info.max_hp), 0, 1), 7)), Color("d8402e") if is_monster() else Color("4fc04a"))
 
@@ -170,20 +307,45 @@ func _process(delta: float) -> void:
 			tile += to.normalized() * left
 			left = 0.0
 	_error *= exp(-CATCH_UP * delta)
+	if _air > 0.0:
+		_air -= delta
+		if _air <= 0.0:
+			landed.emit()
+	elif is_walking():
+		_stride += _speed * delta
+		if _stride > 1.45:
+			_stride = 0.0
+			stepped.emit()
 	_bar_shown = lerpf(_bar_shown, float(info.hp), 1.0 - exp(-12.0 * delta))
 	_flash = move_toward(_flash, 0.0, delta * 5.0)
 	_sprite.self_modulate = Color.WHITE.lerp(Color(2.2, 1.5, 1.4), _flash) if is_alive() else Color.WHITE
 	if _act != "" and is_alive():
 		_act_left -= delta
-		if _act_left <= 0.0 or (is_walking() and _act != "attack"):
+		_act_time += delta
+		if _act_left <= 0.0 or (is_walking() and (_act != "attack" or _act_time > 0.2)):
 			_act = ""
 	queue_redraw()
 	_angle = rotate_toward(_angle, _heading, TURN_SPEED * delta)
 	_show()
+	var up := height()
+	_sprite.position.y = -up
+	_label.position.y = -_top - 62 - up
+	if _mark and _mark.visible and not String(_mark.texture.resource_path).ends_with("coin.png"):
+		_mark.position.y = -_top - 96 + sin(Time.get_ticks_msec() * 0.004) * 5.0
+	if is_alive():
+		_flame.visible = true
+		_flame.swinging = _act == "attack" and info["class"] not in ["mage", "archer"]
+	else:
+		_flame.visible = false
 
 
 func _show() -> void:
 	position = Iso.to_screen(tile + _error)
+	if _air > 0.0 and _sprite.sprite_frames.has_animation("jump_0"):
+		_sprite.play("jump_%d" % Iso.row(_angle))
+		_shadow.animation = _sprite.animation
+		_shadow.frame = 0
+		return
 	if _act != "":
 		_shadow.animation = _sprite.animation
 		_shadow.frame = _sprite.frame

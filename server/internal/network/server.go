@@ -28,6 +28,8 @@ type Server struct {
 	mu       sync.Mutex
 	conns    int
 	accounts map[int64]*session // one live session per account
+	playing  map[int64]*session // by character, while in the world
+	invites  map[int64]invite   // guild invitations by invited character
 	wg       sync.WaitGroup
 }
 
@@ -35,7 +37,7 @@ func New(ctx context.Context, cfg *config.Game, db *database.DB, zones map[strin
 	if zones[cfg.StartMap] == nil {
 		return nil, fmt.Errorf("start map %q does not exist", cfg.StartMap)
 	}
-	return &Server{cfg: cfg, db: db, zones: zones, ctx: ctx, accounts: map[int64]*session{},
+	return &Server{cfg: cfg, db: db, zones: zones, ctx: ctx, accounts: map[int64]*session{}, playing: map[int64]*session{}, invites: map[int64]invite{},
 		auth: newIPLimiter(cfg.Limits.AuthPerMinute, cfg.Limits.AuthBurst)}, nil
 }
 
@@ -81,7 +83,7 @@ func (s *Server) serveWS(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(s.ctx)
 	ses := &session{srv: s, conn: c, ip: ip, ctx: ctx, cancel: cancel,
 		out: make(chan []byte, 256), done: make(chan struct{}),
-		rate: bucket{s.cfg.Limits.MessageBurst, time.Now()}}
+		rate: bucket{s.cfg.Limits.MessageBurst, time.Now()}, talk: bucket{chatBurst, time.Now()}}
 	ses.run()
 }
 

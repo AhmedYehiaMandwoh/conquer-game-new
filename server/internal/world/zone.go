@@ -25,11 +25,15 @@ type Snapshot struct {
 	Points      int
 	Spent       config.Attributes
 	HP, MP      int
+	Own         Belongings
 	At          time.Time
 }
 
 func (z *Zone) snapshot(p *Player) Snapshot {
-	s := Snapshot{p.Info.ID, z.Map.ID, p.Pos, p.Info.Level, p.XP, p.Points, p.Spent, p.HP, p.MP, time.Now()}
+	s := Snapshot{p.Info.ID, z.Map.ID, p.Pos, p.Info.Level, p.XP, p.Points, p.Spent, p.HP, p.MP, p.Own.clone(), time.Now()}
+	if p.air > 0 && len(p.path) > 0 {
+		s.Pos = p.path[0] // never store a spot above a roof
+	}
 	if !p.alive() { // leaving while fallen counts as reviving
 		s.Pos, s.HP, s.MP = z.Map.Spawn, p.MaxHP, p.MaxMP
 	}
@@ -45,7 +49,10 @@ type Zone struct {
 	stopped  chan struct{}
 	players  map[int64]*Player
 	monsters map[int64]*monster
-	lastID   int64 // monsters use negative ids
+	npcs     map[int64]*npc
+	drops    map[int64]*drop
+	lastID   int64 // monsters and townsfolk use negative ids
+	lastDrop int64
 }
 
 func NewZone(m *Map, game *config.Game, onSave func([]Snapshot)) (*Zone, error) {
@@ -55,9 +62,9 @@ func NewZone(m *Map, game *config.Game, onSave func([]Snapshot)) (*Zone, error) 
 		}
 	}
 	z := &Zone{Map: m, game: game, onSave: onSave, inbox: make(chan func(), 256), stopped: make(chan struct{}),
-		players: map[int64]*Player{}, monsters: map[int64]*monster{}}
+		players: map[int64]*Player{}, monsters: map[int64]*monster{}, npcs: map[int64]*npc{}, drops: map[int64]*drop{}}
 	z.populate()
-	return z, nil
+	return z, z.settleTown()
 }
 
 func (z *Zone) Run(ctx context.Context) {
@@ -100,9 +107,17 @@ func (z *Zone) step(last *time.Time) {
 		m.advance(dt)
 		z.think(m, now)
 	}
+	for _, n := range z.npcs {
+		n.advance(dt)
+		z.stroll(n, now)
+	}
+	z.sweepDrops(now)
 	for _, p := range z.players {
 		p.advance(dt)
+		z.land(p, now)
+		z.expire(p, now)
 		z.fight(&p.unit, now)
+		z.run(p, now)
 		z.regenerate(p, now)
 	}
 }
@@ -138,9 +153,16 @@ func (z *Zone) Join(p *Player) bool {
 			p.Pos = z.Map.Spawn
 		}
 		id := p.Info.ID
-		p.derive(&z.game.Combat)
+		p.derive(z.game)
 		z.players[id] = p
-		msg := protocol.WorldEnter{SelfID: id, Stats: p.stats(&z.game.Combat), Map: z.Map}
+		msg := protocol.WorldEnter{SelfID: id, Stats: p.stats(&z.game.Combat), Map: z.Map,
+			Bag: p.Own.view(), Quests: p.Own.quests(), Catalog: z.game.Content.Catalog(&z.game.Combat)}
+		for _, n := range z.npcs {
+			msg.Entities = append(msg.Entities, n.entity())
+		}
+		for _, d := range z.drops {
+			msg.Drops = append(msg.Drops, d.wire())
+		}
 		for _, m := range z.monsters {
 			if m.alive() {
 				msg.Entities = append(msg.Entities, m.entity())
@@ -181,7 +203,11 @@ func (z *Zone) Move(id int64, to Vec) {
 		if p == nil || !p.alive() {
 			return
 		}
-		p.target = 0
+		if p.air > 0 {
+			p.then = &to
+			return
+		}
+		p.target, p.queued, p.errand = 0, "", errand{}
 		z.walk(&p.unit, to)
 	})
 }

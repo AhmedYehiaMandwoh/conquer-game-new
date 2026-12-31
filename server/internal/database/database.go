@@ -41,6 +41,8 @@ type Character struct {
 	XP, Points                          int
 	Strength, Agility, Vitality, Spirit int // points spent by the player
 	HP, MP                              int // -1 means full
+	Gold                                int
+	State                               []byte // bag, gear and quests as JSON; nil for a new character
 }
 
 type DB struct{ pool *pgxpool.Pool }
@@ -157,12 +159,12 @@ func (db *DB) EndSession(ctx context.Context, tokenHash []byte) error {
 	return err
 }
 
-const charCols = `id, name, class, appearance, level, map_id, x, y, xp, points, strength, agility, vitality, spirit, coalesce(hp, -1), coalesce(mp, -1)`
+const charCols = `id, name, class, appearance, level, map_id, x, y, xp, points, strength, agility, vitality, spirit, coalesce(hp, -1), coalesce(mp, -1), gold, state`
 
 func scanCharacter(row pgx.CollectableRow) (Character, error) {
 	var c Character
 	err := row.Scan(&c.ID, &c.Name, &c.Class, &c.Appearance, &c.Level, &c.MapID, &c.X, &c.Y,
-		&c.XP, &c.Points, &c.Strength, &c.Agility, &c.Vitality, &c.Spirit, &c.HP, &c.MP)
+		&c.XP, &c.Points, &c.Strength, &c.Agility, &c.Vitality, &c.Spirit, &c.HP, &c.MP, &c.Gold, &c.State)
 	return c, err
 }
 
@@ -207,8 +209,8 @@ func (db *DB) CreateCharacter(ctx context.Context, accountID int64, c Character,
 // SaveCharacter stores progress and position. It ignores snapshots older than the one already stored.
 func (db *DB) SaveCharacter(ctx context.Context, c Character, at time.Time) error {
 	_, err := db.pool.Exec(ctx, `UPDATE characters SET map_id = $2, x = $3, y = $4, level = $5, xp = $6, points = $7,
-		strength = $8, agility = $9, vitality = $10, spirit = $11, hp = $12, mp = $13, saved_at = $14
+		strength = $8, agility = $9, vitality = $10, spirit = $11, hp = $12, mp = $13, gold = $15, state = coalesce($16, state), saved_at = $14
 		WHERE id = $1 AND (saved_at IS NULL OR saved_at <= $14)`,
-		c.ID, c.MapID, c.X, c.Y, c.Level, c.XP, c.Points, c.Strength, c.Agility, c.Vitality, c.Spirit, c.HP, c.MP, at)
+		c.ID, c.MapID, c.X, c.Y, c.Level, c.XP, c.Points, c.Strength, c.Agility, c.Vitality, c.Spirit, c.HP, c.MP, at, c.Gold, c.State)
 	return err
 }
