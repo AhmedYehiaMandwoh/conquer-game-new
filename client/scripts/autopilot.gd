@@ -1,7 +1,8 @@
 class_name Autopilot
 extends Node
 ## Debug builds only: drives the real client from the command line for end-to-end tests.
-## godot -- --auto=user:password:CharName:class --walk=x,y --report=/path/prefix --seconds=8 --players=2 --look=1 [--tour=play|skills|hunt:grey_wolf]
+## godot -- --auto=user:password:CharName:class --walk=x,y --report=/path/prefix --seconds=8 --players=2 --look=1
+##        [--tour=play|skills|hunt:grey_wolf|party:lead|party:join] [--partner=OtherCharacterName]
 ## The clock starts once that many players are visible, so parallel clients stay in step.
 
 var main: Node
@@ -17,6 +18,7 @@ var _players := 1
 var _look := 0
 var _login := false  ## the account already exists
 var _tour := ""  ## see tour.gd
+var _partner := ""  ## the other player a two-client tour needs by name
 
 
 func _ready() -> void:
@@ -31,6 +33,7 @@ func _ready() -> void:
 			"--seconds": _seconds = float(kv[1])
 			"--players": _players = int(kv[1])
 			"--tour": _tour = kv[1]
+			"--partner": _partner = kv[1]
 			"--login": _login = true
 			"--look": _look = int(kv[1])
 	if _account.size() == 2:
@@ -94,6 +97,7 @@ func _process(delta: float) -> void:
 		t.main = main
 		t.what = _tour
 		t.report = _report
+		t.partner = _partner
 		add_child(t)
 		t.begin()
 		return

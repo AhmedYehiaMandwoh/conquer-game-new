@@ -5,12 +5,14 @@ extends Node
 ## --tour=skills   next to the training dummies: every learned skill
 ## --tour=move     walking, running, breath, jumps, clicks on the interface, walls and awnings
 ## --tour=trial:solo, trial:lead, trial:join, trial:fail    the Co-Solo Trial from the keeper to the smith
+## --tour=party:lead, party:join    a party of two, its talk, its leadership and the trial it starts
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
 
 var main: Node
 var what := ""
 var report := ""
+var partner := ""  ## the other client's character, for the tours that need two
 var results := {}
 
 var _ctrl := false
@@ -54,6 +56,8 @@ func begin() -> void:
 		await _move()
 	elif what.begins_with("trial:"):
 		await _trial(what.substr(6))
+	elif what.begins_with("party:"):
+		await _party(what.substr(6))
 	elif what == "combo":
 		await _blows()
 	elif what.begins_with("hunt:"):
@@ -634,6 +638,125 @@ func _trial(part: String) -> void:
 	check("the weapon got better", await until(func() -> bool: return int(s().bag.get("forge", 0)) == 1 and int(s().stats.attack) > attack, 3.0))
 	await wait(0.4)
 	await shot("t9_tempered")
+
+
+## A party of two played by two clients: one leads, one joins. The leader hands
+## the lead over by leaving, is invited back, and finally drops inside the arena.
+func _party(part: String) -> void:
+	var win: Win = hud().windows._win.party
+	if part == "lead":
+		await _party_lead(win)
+	else:
+		await _party_join(win)
+
+
+func _party_lead(win: Win) -> void:
+	await key(KEY_P)
+	check("the party window opens", hud().windows.is_open("party"))
+	await wait(0.4)
+	await shot("p1_empty")
+	await click(middle(find_button(win, "Create party")))
+	check("a party of one", await until(func() -> bool: return s().party.members.size() == 1 and s().party.leader, 10.0))
+	await wait(0.5)
+	check("the frame shows the party", hud()._party.visible and hud()._party_title.text.contains("1 / 5"))
+	await shot("p2_created")
+	await type(hud().windows._party_name, partner)
+	await click(middle(find_button(win, "Invite")))
+	check("the invitation goes out", await until(func() -> bool: return _said("Invitation sent to"), 10.0))
+	check("the companion joins", await until(func() -> bool: return s().party.members.size() == 2, 90.0))
+	await wait(0.6)
+	check("the frame shows two", hud()._party.visible and hud()._party_title.text.contains("2 / 5"))
+	await shot("p3_two")
+	await _party_say("party-talk-a")
+	check("party talk arrives", await until(func() -> bool: return _line("party-talk-b"), 90.0))
+	await click(middle(find_button(win, "Leave party")))
+	check("the party is left", await until(func() -> bool: return s().party.members.is_empty(), 10.0))
+	check("the frame goes away", not hud()._party.visible)
+	check("the new leader invites back", await until(func() -> bool: return find_button(win, "Accept") != null, 90.0))
+	await wait(0.3)
+	await click(middle(find_button(win, "Accept")))
+	check("back in the party as a member", await until(func() -> bool: return s().party.members.size() == 2 and not s().party.leader, 15.0))
+	await wait(0.6)
+	check("the frame marks the leader", hud()._party.visible and hud()._party_title.text.contains("2 / 5"))
+	await shot("p4_member")
+	await _party_warden()
+	check("a member cannot start", find_button(t().board, "Start") == null)
+	check("the arena opens", await until(func() -> bool: return t().inside() and w().map.id == "trial_court", 60.0))
+	await wait(1.5)
+	await shot("p5_arena")
+	# this client now goes quiet, exactly as a lost connection would
+	_finish()
+
+
+func _party_join(win: Win) -> void:
+	check("an invitation arrives", await until(func() -> bool: return hud().windows.is_open("party") and find_button(win, "Accept") != null, 120.0))
+	await wait(0.4)
+	await shot("j1_invite")
+	await click(middle(find_button(win, "Accept")))
+	check("the party is joined", await until(func() -> bool: return s().party.members.size() == 2 and not s().party.leader, 15.0))
+	await wait(0.6)
+	check("the frame shows two", hud()._party.visible and hud()._party_title.text.contains("2 / 5"))
+	await shot("j2_joined")
+	check("party talk arrives", await until(func() -> bool: return _line("party-talk-a"), 90.0))
+	await _party_say("party-talk-b")
+	check("the lead hands over", await until(func() -> bool: return s().party.leader and s().party.members.size() == 1, 40.0))
+	await wait(0.6)
+	await type(hud().windows._party_name, partner)
+	await click(middle(find_button(win, "Invite")))
+	check("the member comes back", await until(func() -> bool: return s().party.members.size() == 2, 90.0))
+	await wait(0.4)
+	await _party_warden()
+	check("the leader may start", find_button(t().board, "Start") != null)
+	await shot("j3_board")
+	await click(middle(find_button(t().board, "Start")))
+	check("the arena opens", await until(func() -> bool: return t().inside() and w().map.id == "trial_court", 60.0))
+	check("the dropped member left the party", await until(func() -> bool: return s().party.members.size() == 1, 90.0))
+	check("the drop was announced", _line("left the party"))
+	await wait(1.0)
+	await shot("j4_alone")
+	var leave := find_button(t().view, "Leave trial")
+	check("the trial can be left", leave != null)
+	if leave:
+		await click(middle(leave))
+	check("back in the city", await until(func() -> bool: return w().map.id == "twin_city", 20.0))
+	await wait(0.5)
+	await shot("j5_city")
+
+
+## Walks both clients to the keeper and opens the board in front of him.
+func _party_warden() -> void:
+	if hud().windows.is_open("party"):
+		await key(KEY_P)
+	await wait(0.3)
+	check("walk to the portal", await travel(Vector2(41.8, 31.6), 60.0))
+	await wait(0.8)
+	var keeper := npc("trial")
+	await click_world(keeper.position + Vector2(0, -80))
+	check("the warden opens the board", await until(func() -> bool: return t().board.visible, 15.0))
+	await wait(0.6)
+
+
+## Types a line on the party tab and sends it, as a player would.
+func _party_say(text: String) -> void:
+	await click(middle(hud()._tabs["party"]))
+	await wait(0.3)
+	await type(hud()._chat_in, text)
+	await key(KEY_ENTER)
+	await wait(0.4)
+
+
+func _line(text: String) -> bool:
+	for l: Dictionary in hud()._lines:
+		if String(l.get("channel", "")) == "party" and String(l.get("text", "")).contains(text):
+			return true
+	return false
+
+
+func _said(text: String) -> bool:
+	for l: Dictionary in hud()._lines:
+		if String(l.get("text", "")).contains(text):
+			return true
+	return false
 
 
 func anim_now(a: Actor) -> String:
