@@ -171,6 +171,12 @@ func (s *session) find(name string) (int64, bool) {
 	return id, true
 }
 
+// partyNote is party news for one player: it belongs on the party channel,
+// where a player reading party chat expects it.
+func (s *session) partyNote(text string) {
+	s.Send("chat", protocol.Chat{Channel: "party", Text: text})
+}
+
 func (s *session) createParty() {
 	s.srv.mu.Lock()
 	if s.srv.partyOf[s.character] != nil {
@@ -232,12 +238,12 @@ func (s *session) answerPartyInvite(accept bool) {
 	delete(s.srv.partyInvites, s.character)
 	s.srv.mu.Unlock()
 	if !has || time.Now().After(inv.expiry) {
-		s.system("That invitation has expired.")
+		s.partyNote("That invitation has expired.")
 		return
 	}
 	if !accept {
 		if leader := s.srv.online(inv.from); leader != nil {
-			leader.system(s.name + " declined your invitation.")
+			leader.partyNote(s.name + " declined your invitation.")
 		}
 		return
 	}
@@ -261,7 +267,7 @@ func (s *session) answerPartyInvite(accept bool) {
 	s.srv.partyOf[s.character] = p
 	snap := partySnapshot{id: p.id, leader: p.leader, members: append([]int64(nil), p.members...)}
 	s.srv.mu.Unlock()
-	s.srv.partySay(snap, s.character, protocol.Chat{Channel: "system", Text: s.name + " joined the party."})
+	s.srv.partySay(snap, s.character, protocol.Chat{Channel: "party", Text: s.name + " joined the party."})
 	s.srv.tell(snap)
 }
 
@@ -278,7 +284,7 @@ func (s *session) leaveParty(quiet bool) {
 	}
 	if gone {
 		if !quiet {
-			s.system("Your party is disbanded.")
+			s.partyNote("Your party is disbanded.")
 			s.Send("party", s.srv.emptyParty())
 		}
 		return
@@ -286,10 +292,10 @@ func (s *session) leaveParty(quiet bool) {
 	if !quiet {
 		s.Send("party", s.srv.emptyParty())
 	}
-	s.srv.partySay(snap, s.character, protocol.Chat{Channel: "system", Text: s.name + " left the party."})
+	s.srv.partySay(snap, s.character, protocol.Chat{Channel: "party", Text: s.name + " left the party."})
 	if lead != 0 {
 		if on := s.srv.online(lead); on != nil {
-			s.srv.partySay(snap, 0, protocol.Chat{Channel: "system", Text: on.name + " is now the leader."})
+			s.srv.partySay(snap, 0, protocol.Chat{Channel: "party", Text: on.name + " is now the leader."})
 		}
 	}
 	s.srv.tell(snap)
@@ -355,10 +361,10 @@ func (s *session) kickFromParty(name string) {
 		return
 	}
 	if other := s.srv.online(id); other != nil {
-		other.system("You were removed from the party.")
+		other.partyNote("You were removed from the party.")
 		other.Send("party", s.srv.emptyParty())
 	}
-	s.srv.partySay(now, id, protocol.Chat{Channel: "system", Text: name + " was removed from the party."})
+	s.srv.partySay(now, id, protocol.Chat{Channel: "party", Text: name + " was removed from the party."})
 	s.srv.tell(now)
 }
 
@@ -389,7 +395,7 @@ func (s *session) promoteInParty(name string) {
 	p.members = append([]int64{id}, remove(p.members, id)...)
 	now := partySnapshot{id: p.id, leader: p.leader, members: append([]int64(nil), p.members...)}
 	s.srv.mu.Unlock()
-	s.srv.partySay(now, 0, protocol.Chat{Channel: "system", Text: name + " is now the leader."})
+	s.srv.partySay(now, 0, protocol.Chat{Channel: "party", Text: name + " is now the leader."})
 	s.srv.tell(now)
 }
 
