@@ -65,12 +65,12 @@ jobs:
           for class in warrior mage archer assassin; do
             docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
               sh /work/tools/e2e/one_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
-              make "jk${{ github.run_id }}" "J${{ github.run_id }}$class" "$class" jump || exit 1
+              make "jk${{ github.run_id }}" "J${{ github.run_number }}$class" "$class" jump || exit 1
             docker exec tr-e2e-db psql -qU postgres -c \
               "UPDATE characters SET level = 12 WHERE name = 'J${{ github.run_id }}$class'" || exit 1
             docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
               sh /work/tools/e2e/one_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
-              tour "jk${{ github.run_id }}" "J${{ github.run_id }}$class" "$class" jump || exit 1
+              tour "jk${{ github.run_id }}" "J${{ github.run_number }}$class" "$class" jump || exit 1
           done
       - name: Server log
         if: always()

@@ -733,10 +733,15 @@ func _copies() -> void:
 	if dummy == null:
 		_finish()
 		return
-	w().target_id = int(dummy.info.id)
+	w().request_attack(dummy)  # the server needs the target too, or the copies have nothing to strike
+	await wait(0.3)
+	print("DIAG clone_call %s" % str(s().skill("clone_call")))
+	print("DIAG hp %d mp %d target %d" % [int(me.info.hp), int(me.info.mp), w().target_id])
 	var numbers := w()._air.get_child_count()
 	var before := float(dummy.info.hp)
 	w().cast("clone_call")
+	await wait(0.6)
+	print("DIAG after cast: ghosts %d mp %d hp %d" % [w()._ghosts.get(me.info.id, []).size(), int(me.info.mp), int(dummy.info.hp)])
 	check("six copies answer", await until(func() -> bool: return w()._ghosts.get(me.info.id, []).size() == 6, 6.0))
 	var ghosts: Array = w()._ghosts.get(me.info.id, [])
 	var drawn := 0
