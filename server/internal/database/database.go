@@ -213,10 +213,18 @@ func (db *DB) SetAppearance(ctx context.Context, id int64, appearance int) error
 	return err
 }
 
-func (db *DB) SaveCharacter(ctx context.Context, c Character, at time.Time) error {
-	_, err := db.pool.Exec(ctx, `UPDATE characters SET map_id = $2, x = $3, y = $4, level = $5, xp = $6, points = $7,
+// SaveCharacter stores progress and position. A snapshot older than the one already
+// stored is ignored, and it reports whether the row was written: false means a newer
+// save is there, or there is no such character. The caller that must not go on without
+// the save (a match's drop) reads that answer; nothing else can tell a refused write
+// from a written one, because an UPDATE that matches no row is not an error.
+func (db *DB) SaveCharacter(ctx context.Context, c Character, at time.Time) (bool, error) {
+	tag, err := db.pool.Exec(ctx, `UPDATE characters SET map_id = $2, x = $3, y = $4, level = $5, xp = $6, points = $7,
 		strength = $8, agility = $9, vitality = $10, spirit = $11, hp = $12, mp = $13, gold = $15, state = coalesce($16, state), saved_at = $14
 		WHERE id = $1 AND (saved_at IS NULL OR saved_at <= $14)`,
 		c.ID, c.MapID, c.X, c.Y, c.Level, c.XP, c.Points, c.Strength, c.Agility, c.Vitality, c.Spirit, c.HP, c.MP, at, c.Gold, c.State)
-	return err
+	if err != nil {
+		return false, translate(err)
+	}
+	return tag.RowsAffected() == 1, nil
 }

@@ -15,6 +15,7 @@ import (
 
 	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/database"
+	"twinrealms/server/internal/royale"
 	"twinrealms/server/internal/trial"
 	"twinrealms/server/internal/world"
 )
@@ -40,7 +41,8 @@ type Server struct {
 	partyInvites map[int64]partyInvite // by invited character
 	lastParty    int
 	partyRules   config.Party
-	trials       *trial.Hall // nil without trials
+	trials       *trial.Hall  // nil without trials
+	matches      *royale.Hall // nil without Last Banner
 }
 
 func New(ctx context.Context, cfg *config.Game, db *database.DB, zones map[string]*world.Zone) (*Server, error) {

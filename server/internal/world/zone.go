@@ -196,34 +196,58 @@ func (z *Zone) Join(p *Player) bool {
 		if !z.Map.Walkable(p.Pos.X, p.Pos.Y) {
 			p.Pos = z.Map.Spawn
 		}
-		id := p.Info.ID
 		p.breath = z.game.Movement.Stamina.Max
 		p.derive(z.game)
 		p.Own.collectOwed(&z.game.Content)
-		z.players[id] = p
-		msg := protocol.WorldEnter{SelfID: id, Stats: p.stats(&z.game.Combat), Map: z.Map,
-			Bag: p.Own.view(), Quests: p.Own.quests(), Catalog: z.game.Content.Catalog(&z.game.Combat)}
-		for _, n := range z.npcs {
-			msg.Entities = append(msg.Entities, n.entity())
-		}
-		for _, d := range z.drops {
-			msg.Drops = append(msg.Drops, d.wire())
-		}
-		for _, m := range z.monsters {
-			if m.alive() {
-				msg.Entities = append(msg.Entities, m.entity())
-			}
-		}
-		for _, o := range z.players {
-			msg.Entities = append(msg.Entities, o.entity())
-		}
-		p.Out.Send("world_enter", msg)
-		if z.game.Movement.Stamina.Enabled {
-			z.showBreath(p, time.Now())
-		}
+		z.players[p.Info.ID] = p
+		z.welcome(p)
 		p.resume(time.Now())
-		z.broadcast(id, "spawn", p.entity())
+		z.broadcast(p.Info.ID, "spawn", p.entity())
 	})
+}
+
+// welcome tells one client where it is: the map, everyone in it, and the player's state.
+// Only the zone goroutine may call it.
+func (z *Zone) welcome(p *Player) {
+	msg := protocol.WorldEnter{SelfID: p.Info.ID, Stats: p.stats(&z.game.Combat), Map: z.Map,
+		Bag: p.Own.view(), Quests: p.Own.quests(), Catalog: z.game.Content.Catalog(&z.game.Combat)}
+	for _, n := range z.npcs {
+		msg.Entities = append(msg.Entities, n.entity())
+	}
+	for _, d := range z.drops {
+		msg.Drops = append(msg.Drops, d.wire())
+	}
+	for _, m := range z.monsters {
+		if m.alive() {
+			msg.Entities = append(msg.Entities, m.entity())
+		}
+	}
+	for _, o := range z.players {
+		msg.Entities = append(msg.Entities, o.entity())
+	}
+	p.Out.Send("world_enter", msg)
+	if z.game.Movement.Stamina.Enabled {
+		z.showBreath(p, time.Now())
+	}
+}
+
+// Attach gives a player who is still in this zone a new connection, and tells that
+// client where it is. Nothing else about the player changes: no state is loaded, no
+// spawn is announced to anyone else, because the body never left. This is how a match
+// hands a body back to the session that reconnected to it.
+// It reports the player, or false when the zone no longer holds them.
+func (z *Zone) Attach(id int64, out Sender) (info protocol.Character, ok bool) {
+	z.do(func() {
+		p := z.players[id]
+		if p == nil {
+			return
+		}
+		p.Out = out // read by this goroutine on every broadcast: it may only change here
+		info, ok = p.Info, true
+		z.welcome(p)
+		p.resume(time.Now())
+	})
+	return
 }
 
 // Leave removes a player and returns the final state.

@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,12 +18,43 @@ import (
 	"twinrealms/server/internal/config"
 	"twinrealms/server/internal/database"
 	"twinrealms/server/internal/protocol"
+	"twinrealms/server/internal/royale"
 	"twinrealms/server/internal/trial"
 	"twinrealms/server/internal/world"
 )
 
 // These tests drive the real server over real sockets and a real PostgreSQL.
+// stack is a whole server for a test: its sockets, its database and the halls behind it.
+type stack struct {
+	url     string
+	db      *database.DB
+	cfg     *config.Game
+	srv     *Server
+	matches *royale.Hall
+	arena   string       // the map a match is played on
+	saves   atomic.Int64 // how many times a match wrote a character
+
+	once  sync.Once
+	stops []func()
+}
+
+// halt stops everything a restart would stop. The database stays open, so a test can
+// still read what the server left behind.
+func (s *stack) halt() {
+	s.once.Do(func() {
+		for _, f := range s.stops {
+			f()
+		}
+	})
+}
+
 func start(t *testing.T, tune func(*config.Game)) (string, *database.DB) {
+	t.Helper()
+	st := startServer(t, tune)
+	return st.url, st.db
+}
+
+func startServer(t *testing.T, tune func(*config.Game)) *stack {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -73,9 +106,20 @@ func start(t *testing.T, tune func(*config.Game)) (string, *database.DB) {
 		t.Fatal(err)
 	}
 	srv.OpenTrials(hall)
+	var st *stack
+	matches, err := royale.New(zoneCtx, cfg, maps[rules.Map], zones[rules.City], db, func(ctx context.Context, s world.Snapshot) (bool, error) {
+		st.saves.Add(1)
+		return SaveSnapshot(ctx, db, s)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.OpenMatches(matches)
 	h := httptest.NewServer(srv.Handler())
-	t.Cleanup(func() { cancel(); srv.Wait(); stopZones(); h.Close(); db.Close() })
-	return "ws" + strings.TrimPrefix(h.URL, "http") + "/ws", db
+	st = &stack{url: "ws" + strings.TrimPrefix(h.URL, "http") + "/ws", db: db, cfg: cfg, srv: srv, matches: matches, arena: rules.Map,
+		stops: []func(){cancel, srv.Wait, stopZones, h.Close}}
+	t.Cleanup(func() { st.halt(); db.Close() })
+	return st
 }
 
 type client struct {

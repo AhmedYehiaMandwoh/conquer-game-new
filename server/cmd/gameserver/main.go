@@ -55,7 +55,7 @@ func run() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		for _, p := range all {
-			if err := network.SaveSnapshot(ctx, db, p); err != nil {
+			if _, err := network.SaveSnapshot(ctx, db, p); err != nil {
 				slog.Error("autosave", "err", err)
 				return
 			}

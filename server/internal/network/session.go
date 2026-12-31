@@ -431,6 +431,8 @@ func (s *session) enter(m protocol.Envelope) {
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, dbTimeout)
 	defer cancel()
+	// The row is read first even for a player who is in a match, because this read is
+	// also what proves the character belongs to this account. Nothing is written.
 	c, err := s.srv.db.Character(ctx, s.account, r.CharacterID)
 	if errors.Is(err, database.ErrNotFound) {
 		s.fail("not_found", "Character not found.")
@@ -438,6 +440,21 @@ func (s *session) enter(m protocol.Envelope) {
 	} else if err != nil {
 		s.internal("load character", err)
 		return
+	}
+	// A character who is in a match comes back to the body he left, not to the row:
+	// nothing was saved when his connection went, so the row is still the original.
+	if h := s.srv.matches; h != nil {
+		if z, info, ok := h.Rejoin(c.ID, s); ok {
+			s.character, s.name = info.ID, info.Name
+			s.place.Lock()
+			s.zone = z
+			s.place.Unlock()
+			s.srv.mu.Lock()
+			s.srv.playing[info.ID] = s
+			s.srv.mu.Unlock()
+			slog.Info("entered a match", "character", info.ID, "map", z.Map.ID)
+			return
+		}
 	}
 	cfg := s.srv.cfg
 	if look := cfg.Appearance(c.Class, c.Appearance); look != c.Appearance {
@@ -492,6 +509,19 @@ func (s *session) leave() {
 	delete(s.srv.partyInvites, s.character)
 	s.srv.mu.Unlock()
 	s.leaveParty(true) // a party outlives the player who left it
+	if s.srv.matches != nil && s.srv.matches.InMatch(s.character) {
+		// In a match the body stays in the arena without a connection, and nothing is
+		// saved: the account is what the drop wrote until the result pays the prize.
+		// Everything above still had to happen, or the server keeps a dead session
+		// online, invites a corpse to guilds and leaves a ghost in its party.
+		s.place.Lock()
+		s.zone = nil
+		s.place.Unlock()
+		if s.srv.trials != nil {
+			s.srv.trials.Drop(s.character)
+		}
+		return
+	}
 	s.place.Lock()
 	snap, ok := s.zone.Leave(s.character)
 	s.zone = nil
@@ -505,16 +535,31 @@ func (s *session) leave() {
 	// not s.ctx: the connection is usually gone by now
 	ctx, cancel := context.WithTimeout(context.Background(), dbTimeout)
 	defer cancel()
-	if err := SaveSnapshot(ctx, s.srv.db, snap); err != nil {
+	if _, err := SaveSnapshot(ctx, s.srv.db, snap); err != nil {
 		slog.Error("save character", "character", snap.CharacterID, "err", err)
 	}
 }
 
-// SaveSnapshot persists what a zone reported about a character.
-func SaveSnapshot(ctx context.Context, db *database.DB, s world.Snapshot) error {
+// Home takes the player out of the world when their match is over. Nothing is saved:
+// the character is read from the database again, prize included, so the client is handed
+// the character list and asks for it like any other entry.
+func (s *session) Home() {
+	s.leave() // inside a match this keeps the body and saves nothing
+	select {
+	case <-s.ctx.Done():
+		return // the client is gone: there is nobody to hand the list to
+	default:
+	}
+	s.sendCharacters() // the client answers with enter, which loads the row
+}
+
+// SaveSnapshot persists what a zone reported about a character. It reports whether the
+// row was written: false means a newer save is already stored, and a caller that cannot
+// go on without the save (a match's drop) has to know the difference.
+func SaveSnapshot(ctx context.Context, db *database.DB, s world.Snapshot) (bool, error) {
 	state, err := json.Marshal(s.Own)
 	if err != nil {
-		return err
+		return false, err
 	}
 	return db.SaveCharacter(ctx, database.Character{ID: s.CharacterID, MapID: s.MapID, X: s.Pos.X, Y: s.Pos.Y, Level: s.Level, XP: s.XP, Points: s.Points,
 		Strength: s.Spent.Strength, Agility: s.Spent.Agility, Vitality: s.Spent.Vitality, Spirit: s.Spent.Spirit, HP: s.HP, MP: s.MP, Gold: s.Own.Gold, State: state}, s.At)

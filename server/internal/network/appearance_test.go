@@ -26,7 +26,7 @@ func TestAMaleAssassinComesBackAsTheWoman(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.Level = 7
-	if err := db.SaveCharacter(ctx, c, time.Now()); err != nil {
+	if _, err := db.SaveCharacter(ctx, c, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.SetAppearance(ctx, h.id, 0); err != nil { // an old save: the man

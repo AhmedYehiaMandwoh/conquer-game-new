@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"time"
@@ -84,6 +85,42 @@ type Combat struct {
 	PotionCooldown     float64 `json:"potion_cooldown_s"`
 	GuildCost          int     `json:"guild_cost"`
 	GuildLevel         int     `json:"guild_level"`
+}
+
+// NextXP is the experience needed to leave a level; 0 at the maximum level.
+// The curve lives here because a character is also levelled outside a zone, when a
+// match pays its result, and there must be one copy of it.
+func (c *Combat) NextXP(level int) int {
+	if level >= c.MaxLevel {
+		return 0
+	}
+	return int(c.XPBase * math.Pow(float64(level), c.XPPower))
+}
+
+// Advance adds experience to a level and reports where it leaves the character: the
+// level it reached, the experience left towards the next one, and the points the levels
+// are worth. A player levelling in a zone and an account levelled by a match result both
+// come through here, so the two can never drift apart.
+func (c *Combat) Advance(level, xp, gained int) (int, int, int) {
+	if c.NextXP(level) == 0 { // at the top there is nothing left to earn
+		return level, xp, 0
+	}
+	points := 0
+	xp += gained
+	for {
+		need := c.NextXP(level)
+		if need == 0 {
+			xp = 0
+			break
+		}
+		if xp < need {
+			break
+		}
+		xp -= need
+		level++
+		points += c.PointsPerLevel
+	}
+	return level, xp, points
 }
 
 type Monster struct {

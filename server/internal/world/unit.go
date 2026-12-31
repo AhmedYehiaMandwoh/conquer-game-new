@@ -198,12 +198,7 @@ func (p *Player) haste(g *config.Game) (h float64) {
 }
 
 // NextXP is the experience needed to leave a level; 0 at the maximum level.
-func NextXP(c *config.Combat, level int) int {
-	if level >= c.MaxLevel {
-		return 0
-	}
-	return int(c.XPBase * math.Pow(float64(level), c.XPPower))
-}
+func NextXP(c *config.Combat, level int) int { return c.NextXP(level) }
 
 func (p *Player) stats(c *config.Combat) protocol.Stats {
 	return protocol.Stats{Level: p.Info.Level, XP: p.XP, NextXP: NextXP(c, p.Info.Level), HP: p.HP, MaxHP: p.MaxHP, MP: p.MP, MaxMP: p.MaxMP,
@@ -212,25 +207,9 @@ func (p *Player) stats(c *config.Combat) protocol.Stats {
 
 // gain adds experience and reports whether the player levelled up.
 func (p *Player) gain(xp int, g *config.Game) (up bool) {
-	c := &g.Combat
-	if NextXP(c, p.Info.Level) == 0 {
-		return false
-	}
-	p.XP += xp
-	for {
-		need := NextXP(c, p.Info.Level)
-		if need == 0 {
-			p.XP = 0
-			break
-		}
-		if p.XP < need {
-			break
-		}
-		p.XP -= need
-		p.Info.Level++
-		p.Points += c.PointsPerLevel
-		up = true
-	}
+	level, left, points := g.Combat.Advance(p.Info.Level, p.XP, xp)
+	up = level > p.Info.Level
+	p.Info.Level, p.XP, p.Points = level, left, p.Points+points
 	if up {
 		p.derive(g)
 		p.HP, p.MP = p.MaxHP, p.MaxMP

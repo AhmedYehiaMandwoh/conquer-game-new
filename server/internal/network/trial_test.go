@@ -24,7 +24,7 @@ func beside(t *testing.T, url string, db *database.DB, h *hero) *hero {
 		t.Fatal(err)
 	}
 	c.X, c.Y = 42, 32
-	if err := db.SaveCharacter(ctx, c, time.Now()); err != nil {
+	if _, err := db.SaveCharacter(ctx, c, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	h.send("enter", protocol.Enter{CharacterID: h.id})
