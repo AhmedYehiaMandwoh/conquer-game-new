@@ -1,0 +1,62 @@
+name: monkey e2e
+
+# The Monkey King checked where only pixels can tell: his own art rather than a
+# fallback, the fire on the staff, and the frame the slam's damage lands on.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "client/scripts/**"
+      - "client/assets/characters/**"
+      - "server/config/content.json"
+      - "tools/e2e/monkey_tour.sh"
+      - ".github/workflows/monkey-e2e.yml"
+
+permissions: {contents: read}
+
+jobs:
+  monkey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Godot toolchain image
+        uses: docker/build-push-action@v6
+        with:
+          context: deployment/godot
+          tags: mmorpg-godot:4.8
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Import the client
+        run: |
+          docker run --rm -v "$PWD:/work" mmorpg-godot:4.8 sh -c '
+            cd /work/client && godot --headless --import >/tmp/import.log 2>&1 || true
+            if grep -E "SCRIPT ERROR|Parse Error" -A2 /tmp/import.log; then exit 1; fi
+            echo "imported $(ls /work/client/.godot/imported | wc -l) resources"'
+      - name: Server and database
+        run: sh tools/e2e/stack.sh up
+      - name: Create a Monkey King
+        run: |
+          docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+            sh /work/tools/e2e/monkey_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
+            make "mk${{ github.run_id }}" "Mk${{ github.run_id }}"
+      - name: Level him up to the slam
+        run: |
+          docker exec tr-e2e-db psql -qU postgres -c \
+            "UPDATE characters SET level = 12 WHERE name = 'Mk${{ github.run_id }}'"
+      - name: The Monkey King tour
+        run: |
+          docker run --rm --network tr-e2e -v "$PWD:/work" mmorpg-godot:4.8 \
+            sh /work/tools/e2e/monkey_tour.sh ws://tr-e2e-server:7777/ws /work/builds/monkey \
+            tour "mk${{ github.run_id }}" "Mk${{ github.run_id }}"
+      - name: Server log
+        if: always()
+        run: docker logs tr-e2e-server 2>&1 | tail -80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: monkey-e2e-evidence, path: builds/monkey, if-no-files-found: ignore}
+      - name: Stop the throwaway stack
+        if: always()
+        run: sh tools/e2e/stack.sh down

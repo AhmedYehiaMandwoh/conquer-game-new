@@ -396,6 +396,10 @@ func party_invited(data: Dictionary) -> void:
 
 func _party() -> void:
 	var w: Win = _win.party
+	# a name being typed must survive the list changing under it
+	var typed := ""
+	if _party_name != null and is_instance_valid(_party_name):
+		typed = _party_name.text
 	w.clear()
 	var p := session.party
 	var act := func(action: String, name := "") -> void: Net.send("party", {"action": action, "name": name})
@@ -432,6 +436,7 @@ func _party() -> void:
 		var row := HBoxContainer.new()
 		_party_name = LineEdit.new()
 		_party_name.placeholder_text = "Player name"
+		_party_name.text = typed
 		_party_name.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(_party_name)
 		row.add_child(UiSkin.button("Invite", func() -> void: act.call("invite", _party_name.text)))

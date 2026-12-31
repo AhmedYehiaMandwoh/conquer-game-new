@@ -6,6 +6,7 @@ extends Node
 ## --tour=move     walking, running, breath, jumps, clicks on the interface, walls and awnings
 ## --tour=trial:solo, trial:lead, trial:join, trial:fail    the Co-Solo Trial from the keeper to the smith
 ## --tour=party:lead, party:join    a party of two, its talk, its leadership and the trial it starts
+## --tour=monkey    the Monkey King: his own art, the slam's wind-up and strike, and the frame it lands on
 ## --tour=combo    next to the training dummies: twelve plain blows, watched frame by frame
 ## --tour=hunt:grey_wolf   looks for that beast and fights it
 
@@ -58,6 +59,8 @@ func begin() -> void:
 		await _trial(what.substr(6))
 	elif what.begins_with("party:"):
 		await _party(what.substr(6))
+	elif what == "monkey":
+		await _monkey()
 	elif what == "combo":
 		await _blows()
 	elif what.begins_with("hunt:"):
@@ -647,6 +650,65 @@ func _trial(part: String) -> void:
 	check("the weapon got better", await until(func() -> bool: return int(s().bag.get("forge", 0)) == 1 and int(s().stats.attack) > attack, 3.0))
 	await wait(0.4)
 	await shot("t9_tempered")
+
+
+## The Monkey King, checked where only pixels can tell: his own art rather than a
+## fallback, and the wind-up and the strike drawn in that order, with the damage
+## landing on the frame the manifest says the blow connects on.
+func _monkey() -> void:
+	var me := w().me()
+	check("the class is the monkey king", String(s().kind) == "monkey_king")
+	check("his own art is loaded, not a fallback", me.model() == "monkey_king_m")
+	var meta: Dictionary = Sprites.read_json("res://assets/characters/monkey_king_m.json")
+	check("the manifest carries 13 animations", meta.anims.size() == 13)
+	var frames: SpriteFrames = Sprites.character("monkey_king_m")
+	check("the slam has both of its animations", frames.has_animation("slam_0") and frames.has_animation("slam_windup_0"))
+	check("walk to the dummies", await travel(Vector2(28.5, 26.5), 45.0))
+	await wait(0.6)
+	var dummy := foe("training_dummy")
+	check("a dummy to strike", dummy != null)
+	if dummy == null:
+		_finish()
+		return
+	w().target_id = int(dummy.info.id)
+	await until(func() -> bool: return not String(me._sprite.animation).begins_with("attack"), 4.0)
+	var before := float(dummy.info.hp)
+	var began := Time.get_ticks_msec()
+	w().cast("pillar_slam")
+	check("the staff is planted for the slam", await until(func() -> bool: return String(me._sprite.animation).begins_with("slam_windup"), 6.0))
+	await wait(0.35)
+	await shot("m1_windup")
+	var planted := String(me._sprite.animation)
+	check("the wind-up is drawn as its own animation", planted.begins_with("slam_windup"))
+	# the strike, then the damage: both are watched frame by frame
+	var struck := ""
+	var stroke := -1
+	var landed := ""
+	var frame := -1
+	for i in 600:
+		await get_tree().process_frame
+		var now := String(me._sprite.animation)
+		if struck == "" and now.begins_with("slam") and not now.begins_with("slam_windup"):
+			struck = now
+			stroke = me._sprite.frame
+			await shot("m2_strike")
+		if float(dummy.info.hp) < before:
+			landed = now
+			frame = me._sprite.frame
+			break
+	check("the strike follows the wind-up", struck != "")
+	await shot("m3_damage")
+	check("the blow is drawn as the slam", landed.begins_with("slam") and not landed.begins_with("slam_windup"))
+	if frames.has_animation(landed):
+		var count := frames.get_frame_count(landed)
+		var want := int(round(Sprites.hit("monkey_king_m", "slam") * float(maxi(1, count - 1))))
+		check("the damage lands on the hit frame (saw %d, the manifest says %d)" % [frame, want], absi(frame - want) <= 1)
+	else:
+		check("the blow is drawn as the slam", false)
+	# the wind-up is stretched to the length the server keeps
+	var took := float(Time.get_ticks_msec() - began) / 1000.0
+	var warm := float(s().skill("pillar_slam").get("warmup_s", 0.0))
+	check("the wind-up lasts the server's %.2fs (took %.2fs)" % [warm, took], warm <= 0.0 or absf(took - warm) < 0.45)
 
 
 ## A party of two played by two clients: one leads, one joins. The leader hands
