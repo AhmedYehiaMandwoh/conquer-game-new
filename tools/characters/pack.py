@@ -11,6 +11,7 @@ root = Path(__file__).resolve().parents[2]
 dst = root / "client/assets/characters"
 dst.mkdir(parents=True, exist_ok=True)
 PAD, LIMIT = 3, 8192
+TALL = 10240         # only for a sheet that cannot be smaller; cards able to run Godot take 16384
 PX, RISE, STEP = 112, math.sin(math.radians(30)), .4         # as in render.py; a blow carries the body at most STEP metres
 
 
@@ -99,7 +100,9 @@ for name in sys.argv[1:]:
         if h <= LIMIT:
             break
     else:
-        raise SystemExit(f"{name}: atlas is {h} px tall, limit {LIMIT}")
+        if h > TALL:
+            raise SystemExit(f"{name}: atlas is {h} px tall, limit {TALL}")
+        print("note:", name, "is taller than", LIMIT)
     sheet = Image.new("RGBA", (W, h))
     for i, (anim, d, f, box, im) in enumerate(items):
         sheet.paste(im, spot[i])

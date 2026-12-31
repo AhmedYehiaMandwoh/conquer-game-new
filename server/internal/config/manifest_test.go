@@ -97,10 +97,10 @@ func TestMonkeyKingManifest(t *testing.T) {
 	if !ok {
 		t.Fatal("no monkey_king_m manifest")
 	}
-	if len(m.Anims) != 13 {
+	if len(m.Anims) != 14 {
 		t.Errorf("%d animations", len(m.Anims))
 	}
-	for _, anim := range []string{"idle", "walk", "run", "brisk", "jump", "attack", "attack2", "attack3", "hit", "death", "look", "slam_windup", "slam"} {
+	for _, anim := range []string{"idle", "walk", "run", "brisk", "jump", "attack", "attack2", "attack3", "hit", "death", "look", "slam_windup", "slam", "sweep"} {
 		a, ok := m.Anims[anim]
 		if !ok {
 			t.Errorf("no %s", anim)
