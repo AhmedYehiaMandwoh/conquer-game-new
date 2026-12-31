@@ -1,4 +1,4 @@
-"""Title picture and HUD portraits. blender -b --python title.py -- OUT_DIR faces | plate WIDTH SAMPLES | heroes WIDTH SAMPLES [NAME...]
+"""Title picture and HUD portraits. blender -b --python title.py -- OUT_DIR faces [NAME...] | plate WIDTH SAMPLES | heroes WIDTH SAMPLES [NAME...]
 plate: the temple square without people. heroes: every class standing there, transparent, with
 heroes.json (place in the picture, weapon position). tools/ui/login.py turns both into client art."""
 import json
@@ -14,6 +14,7 @@ import render  # noqa: E402
 import scene  # noqa: E402
 from mathutils import Vector as V  # noqa: E402
 
+EVERYONE = [f"{c}_{g}" for c in ("warrior", "mage", "archer", "assassin", "monkey_king") for g in "mf" if (c, g) != ("assassin", "m")]
 out, what, *rest = sys.argv[sys.argv.index("--") + 1:]
 human.reset()
 
@@ -23,11 +24,13 @@ def aim(o, target):
 
 
 if what == "faces":
-    for name in [f"{c}_{g}" for c in ("warrior", "mage", "archer", "assassin") for g in "mf"]:
+    for name in rest or EVERYONE:
         human.reset()
         h = human.CHARACTERS[name]()
         lib = motion.Library(h.rig)
         lib.pose(1, "Idle_Loop", 0)
+        for q in h.held + h.hidden:
+            q.hide_render = True
         scene.chars.stage(256, 100, (128, 128), 96)
         h.rig.rotation_euler.z = math.radians(24)
         bpy.context.view_layer.update()
@@ -116,7 +119,7 @@ if what == "plate":
 from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 
 info = {}
-for name in names or [f"{c}_{g}" for c in ("warrior", "mage", "archer", "assassin") for g in "mf"]:
+for name in names or EVERYONE:
     human.reset()
     h = human.CHARACTERS[name]()
     style = render.CAST[name][0]
@@ -131,6 +134,11 @@ for name in names or [f"{c}_{g}" for c in ("warrior", "mage", "archer", "assassi
         motion.carry(h.rig, side=.46)
     if style == "bow":
         render.draw_bow(h.rig, "idle", 0)
+    if style == "pillar":
+        for q in h.hidden:
+            q.hide_render = True
+        render.crouch(h.rig, .25)
+        render.shoulder(h.rig)
     motion.flow(h.cape, .3, .45)
     left = name.endswith("_m")
     h.rig.location, h.rig.rotation_euler.z = (-.92 if left else .98, 0, 0), math.radians(14 if left else -16)

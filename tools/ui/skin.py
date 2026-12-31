@@ -218,7 +218,7 @@ HEAT = {
     "leaf": [[.0, .03, .01], [.04, .22, .08], [.16, .60, .22], [.62, .92, .38], [.97, 1, .85]],
     "dusk": [[.02, .0, .04], [.17, .04, .28], [.50, .16, .74], [.82, .50, 1], [1, .92, 1]],
 }
-TONE = {"warrior": "fire", "mage": "frost", "archer": "leaf", "assassin": "dusk"}
+TONE = {"warrior": "fire", "mage": "frost", "archer": "leaf", "assassin": "dusk", "monkey_king": "gold"}
 content = json.loads((ROOT / "server/config/content.json").read_text())
 yy, xx = np.mgrid[0:128, 0:128] / 127 * 2 - 1
 for name, s in content["skills"].items():
@@ -227,6 +227,15 @@ for name, s in content["skills"].items():
         tone = "leaf"
     table = np.array(HEAT[tone])
     src = Image.open(SRC / f"skills/{name}.png").convert("RGBA")
+    if name == "clone_call":        # himself, with a copy at each side
+        fig, wide = src.crop(src.getbbox()), Image.new("RGBA", (src.width * 2, src.height * 2))
+        small = fig.resize((fig.width * 4 // 5, fig.height * 4 // 5), Image.LANCZOS)
+        small = Image.merge("RGBA", [c.point(lambda v: v * 3 // 5) for c in small.split()[:3]] + [small.getchannel("A")])
+        mid, foot = wide.width // 2, wide.height * 3 // 4
+        for x in (-.42, .42):
+            wide.alpha_composite(small, (round(mid + x * fig.width - small.width / 2), foot - small.height - fig.height // 12))
+        wide.alpha_composite(fig, (mid - fig.width // 2, foot - fig.height))
+        src = wide
     x0, y0, x1, y1 = src.getbbox()
     c, r = ((x0 + x1) / 2, (y0 + y1) / 2), max(x1 - x0, y1 - y0) / 2 * 1.02
     fig = src.crop([round(v) for v in (c[0] - r, c[1] - r, c[0] + r, c[1] + r)]).resize((128, 128), Image.LANCZOS)

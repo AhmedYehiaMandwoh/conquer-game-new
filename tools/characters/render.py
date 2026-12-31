@@ -30,12 +30,17 @@ SETS = {
 }
 SETS["dummy"] = {"idle": (1, True, 1), "hit": (7, False, .45), "death": (8, False, .7)}
 SETS["town"] = {"idle": (*IDLE[:2], 12, *IDLE[3:]), "walk": (1, "Walk_Loop", 14, True, (0, 1), .3, None)}
-# The Monkey King: a staff thrust, then the slam. The slam is the only animation no other class has:
-# the staff is planted, he climbs it, stands at the top and drives it down. plant() poses it.
-SETS["pillar"] = {"idle": IDLE, "walk": RUN,
+# The Monkey King poses himself on top of these clips, see monkey(). Two animations are his alone:
+# "slam_windup": the staff is planted, he climbs it and looks out from its top, as long as the warning lasts.
+# "slam": he comes down with it; "hit" is the part that has passed when the staff meets the ground.
+# "look": a hand over the brow while he scans the distance; for a client that plays it when he has stood for a while.
+SETS["pillar"] = {"idle": (1, "Sword_Idle", 14, True, (0, 1), .2, 2.4), "walk": RUN,
                   "attack": (2, "Sword_Regular_A", 12, False, (0, 1), .4, .62),
-                  "slam": (1, "Idle_Loop", 18, False, (0, .2), .5, 1.4),
+                  "slam_windup": (1, "Sword_Idle", 12, False, (0, 1), .5, 1.2),
+                  "slam": (1, "Sword_Idle", 9, False, (0, 1), .8, .45),
+                  "look": (1, "Sword_Idle", 12, False, (0, 1), .2, 2.2),
                   "hit": HIT, "death": DEATH}
+LANDS = {"slam": .75}     # like the hit of the combo, for blows outside it
 # Three attacks that flow into each other: a wide cut, a full spin, a leaping blow.
 # library, clip, frames, portion, cape flow, full turn during (start, end), hop in metres, moment of impact
 COMBO = {
@@ -45,7 +50,8 @@ COMBO = {
     "bow": ((1, "Idle_Loop", 14, (0, .2), .3, None, 0, .46), (1, "Idle_Loop", 16, (0, .2), .5, (0, .4), 0, .46), (1, "Jump_Loop", 16, (0, .6), .6, None, .55, .46)),
 }
 COMBO["blade"] = COMBO["pole"]
-COMBO["pillar"] = COMBO["pole"]      # the same three blows, with the staff in both hands
+COMBO["pillar"] = ((2, "Sword_Regular_A", 14, (0, 1), .4, None, 0, .5), (2, "Sword_Regular_B", 16, (0, 1), .6, (.05, .8), .12, .5),
+                   (2, "Sword_Regular_C", 18, (0, .74), .6, None, .45, .6))
 WIDE = 100
 MARGIN = 110  # the leaps reach further than the frame of the other movements
 JUMP = (1, "Jump_Loop", 1, False, (0, .01), .9, .4)
@@ -56,7 +62,7 @@ CAST = {
     "warrior_m": ("pole", 1, 660, (330, 440)), "warrior_f": ("blade", 1, 560, (280, 380)),
     "mage_m": ("staff", 1, 620, (310, 420)), "mage_f": ("staff", 1, 620, (310, 420)),
     "archer_m": ("bow", 1, 560, (280, 380)), "archer_f": ("bow", 1, 560, (280, 380)),
-    "assassin_m": ("twin", 1, 520, (260, 350)), "assassin_f": ("twin", 1, 520, (260, 350)),
+    "assassin_f": ("twin", 1, 520, (260, 350)),
     "monkey_king_m": ("pillar", 1, 900, (450, 560)), "monkey_king_f": ("pillar", 1, 900, (450, 560)),
     "monkey_king_m_long": ("pillar", 1, 1000, (500, 640)), "monkey_king_f_long": ("pillar", 1, 1000, (500, 640)),
     "warrior_m_helm": ("pole", 1, 660, (330, 440)), "warrior_f_helm": ("blade", 1, 560, (280, 380)),
@@ -97,26 +103,109 @@ def hold(rig, anim, t, casting):
         motion.carry(rig)
 
 
-def plant(h, anim, t):
-    """The Monkey King's slam: the staff stands on the ground, he climbs it, and comes down with it.
+def ease(t):
+    t = min(1, max(0, t))
+    return t * t * (3 - 2 * t)
 
-    t 0 to .45 climbs, .45 to .62 stands at the top (the client draws its warning circle here),
-    .62 to 1 drives the staff down. These numbers are a first guess and want a render to tune.
-    """
-    if anim != "slam":
-        return
-    rig, top = h.rig, getattr(h, "staff_top", 1.7)
-    if t < .45:
-        u = t / .45
-        rig.location.z, down = top * u * u * (3 - 2 * u), 1 - u
-    elif t < .62:
-        rig.location.z, down = top, 0.0
+
+def shift(rig, dy=0.0, dz=0.0):
+    """Moves the body, but not a planted staff, which hangs on the root."""
+    rest = rig.data.bones["pelvis"].matrix_local.to_quaternion()
+    rig.pose.bones["pelvis"].location += rest.inverted() @ motion.Vector((0, dy, dz))
+    bpy.context.view_layer.update()
+
+
+def bend(rig, name, axis, degrees):
+    """Turns one bone about an axis of the character."""
+    bpy.context.view_layer.update()
+    b = rig.pose.bones[name]
+    q = motion.Quaternion(axis, math.radians(degrees))
+    b.matrix = motion.Matrix.LocRotScale(b.head.copy(), q @ b.matrix.to_quaternion(), None)
+    bpy.context.view_layer.update()
+
+
+def crouch(rig, k):
+    """Knees out and hips low, feet staying on the ground: the stance of a monkey."""
+    bpy.context.view_layer.update()        # measure this pose, not the one before it
+    low = min(rig.pose.bones[f"foot_{s}"].head.z for s in "lr")
+    for s in "lr":
+        x = 1 if rig.data.bones[f"thigh_{s}"].head_local.x > 0 else -1
+        bend(rig, f"thigh_{s}", (1, 0, 0), -34 * k)
+        bend(rig, f"thigh_{s}", (0, 1, 0), -x * 20 * k)
+        bend(rig, f"calf_{s}", (1, 0, 0), 52 * k)
+        bend(rig, f"foot_{s}", (1, 0, 0), -18 * k)
+    shift(rig, 0, low - min(rig.pose.bones[f"foot_{s}"].head.z for s in "lr"))
+
+
+def look_out(rig, k):
+    """The left hand shades the brow, the head turns a little."""
+    if k > 0:
+        motion.carry(rig, forward=.27, side=.10, height=.70, lean=(.2, -2.6), weight=k, hand="l")
+
+
+def shoulder(rig, k=1.0, sway=0.0):
+    """The staff lies slanting behind the back, held at the right shoulder."""
+    motion.carry(rig, forward=-.10, side=.40, height=.30 + sway, lean=(-.10, -1.15), weight=k)
+
+
+def monkey(h, lib, anim, t):
+    rig = h.rig
+    if anim in ("idle", "look"):
+        wave = math.sin(2 * math.pi * t)
+        crouch(rig, .62 + .05 * wave)
+        shoulder(rig, 1, .012 * wave)
+        if anim == "look":
+            k = ease(t / .22) * ease((1 - t) / .22)
+            look_out(rig, k)
+            bend(rig, "neck_01", (0, 0, 1), 26 * math.sin((t - .2) / .6 * 2 * math.pi) * k)
+    elif anim == "walk":
+        shoulder(rig, 1, .03 * math.cos(4 * math.pi * t))
+    elif anim == "jump":
+        crouch(rig, .8)
+        motion.carry(rig, forward=.1, side=.42, height=.42, lean=(-.2, -1.6))
+    elif anim == "death":
+        motion.carry(rig, weight=max(0, 1 - t * 4))
+    elif anim == "slam_windup":
+        slam(h, lib, .69 * t)
+    elif anim == "slam":
+        slam(h, lib, .70 + .30 * min(1, t / LANDS["slam"]))
+
+
+def slam(h, lib, t):
+    """0 to .3 climbs the planted staff, .3 to .68 balances on its top with a hand over the brow, while the client
+    draws the warning circle, then he falls with the staff over his head; the blow lands on the last frame."""
+    rig, top = h.rig, h.staff_top
+    high = t < .70
+    for q in h.held:
+        q.hide_render = high
+    for q in h.hidden:
+        q.hide_render = not high
+    if high:
+        up = ease(t / .30)
+        lib.pose(1, "Sword_Idle", (t * 1.4) % 1)
+        crouch(rig, 1.25 - .35 * up + .25 * math.sin(up * math.pi))
+        bend(rig, "calf_r", (1, 0, 0), 60 * up)                 # one foot on the tip, the other tucked up
+        bend(rig, "thigh_r", (1, 0, 0), -52 * up)
+        foot = min((rig.pose.bones[f"ball_{s}"].head for s in "lr"), key=lambda p: p.z).copy()
+        # climbing he hangs behind the staff; at the top the standing foot is on its tip
+        rest = rig.data.bones["pelvis"].matrix_local.to_quaternion()
+        rig.pose.bones["pelvis"].location += rest.inverted() @ motion.Vector((-foot.x * up, (1 - up) * .30 - foot.y * up, up * top - foot.z + .02))
+        bpy.context.view_layer.update()
+        grab = 1 - ease((t - .20) / .10)
+        motion.carry(rig, forward=.30, side=.02, height=.42, lean=(0, 0), weight=grab, hand="r")
+        motion.carry(rig, forward=.30, side=.02, height=.62, lean=(0, 0), weight=grab, hand="l")
+        if grab < 1:
+            motion.carry(rig, forward=.05, side=.55, height=.55, lean=(0, .4), weight=1 - grab, hand="r")
+            look_out(rig, 1 - grab)
     else:
-        u = (t - .62) / .38
-        rig.location.z, down = top * (1 - u * u), u
-    # both hands on the shaft, the body straight above it
-    motion.carry(rig, forward=.12, side=-.04, height=.1 - .5 * down - .12 * rig.location.z, lean=(.5, .06), weight=1, hand="r")
-    motion.carry(rig, forward=.18, side=.14, height=.05 - .45 * down - .1 * rig.location.z, lean=(.45, .04), weight=.9, hand="l")
+        u = (t - .70) / .30
+        lib.pose(1, "Sword_Idle", 0)
+        shift(rig, 0, top * (1 - u * u))
+        crouch(rig, .7 + .6 * u)
+        down = ease((u - .35) / .65)                            # from over the head to flat before his feet
+        bend(rig, "spine_01", (1, 0, 0), -14 + 46 * down)
+        motion.carry(rig, forward=.10 + .42 * down, side=.12, height=.78 - .72 * down, lean=(-1.2 + 7 * down ** 2, 0), hand="r")
+        motion.carry(rig, forward=.12 + .34 * down, side=.10, height=.70 - .62 * down, lean=(0, 0), hand="l")
 
 
 def gait(lib, n, clip, reach):
@@ -141,7 +230,9 @@ def gait(lib, n, clip, reach):
 def swing_arm(rig, style, t, strong):
     """The weapon hand moves with the opposite leg, only less than an empty one would."""
     s = math.cos(2 * math.pi * t)
-    if style in ("pole", "staff", "pillar"):
+    if style == "pillar":           # on the shoulder, dipping with the steps
+        shoulder(rig, 1, .25 * strong * s)
+    if style in ("pole", "staff"):
         motion.carry(rig, forward=.24 + strong * s, height=.1 + strong * .3 * s, lean=(-.18 - strong * 1.6 * s, .08), weight=.85)
     if style == "bow":
         motion.carry(rig, forward=.2 - strong * s, side=.34, height=.05, lean=(.35 - strong * s, .12), weight=.8, hand="l")
@@ -152,8 +243,10 @@ def edge(h, hand):
     bpy.context.view_layer.update()
     b = f"hand_{hand}"
     m = h.rig.matrix_world @ h.rig.pose.bones[b].matrix @ h.rig.data.bones[b].matrix_local.inverted()
-    out = []
-    for p in h.edges[hand]:
+    out, ends = [], h.edges[hand]
+    if getattr(h, "hidden", ()) and not h.hidden[0].hide_render:      # the staff stands on the ground now
+        m, ends = h.rig.matrix_world, h.standing
+    for p in ends:
         q = m @ p
         out += [round(q.x * PX), round(-(q.z * math.cos(ELEV) + q.y * math.sin(ELEV)) * PX)]
     return out
@@ -170,6 +263,8 @@ if __name__ == "__main__":
     lib = None if posed else motion.Library(h.rig)
     h.rig.scale = [k * scale for k in h.rig.scale]
     clips = SETS[style]
+    for q in getattr(h, "hidden", ()):
+        q.hide_render = True
     roots = {} if len(args) > 3 and args[3] == "roots" else None
     if roots is not None:
         args[3] = "combo"
@@ -216,18 +311,19 @@ if __name__ == "__main__":
     for anim, (n, clip, count, loop, (a, b), cape, seconds) in clips.items():
         src = lib.load(n)
         meta["anims"][anim] = {"frames": count, "loop": loop, "seconds": seconds or round(motion.duration(src, clip) * (b - a), 3)}
-        for q in getattr(h, "held", ()):      # the planted staff takes over during the slam
-            q.hide_render = anim == "slam"
+        if anim in LANDS:
+            meta["anims"][anim]["hit"] = LANDS[anim]
+        for q in getattr(h, "held", ()):
+            q.hide_render = False
         for q in getattr(h, "hidden", ()):
-            q.hide_render = anim != "slam"
+            q.hide_render = True
         for f in range(count):
             t = f / count if loop else f / max(1, count - 1)
             lib.pose(n, clip, a + (b - a) * t, anim != "death", REACH.get(anim, 1))
-            if style in ("pole", "staff", "pillar"):
-                hold(h.rig, anim, t, style in ("staff", "pillar"))
+            if style in ("pole", "staff"):
+                hold(h.rig, anim, t, style == "staff")
             if style == "pillar":
-                h.rig.location.z = 0.0
-                plant(h, anim, t)
+                monkey(h, lib, anim, t)
             if style == "bow":
                 draw_bow(h.rig, anim, t)
             motion.flow(h.cape, t if loop else t * .7, cape)
@@ -264,12 +360,10 @@ if __name__ == "__main__":
             continue
         lib.load(n)
         meta["anims"][anim] = {"frames": count, "loop": False, "seconds": count / 24, "hit": hit}
-        for q in getattr(h, "hidden", ()):
-            q.hide_render = True
         for f in range(count):
             t = f / (count - 1)
             lib.pose(n, clip, a + (b - a) * t)
-            if style in ("staff", "pillar") and k < 2:
+            if style == "staff" and k < 2:
                 hold(h.rig, "attack", t, True)
             if style == "bow":
                 draw_bow(h.rig, "attack", t)

@@ -2,22 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c04r2v01c5xfo"
-path.bptc="res://.godot/imported/assassin_m.webp-5f6e7af01704b01ad08d31896f48f1c6.bptc.ctex"
+uid="uid://370l3u688oei"
+path="res://.godot/imported/face_monkey_king_f.png-d582fc4ba4c33eec635102d5750890ba.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/assassin_m.webp"
-dest_files=["res://.godot/imported/assassin_m.webp-5f6e7af01704b01ad08d31896f48f1c6.bptc.ctex"]
+source_file="res://assets/ui/face_monkey_king_f.png"
+dest_files=["res://.godot/imported/face_monkey_king_f.png-d582fc4ba4c33eec635102d5750890ba.ctex"]
 
 [params]
 
-compress/mode=2
-compress/high_quality=true
+compress/mode=1
+compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.92
 compress/uastc_level=0

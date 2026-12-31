@@ -1,5 +1,5 @@
 """Renders fighters in skill poses on black; skin.py turns them into glowing skill icons.
-blender -b --python skills.py -- OUT_DIR"""
+blender -b --python skills.py -- OUT_DIR [MODEL...]"""
 import math
 import sys
 
@@ -11,7 +11,7 @@ import render  # noqa: E402
 import stage  # noqa: E402
 from mathutils import Vector as V  # noqa: E402
 
-out = sys.argv[sys.argv.index("--") + 1]
+out, *only = sys.argv[sys.argv.index("--") + 1:]
 # model: {skill: (library, clip, moment, turn, camera height, camera size, pose)}
 POSES = {
     "warrior_m": {"dragon_leap": (2, "NinjaJump_Start", .85, -40, 1.0, 2.3, 0), "whirl": (2, "Sword_Regular_B", .45, 30, .95, 2.4, 0), "fire_wave": (2, "Sword_Regular_C", .42, -50, .95, 2.3, 0),
@@ -22,12 +22,16 @@ POSES = {
                  "swift_wind": (1, "Sprint_Loop", .3, -80, .95, 2.0, 0), "hawk_eye": (1, "Idle_Loop", .4, -20, 1.5, 1.0, "bow"), "storm_volley": (1, "Idle_Loop", .4, -110, 1.1, 2.1, "bow")},
     "assassin_f": {"twin_fang": (2, "Sword_Regular_A", .4, -50, 1.05, 2.0, 0), "shadow_step": (2, "Sword_Dash_RM", .4, -75, .9, 2.1, 0), "blade_storm": (2, "Sword_Regular_B", .5, 40, 1.0, 2.0, 0),
                    "night_veil": (1, "Crouch_Fwd_Loop", .3, -60, .8, 1.8, 0), "killer_focus": (1, "Sword_Idle", .2, -15, 1.4, 1.1, 0), "execution": (2, "Sword_Regular_C", .4, -30, 1.05, 2.0, 0)},
+    "monkey_king_m": {"staff_jab": (2, "Sword_Regular_A", .36, -70, .95, 2.5, 0), "staff_grow": (1, "Sword_Idle", 0, -20, 1.5, 3.0, "raise"), "pillar_slam": (1, "Sword_Idle", 0, -25, 2.3, 4.6, "top"),
+                      "clone_call": (1, "Sword_Idle", .3, -20, 1.05, 2.9, "look"), "sweeping_staff": (2, "Sword_Regular_B", .45, 30, .95, 2.5, 0), "heaven_pillar": (1, "Sword_Idle", 0, -50, 1.7, 4.4, "drop")},
 }
 for model, poses in POSES.items():
+    if only and model not in only:
+        continue
     human.reset()
     h = human.CHARACTERS[model]()
     lib = motion.Library(h.rig)
-    stage.stage(160, 80, (80, 80), 24)
+    stage.stage(256, 128, (128, 128), 24)
     cam = bpy.context.scene.camera
     for skill, (n, clip, t, turn, z, size, how) in poses.items():
         lib.pose(n, clip, t)
@@ -37,6 +41,15 @@ for model, poses in POSES.items():
             render.hold(h.rig, "idle", 0, True)
         elif how == "raise":
             motion.carry(h.rig, forward=.12, height=.6, lean=(-.2, .06))
+        elif how == "look":
+            render.monkey(h, lib, "look", .3)
+        elif how in ("top", "drop"):
+            render.slam(h, lib, .5 if how == "top" else .88)
+        if how not in ("top", "drop"):
+            for q in h.hidden:
+                q.hide_render = True
+            for q in h.held:
+                q.hide_render = False
         motion.flow(h.cape, .3, .9)
         h.rig.location = (0, 0, 0)
         h.rig.rotation_euler.z = math.radians(turn)

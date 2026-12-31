@@ -9,6 +9,8 @@ from stage import stage  # noqa: E402
 name, out = sys.argv[sys.argv.index("--") + 1:][:2]
 human.reset()
 h = human.CHARACTERS[name]()
+for q in h.hidden if hasattr(h, "hidden") else ():
+    q.hide_render = True
 stage(900, 420, (450, 830), 64)
 for yaw in (25, 205):
     h.rig.rotation_euler.z = math.radians(yaw)

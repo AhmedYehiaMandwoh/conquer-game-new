@@ -77,8 +77,8 @@ class Human:
         self.asset("eyes", "high-poly", "Eyes")
         self.asset("eyebrows", brows, "Eyebrows")
         self.asset("eyelashes", "eyelashes01", "Eyelashes")
-        h = self.asset("hair", hair, "Hair")
-        self.tint(h, hair_color)
+        if hair:
+            self.tint(self.asset("hair", hair, "Hair"), hair_color)
         self.parts = []
         self.cape = None
         self.edges = {}
@@ -425,43 +425,307 @@ def staff(h, silver, shaft, trim):
         h.rigid(q, "hand_r")
 
 
+FIRE = (("ff4a00", .42), ("ffa818", 1.1))       # colour and strength of the ember bed and of its bright core
+
+
+def molten(name, color, emit):
+    """Light only: no reflection washes the colour out."""
+    m = material(name, "140400", 0, .9, emit=emit)
+    b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+    b.inputs["Emission Color"].default_value = lin(color)
+    b.inputs["Specular IOR Level"].default_value = 0
+    return m
+
+
 def staff_body(P, gold, lacquer, below=.45, above=1.45):
-    """The Monkey King's staff around any frame P(along, across, out): lacquered shaft, gold bands,
-    a plain ferrule at the butt and a cloud of gold scrolls at the head."""
-    parts = [turned(P, [(-below + (below + above) * i / 34, .0195) for i in range(35)], lacquer, 14)]
-    parts.append(turned(P, [(-below - .07, .001), (-below - .055, .020), (-below - .03, .028), (-below, .026), (-below + .03, .020)], gold))
-    for x in (-below + .3 * above, -below + .62 * above, above - .34):
-        parts.append(turned(P, [(x - .04, .0205), (x - .032, .027), (x - .014, .023), (x, .0305), (x + .014, .023), (x + .032, .027), (x + .04, .0205)], gold))
-    parts.append(turned(P, [(above - .02, .020), (above + .012, .030), (above + .032, .026), (above + .052, .032), (above + .072, .024)], gold))
-    for i in range(12):                     # the cloud at the head, as on the mage's staff
-        t = i / 12
-        parts.append(curl(P, above + .06 + .085 * math.sin(t * math.pi * .9), i * 2.1, 1.5 if i % 2 else 1.9,
-                          .028 + .008 * (i % 3), .006, gold, .027))
-    parts.append(turned(P, [(above + .10, .026), (above + .135, .031), (above + .165, .018), (above + .19, .001)], gold))
-    return parts, above + .19
+    """The Monkey King's staff around any frame P(along, across, out): black iron between two long gold
+    ends, ringed and carved with cloud scrolls. Both ends are alike, so it reads from every side."""
+    lo, hi = -below - .07, above + .19
+    end = .26 * (hi - lo) / 2.16
+    parts = [turned(P, [(lo + (hi - lo) * i / 34, .0215) for i in range(35)], lacquer, 14)]
+    for tip, inward in ((lo, 1), (hi, -1)):
+        x = lambda d: tip + inward * d
+        parts.append(turned(P, [(x(0), .001), (x(.004), .026), (x(.016), .035), (x(.04), .036), (x(.05), .029), (x(end), .029),
+                                (x(end + .01), .037), (x(end + .03), .037), (x(end + .04), .029), (x(end + .055), .029), (x(end + .06), .022)], gold, 18))
+        for i in range(9):
+            parts.append(curl(P, x(.08 + (end - .1) * i / 8), i * 2.3, 1.5 if i % 2 else 1.9, .026, .0055, gold, .031))
+    ember, core = molten("ember", *FIRE[0]), molten("core", *FIRE[1])      # living fire set into the iron
+    a0, a1 = lo + end + .07, hi - end - .07
+    for ph in (0, math.pi):
+        for r, thick, mat in ((.0195, .0085, ember), (.0265, .0032, core)):
+            parts.append(tube("vein", [P(a0 + (a1 - a0) * i / 90, math.cos(i * .42 + ph) * r, math.sin(i * .42 + ph) * r) for i in range(91)], thick, mat, seg=6))
+    for tip, inward in ((lo, 1), (hi, -1)):                                  # glowing seams in the gold
+        for d in (.055, end * .52, end - .006, end + .047):
+            parts.append(turned(P, [(tip + inward * (d + k), r) for k, r in ((-.007, .028), (-.005, .0335), (.005, .0335), (.007, .028))], ember, 18))
+    mid = (lo + hi) / 2
+    for d in (-.16, .16):
+        parts.append(turned(P, [(mid + d + k, r) for k, r in ((-.03, .022), (-.022, .030), (-.008, .026), (0, .033), (.008, .026), (.022, .030), (.03, .022))], gold))
+    return parts, hi
 
 
 def pillar(h, gold, lacquer, length=1.0):
-    """The staff in the right fist. length 1.0 draws about 1.9 m of staff, 1.55 about 2.9 m."""
+    """The staff in the right fist. length 1.0 draws about 2.2 m of staff, 1.55 about 3.2 m."""
     P = grip_frame(h)
-    parts, tip = staff_body(P, gold, lacquer, .45 * length, 1.45 * length)
+    parts, tip = staff_body(P, gold, lacquer, .62 * length, 1.28 * length)
     h.edges["r"] = (P(-.2 * length), P(tip))
     for q in parts:
         h.rigid(q, "hand_r")
         h.held.append(q)
-    return tip
 
 
 def planted(h, gold, lacquer, length=1.0):
-    """The same staff standing on the ground in front of him, hung on the root rather than on a bone so
-    the body can climb it during the slam. Hidden in every other animation."""
-    reach = (1.45 + .19) * length + .45 * length     # the staff's own height above the ground
-    P = lambda along, across=0.0, out=0.0: Vector((across, -.30 + out, along + .45 * length))
-    parts, tip = staff_body(P, gold, lacquer, .45 * length, 1.45 * length)
+    """The same staff standing on the ground at the character's origin, on the root rather than a bone, so
+    the body can climb it during the slam. Hidden in every other animation. Returns its height."""
+    foot = .62 * length + .07
+    P = lambda along, across=0.0, out=0.0: Vector((across, out, along + foot))
+    parts, tip = staff_body(P, gold, lacquer, .62 * length, 1.28 * length)
     for q in parts:
         q.parent = h.rig
         h.hidden.append(q)
-    return reach
+    h.standing = (P(-.2 * length), P(tip))
+    return tip + foot
+
+
+def blob(center, size, mat, turn=0.0, seg=20):
+    """An ellipsoid; turn leans it sideways, in radians."""
+    c, (rx, ry, rz) = Vector(center), size
+
+    def f(u, v):
+        a, b = u * 2 * math.pi, .02 + v * (math.pi - .04)
+        p = Vector((math.sin(a) * math.sin(b) * rx, -math.cos(a) * math.sin(b) * ry, math.cos(b) * rz))
+        return c + Vector((p.x * math.cos(turn) + p.z * math.sin(turn), p.y, p.z * math.cos(turn) - p.x * math.sin(turn)))
+    return grid("blob", f, seg, seg // 2 + 2, mat, closed=True, sub=1)
+
+
+def fur(tufts, mat, name="fur"):
+    """tufts: (root, direction * length, width). Curved strands that droop toward the tip; all share one mesh."""
+    vs, fs = [], []
+    for root, d, w in tufts:
+        side = d.cross(Vector((0, 0, 1)))
+        side = (side if side.length > 1e-4 else Vector((1, 0, 0))).normalized()
+        up = side.cross(d).normalized()
+        i = len(vs)
+        for k, q in ((0, 1), (.35, .95), (.7, .6)):
+            c = root + d * k - Vector((0, 0, .22 * d.length * k * k))
+            vs += [c + side * w * q, c - side * w * q, c + up * w * q * .8]
+        vs.append(root + d - Vector((0, 0, .22 * d.length)))
+        for r in (0, 3):
+            fs += [(i + r + k, i + r + (k + 1) % 3, i + r + 3 + (k + 1) % 3, i + r + 3 + k) for k in range(3)]
+        fs += [(i + 6 + k, i + 6 + (k + 1) % 3, i + 9) for k in range(3)]
+    return mesh(name, vs, fs, mat)
+
+
+def lamellar(name, color, dark="3a2410", rows=62, metal=1):
+    """Small overlapping plates in rows, each with a shadowed joint."""
+    m = material(name, color, metal, .3, 0, 40, .3)
+    n, l = m.node_tree.nodes, m.node_tree.links
+    b = next(x for x in n if x.type == "BSDF_PRINCIPLED")
+    co, sep, add, com, br = (n.new(f"ShaderNode{k}") for k in ("TexCoord", "SeparateXYZ", "Math", "CombineXYZ", "TexBrick"))
+    l.new(co.outputs["Object"], sep.inputs[0])
+    l.new(sep.outputs["X"], add.inputs[0])
+    l.new(sep.outputs["Y"], add.inputs[1])
+    l.new(add.outputs[0], com.inputs[0])
+    l.new(sep.outputs["Z"], com.inputs[1])
+    l.new(com.outputs[0], br.inputs["Vector"])
+    for k, v in (("Scale", rows), ("Mortar Size", .05), ("Mortar Smooth", .5), ("Brick Width", .75), ("Row Height", 1.0)):
+        br.inputs[k].default_value = v
+    base = b.inputs["Base Color"].links[0].from_socket
+    l.new(base, br.inputs["Color1"])
+    l.new(base, br.inputs["Color2"])
+    br.inputs["Mortar"].default_value = lin(dark)
+    l.new(br.outputs["Color"], b.inputs["Base Color"])
+    bump = n.new("ShaderNodeBump")
+    bump.invert = True
+    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = .8, .006
+    l.new(br.outputs["Fac"], bump.inputs["Height"])
+    l.new(bump.outputs["Normal"], b.inputs["Normal"])
+    return m
+
+
+def tiger(name="tiger"):
+    """Orange pelt with broken black stripes."""
+    m = material(name, "c8741c", 0, .7, .5, 70, .25)
+    n, l = m.node_tree.nodes, m.node_tree.links
+    b = next(x for x in n if x.type == "BSDF_PRINCIPLED")
+    co, w, r = n.new("ShaderNodeTexCoord"), n.new("ShaderNodeTexWave"), n.new("ShaderNodeValToRGB")
+    w.bands_direction = "Z"
+    for k, v in (("Scale", 5.5), ("Distortion", 7), ("Detail", 2.5), ("Detail Scale", 1.6)):
+        w.inputs[k].default_value = v
+    e = r.color_ramp.elements
+    e[0].position, e[1].position = .30, .42
+    e[0].color, e[1].color = lin("1a0f0a"), lin("d8862a")
+    l.new(co.outputs["Object"], w.inputs["Vector"])
+    l.new(w.outputs["Color"], r.inputs["Fac"])
+    l.new(r.outputs["Color"], b.inputs["Base Color"])
+    return m
+
+
+def monkey_head(h, coat, pale, skin, gold):
+    """Replaces the human head: a furred skull, a heart-shaped bare face, a muzzle, round ears, golden eyes,
+    the fillet that no other class has, and two long pheasant plumes."""
+    top = crown(h)
+    a = h.bone("head")[0]
+    for o in list(bpy.context.scene.collection.objects):
+        if any(k in o.name.lower() for k in ("eyebrow", "eyelash", "high-poly")):
+            bpy.data.objects.remove(o)
+    k = h.body.modifiers.new("nohead", "MASK")
+    k.vertex_group, k.invert_vertex_group, k.threshold = "head", True, .6
+    C = Vector((0, a.y - .012, top - .112))
+    at = lambda x, y, z: C + Vector((x, y, z))
+    put = lambda o: h.rigid(o, "head")
+    smooth = lambda x: min(1, max(0, x)) ** 2 * (3 - 2 * min(1, max(0, x)))
+
+    def face(d):
+        """One continuous surface: skull, brow ridge, deep sockets, cheekbones, muzzle and jaw."""
+        X, Z, front = d.x, d.z, smooth(-d.y * 1.6)
+        g = lambda x0, z0, sx, sz: math.exp(-(((abs(X) - x0) if x0 else X) / sx) ** 2 - ((Z - z0) / sz) ** 2) * front
+        y = d.y * .100
+        y -= .022 * g(0, .31 + .16 * abs(X), .52, .085) - .006 * g(0, .33, .07, .12)
+        y += .015 * g(.33, .13, .15, .10)
+        y -= .014 * g(.50, -.04, .15, .13)
+        y -= .033 * g(0, -.46, .37, .25)
+        y -= .009 * g(0, -.02, .12, .20) + .011 * g(0, -.22, .16, .07)
+        y += .013 * g(.44, -.40, .13, .18)
+        y -= .012 * g(0, -.76, .20, .10)
+        y += .0075 * math.exp(-((Z + .50 + .35 * X * X) / .024) ** 2 - (X / .36) ** 4) * front          # mouth
+        y += .0045 * math.exp(-((Z + .20 + (abs(X) - .16) * 1.1) / .035) ** 2 - ((abs(X) - .24) / .12) ** 2) * front   # folds beside the nose
+        y += .006 * math.exp(-((abs(X) - .055) / .028) ** 2 - ((Z + .245) / .024) ** 2) * front         # nostrils
+        jaw = 1 - .20 * smooth((-Z - .25) / .7)
+        return Vector((d.x * .088 * jaw, y, d.z * .118))
+
+    def bare(d):
+        """1 where the face has no fur."""
+        X, Z = abs(d.x), d.z
+        if d.y > -.25:
+            return 0
+        r = (X / .62) ** 2 + ((Z + .16) / .62) ** 2
+        return smooth((1.12 - r) / .28) * smooth((.24 + .26 * X - Z) / .08)
+    N, M = 200, 130
+
+    def unit(u, v):
+        q, t = u * 2 * math.pi, .02 + v * (math.pi - .04)
+        return Vector((math.sin(q) * math.sin(t), -math.cos(q) * math.sin(t), math.cos(t)))
+    o = grid("head", lambda u, v: C + face(unit(u, v)), N, M, coat, closed=True)
+    tone = o.data.color_attributes.new("bare", "FLOAT_COLOR", "POINT")
+    for j in range(M + 1):
+        for i in range(N):
+            d = unit(i / N, j / M)
+            k = bare(d)
+            dark = 1.2 * math.exp(-((abs(d.x) - .33) / .17) ** 2 - ((d.z - .12) / .13) ** 2) + .5 * math.exp(-((d.z + .20 + (abs(d.x) - .16) * 1.1) / .05) ** 2 - ((abs(d.x) - .24) / .14) ** 2) + .8 * math.exp(-((d.z + .50 + .35 * d.x ** 2) / .03) ** 2 - (d.x / .3) ** 4)
+            tone.data[j * N + i].color = (k, min(1, dark), 0, 1)
+    blend = coat.copy()                                                          # fur colour outside, skin inside, darker round eyes and mouth
+    blend.use_fake_user = True
+    n, l = blend.node_tree.nodes, blend.node_tree.links
+    bsdf = next(x for x in n if x.type == "BSDF_PRINCIPLED")
+    attr, sep = n.new("ShaderNodeVertexColor"), n.new("ShaderNodeSeparateColor")
+    attr.layer_name = "bare"
+    l.new(attr.outputs[0], sep.inputs[0])
+    flesh = next(x for x in skin.node_tree.nodes if x.type == "VALTORGB").color_ramp.elements
+    m1, m2 = n.new("ShaderNodeMixRGB"), n.new("ShaderNodeMixRGB")
+    m1.inputs[1].default_value = [(p + q) / 2 for p, q in zip(flesh[0].color, flesh[1].color)]
+    m1.inputs[2].default_value = [c * .22 for c in list(flesh[0].color)[:3]] + [1]
+    l.new(sep.outputs[1], m1.inputs[0])
+    l.new(sep.outputs[0], m2.inputs[0])
+    l.new(bsdf.inputs["Base Color"].links[0].from_socket, m2.inputs[1])
+    l.new(m1.outputs[0], m2.inputs[2])
+    l.new(m2.outputs[0], bsdf.inputs["Base Color"])
+    next(x for x in n if x.type == "BUMP").inputs["Strength"].default_value = .3
+    paint(o, blend)
+    put(o)
+    put(blob(at(0, .014, -.105), (.060, .066, .06), coat))                       # neck
+    eye, pupil = material("eye", "ffb21e", 0, .12, 0, 40, .1, emit=.8), material("pupil", "0a0605", 0, .1)
+    for s in (-1, 1):
+        e = face(Vector((s * .33, -.93, .13)).normalized())
+        c = C + e + Vector((0, .0060, 0))
+        put(blob(c, (.0138, .0108, .0112), eye, seg=18))
+        put(blob(c + Vector((-s * .0006, -.0102, -.0008)), (.0054, .0018, .0060), pupil, seg=12))
+        lid = lambda t, up: c + Vector((s * (-.0150 + .030 * t), -.0095 + .0060 * (2 * t - 1) ** 2, (up * .0078 * math.sin(t * math.pi) + .0075 * t - .0028)))
+        put(tube("lid", [lid(i / 10, 1) + Vector((0, 0, -.0014 * (1 - i / 10))) for i in range(11)], .0036, skin, taper=[.7, 1, 1.2, 1.3, 1.3, 1.3, 1.2, 1.1, 1, .8, .5]))
+        put(tube("lid", [lid(i / 10, -1) for i in range(11)], .0022, skin))
+        put(blob(at(s * .098, .012, .006), (.013, .028, .036), coat, s * .2))    # ears
+        put(blob(at(s * .104, .002, .006), (.009, .020, .027), skin, s * .2))
+    tufts, light = [], []
+    for i in range(5200):                                                        # combed back over the skull, out and down at the cheeks
+        t = math.acos(1 - 1.86 * (i + .5) / 5200)
+        q = i * 2.399963
+        d = Vector((math.sin(q) * math.sin(t), -math.cos(q) * math.sin(t), math.cos(t)))
+        k = bare(d)
+        if k > .30:
+            continue
+        j = .7 + .6 * ((i * 53) % 101) / 101
+        s = 1 if d.x > 0 else -1
+        cheek = smooth((-d.y + .15) / .5) * smooth((.30 - d.z) / .3)
+        chin = smooth((-d.z - .62) / .2) * smooth((-d.y + .3) / .4)
+        back = Vector((d.x * .25, .95, .10 + .35 * max(0, d.z)))
+        side = Vector((s * .62, .42, -.62))
+        way = back.lerp(side, cheek).lerp(Vector((d.x * .5, -.12, -1)), chin).normalized() + d * .22
+        size = (.034 + .046 * max(0, d.z) * smooth((d.y + .75) / .6)) * (1 - cheek) + .052 * cheek
+        size = size * (1 - chin) + .048 * chin
+        size *= .45 + .55 * smooth((.30 - k) / .30)
+        (light if cheek + chin > .55 else tufts).append((C + face(d) * .985, way.normalized() * size * j, .0030))
+    for i in range(240):                                                         # shaggy brows, low in the middle
+        t = (i % 120) / 119
+        s = 1 if i < 120 else -1
+        d = Vector((s * (.03 + .52 * t), -.9, .22 + .17 * t + .05 * (i % 4) / 3)).normalized()
+        light_ = Vector((s * .8, -.35, .30 + .35 * t)).normalized()
+        tufts.append((C + face(d) + Vector((0, -.001, .002 * (i % 3))), light_ * .020, .0030))
+    put(fur(tufts, coat))
+    put(fur(light, pale, "ruff"))
+    # the fillet sits low on the brow and closes in two horns, the plumes rise from it
+    ring = lambda u, z=0.0, g=0.0: at(math.sin(u * 6.28318) * (.097 + g), -math.cos(u * 6.28318) * (.110 + g), .070 + z + .010 * math.cos(u * 6.28318))
+    put(grid("fillet", lambda u, v: ring(u, (v - .5) * .015, .003), 48, 2, gold, closed=True, thick=.008))
+    for z in (-.008, .008):
+        put(tube("fillet", [ring(i / 48, z, .005) for i in range(49)], .0042, gold))
+    gem = ring(0) + Vector((0, -.010, .004))
+    put(blob(gem, (.015, .009, .018), gold, seg=16))
+    put(blob(gem + Vector((0, -.007, 0)), (.009, .006, .012), material("ruby", "c01018", .1, .08, 0, 40, .1, emit=.7), seg=16))
+    for s in (-1, 1):
+        put(tube("horn", [gem + Vector((s * (.012 + .040 * t), .004 + .020 * t, .010 + .050 * math.sin(t * 1.9))) for t in [i / 10 for i in range(11)]], .0062, gold, taper=[1.2 - .9 * i / 10 for i in range(11)]))
+    base = at(0, .012, .108)                                                     # crown over the topknot
+    put(blob(base, (.034, .034, .030), coat))
+    for r, z in ((.036, .012), (.030, .034)):
+        put(tube("crown", [base + Vector((math.sin(i / 24 * 6.28318) * r, -math.cos(i / 24 * 6.28318) * r, z)) for i in range(25)], .0055, gold))
+    for i in range(7):                                                           # flame-shaped leaves
+        q = i / 7 * 6.28318
+        tall = .075 if i == 0 else .055
+        put(tube("leaf", [base + Vector((math.sin(q) * (.034 + .014 * math.sin(t * 3.1)), -math.cos(q) * (.034 + .014 * math.sin(t * 3.1)), .010 + tall * t)) for t in [k / 8 for k in range(9)]],
+                 .0105, gold, taper=[.8, 1, 1.05, 1, .9, .75, .55, .35, .1]))
+    red, dark = material("plume", "b4161a", 0, .6, .3, 60, .25), material("plumeband", "5a0c10", 0, .6, .3, 60, .2)
+    for s in (-1, 1):
+        def spine(t, s=s):
+            return base + Vector((s * (.014 + .17 * t + .05 * math.sin(t * 3)), -.02 + .10 * t + .40 * t * t, .035 + .60 * math.sin(t * 2.1) - .14 * t * t))
+        put(tube("quill", [spine(i / 24) for i in range(25)], .0052, gold, taper=[1.2 - i / 26 for i in range(25)]))
+        for i in range(17):                                                      # overlapping barbs
+            t0, t1 = .05 + .93 * i / 17, .05 + .93 * (i + 1.5) / 17
+            wide = lambda t: .026 * math.sin(min(1, t * 1.6 + .2) * math.pi / 2) * (1 if t < .7 else max(.02, 1 - min(1, (t - .7) / .3) ** 1.6))
+            put(grid("vane", lambda u, v, t0=t0, t1=t1: spine(min(1, t0 + (t1 - t0) * v)) + Vector((s * (u - .5) * 2 * wide(t0) * (1 - .55 * v), .014 * abs(u - .5), 0)), 4, 3, dark if i % 4 == 3 else red, thick=.003))
+
+
+def monkey_tail(h, coat, side=1):
+    """Leaves the pelvis, swings out beside the cape and curls at the end. It follows the hips."""
+    p = h.bone("pelvis")[0]
+    pts = []
+    for i in range(40):
+        t = i / 39
+        if t < .6:
+            q = t / .6
+            pts.append(p + Vector((side * .46 * q, .10 + .30 * q ** .8, -.04 - .24 * math.sin(q * 2.0) + .06 * q)))
+        else:
+            q = (t - .6) / .4
+            base = p + Vector((side * .46, .40, -.04 - .24 * math.sin(2.0) + .06))
+            w = q * 5.2 - .5
+            r = .17 * (1 - .55 * q)
+            pts.append(base + Vector((side * (r * math.sin(w) + .17 * math.sin(.5)), .05 * q, .17 * math.cos(.5) - r * math.cos(w) + .12 * q)))
+    h.rigid(tube("tail", pts, .022, coat, taper=[1.15 - .5 * i / 39 for i in range(40)]), "pelvis")
+    tufts = []
+    for i in range(420):
+        t = i / 419 * 38
+        k, f_ = int(t), t - int(t)
+        c, d = pts[k].lerp(pts[k + 1], f_), (pts[k + 1] - pts[k]).normalized()
+        n = d.orthogonal().normalized()
+        n = n * math.cos(i * 2.4) + d.cross(n) * math.sin(i * 2.4)
+        tufts.append((c + n * .015, (d * .8 + n * .55).normalized() * .040, .0055))
+    h.rigid(fur(tufts, coat, "tailfur"), "pelvis")
 
 
 # ---------------------------------------------------------------- characters
@@ -704,39 +968,107 @@ def assassin(name, gender):
     return h
 
 
+def two_tone(o, low, height):
+    """Everything of a garment below a height gets a second material."""
+    o.data.materials.append(low)
+    w = o.matrix_world
+    for f in o.data.polygons:
+        if (w @ f.center).z < height:
+            f.material_index = 1
+
+
+def rope(h, pts, mat, r=.010, bone="spine_03"):
+    """Two twisted strands along a path."""
+    pts = [Vector(p) for p in pts]
+    n = len(pts) * 5
+    for ph in (0, math.pi):
+        out = []
+        for i in range(n):
+            t = i / (n - 1) * (len(pts) - 1)
+            k = min(int(t), len(pts) - 2)
+            c, d = pts[k].lerp(pts[k + 1], t - k), (pts[k + 1] - pts[k]).normalized()
+            a = d.cross(Vector((0, 1, 0)))
+            a = (a if a.length > .1 else Vector((1, 0, 0))).normalized()
+            q = i * .9 + ph
+            out.append(c + (a * math.cos(q) + d.cross(a) * math.sin(q)) * r * .62)
+        h.rigid(tube("rope", out, r * .72, mat, seg=6), bone)
+
+
 def monkey_king(name, gender, long=False):
-    """The fifth class. Saffron and gold, a tiger pelt over it, a golden fillet, and the staff.
+    """The fifth class: a scowling monkey in layered antique gold, tiger pelt at the hips, a knotted yellow sash,
+    a red cape, a flame crown with two plumes and the iron staff. The man is russet, the woman silver.
     long=True draws the staff at its grown length, for the atlas the client uses at 4.5 reach and up."""
     man = gender == 1
-    h = Human(name, dict(gender=gender, age=.36, muscle=.8 if man else .6, weight=.46 if man else .4, proportions=.96, height=.58 if man else .55, cupsize=.5, firmness=.8),
-              "toigo_light_skin_male_bronze" if man else "toigo_light_skin_female_bronze_with_makeup",
-              "rehmanpolanski_hair_bun_brown" if man else "long01", "15110f" if man else "1a0f16")
-    robe = material("robe", "d8a02a" if man else "e0b040", 0, .66, .35, 55, .22)
-    pelt = material("pelt", "c98a2a", 0, .55, .85, 26, .4, kind="scales")
-    gold = material("gold", "e0b048", 1, .26, .2, 40, .2)
-    h.wear("matcreator_mc-bodysuit-2021", material("under", "7a1c18", 0, .75, .5, 90, .3))
-    h.wear("donitz_monk_robe", robe)
-    h.wear("culturalibre_hero-heroine_gloves_1", material("wrap", "8a2a1c", 0, .8, .45, 70, .3))
-    pauldrons(h, material("guard", "b8862c", .7, .4, .5, 40, .35), gold, .72, 2)
-    skirt(h, pelt, gold, .34, 5, .1, wide=1.12)                 # the tiger pelt, shortest layer
-    skirt(h, robe, gold, .46, 4, .09, gap=.3, wide=1.06)        # the saffron under it
-    belt(h, material("sash", "9c1c14", 0, .7, .3, 60, .25), gold, 1.04)
-    top, y = h.bone("pelvis")[0].z + .06, h.bone("pelvis")[0].y
+    h = Human(name, dict(gender=gender, age=.42, muscle=.9 if man else .7, weight=.46 if man else .4, proportions=.95, height=.58 if man else .55, cupsize=.4, firmness=.8),
+              "toigo_light_skin_male_bronze" if man else "toigo_light_skin_female_bronze_with_makeup", None, None)
+    coat = material("coat", "7a4420" if man else "b4ada4", 0, .82, 1.0, 120, .45)
+    pale = material("ruff", "b98548" if man else "efe9de", 0, .85, .4, 90, .3)
+    skin = material("face", "b8705a" if man else "cf8f80", 0, .55, .25, 60, .15)
+    gold = material("gold", "d29a38", 1, .27, .25, 40, .3)
+    plate = lamellar("plate", "9c6c28" if man else "b4bac6", "3a2410" if man else "3c3e4a")
+    red = material("red", "9c1a18" if man else "7c1230", 0, .7, .35, 60, .22)
+    trousers = material("trousers", "5a1816" if man else "2c1a34", 0, .8, .4, 70, .3)
+    boots = material("boots", "2a1a14", 0, .5, .6, 55, .4)
+    yellow = material("sash", "e0a424", 0, .65, .4, 80, .22)
+    iron = material("iron", "17151a", .7, .3, .3, 50, .35)
+    hot = material("hotgold", "e0902a", 1, .26, .25, 40, .25, emit=.13)   # the staff's ends shine by themselves
+    hip, knee = h.bone("pelvis")[0], h.bone("calf_l")[0]
+    two_tone(h.wear("matcreator_mc-bodysuit-2021", coat), trousers, hip.z + .06)      # furred arms, cloth legs
+    cuirass = h.wear("matcreator_mc-scifi-armor_jupiter7", plate)
+    two_tone(cuirass, boots, knee.z - .02)
+    h.wear("culturalibre_hero-heroine_gloves_1", material("wrap", "5a2418", 0, .6, .6, 60, .35))
+    monkey_head(h, coat, pale, skin, gold)
+    for s in "lr":                                                # greaves: knee boss, shin plate, two straps
+        k, f = h.bone(f"calf_{s}")
+        ax = (f - k).normalized()
+        P = lambda d, a_, r, k=k, ax=ax: k + ax * d + Vector((math.sin(a_) * r, -math.cos(a_) * r * 1.05 + .012, 0))
+        h.rigid(blob(P(.0, 0, .070), (.045, .026, .055), gold), f"calf_{s}")
+        h.rigid(grid("shin", lambda u, v: P(.05 + .24 * v, (u - .5) * 2.0, .070 - .014 * v + .008 * math.cos((u - .5) * 3)), 12, 6, plate, thick=.008, sub=1), f"calf_{s}")
+        for d in (.05, .29):
+            h.rigid(tube("greave", [P(d, i / 24 * 6.28318, .073 - .058 * (d - .05)) for i in range(25)], .0065, gold), f"calf_{s}")
+    pauldrons(h, plate, gold, 1.22 if man else 1.0)
+    for s in "lr":                                                # cloud scrolls standing on the shoulders
+        a, b = h.bone(f"upperarm_{s}")
+        x = 1 if a.x > 0 else -1
+        for i in range(6):
+            t = i / 5
+            c = a + Vector((x * (-.02 + .05 * t), -.055 + .11 * t, .115 - .012 * abs(i - 2.5)))
+            h.rigid(tube("scroll", [c + Vector((x * (.030 * q + .018 * math.sin(q * 5)), .018 * math.cos(q * 5) * (t - .5) * 2, .062 * q)) for q in [k / 8 for k in range(9)]], .0095, gold, taper=[1.2, 1.15, 1.1, 1, .85, .7, .5, .35, .15]), f"upperarm_{s}")
+    waist = hip.z + .10                                           # a wrapped middle closes the gap over the belt
+    cy = h.bone("thigh_l")[0].y - .005
+    h.attach(grid("wrap", lambda u, v: Vector((math.sin(u * 6.28318) * (.150 - .010 * v if man else .138 - .012 * v), cy - math.cos(u * 6.28318) * (.118 + .006 * v), waist + .13 * v)), 36, 5, boots, closed=True, thick=.012),
+             lambda p: {"pelvis": 1 - min(1, (p.z - waist) / .13), "spine_01": min(1, max(0, (p.z - waist) / .13))})
+    k = .98 if man else .92
+    skirt(h, red, gold, .50, 4, .09, gap=.22, wide=k - .02)       # red cloth, the tiger pelt over it
+    skirt(h, tiger(), gold, .33, 5, .10, gap=.1, wide=k + .04)
+    belt(h, boots, gold, k + .03)
+    front = cy - .13 * (k + .03) - .030                           # the yellow sash: twice round, a knot, long ends
+    for dz in (.004, .030):
+        h.rigid(tube("sash", [(math.sin(i / 32 * 6.28318) * .184 * k, cy - math.cos(i / 32 * 6.28318) * .143 * k - .004, hip.z + .058 + dz + .006 * math.sin(i)) for i in range(33)], .0125, yellow), "pelvis")
+    knot = Vector((.045, front, hip.z + .072))
+    h.rigid(blob(knot, (.026, .020, .022), yellow), "pelvis")
+    for a_, L in ((-.6, .07), (.7, .08)):                         # loops of the bow
+        h.rigid(tube("loop", [knot + Vector((math.sin(a_ + q) * L * math.sin(q * 1.0), -.012 * math.sin(q), .5 * L * math.sin(q * 2) - .02 * q)) for q in [i / 12 * math.pi for i in range(13)]], .010, yellow), "pelvis")
+    for x, L, w in ((-.022, .40, 1), (.030, .31, -1)):
+        h.attach(grid("sashend", lambda u, v: knot + Vector((x * (1 + 2 * v) + (u - .5) * (.030 + .030 * v), -.010 - .075 * v + .012 * math.sin(v * 7 + w), -L * v)), 4, 12, yellow, thick=.006),
+                 lambda p: {"pelvis": .55, "thigh_l": .45})
+    chest = h.bone("spine_03")[0]
 
-    def tail(u, v, x=0.0):                      # the sash ends hanging in front, as the townsfolk wear them
-        return Vector((x + (u - .5) * (.07 + .02 * v), y - .17 - .035 * v, top - .46 * v))
-    for x, k in ((.03, 1), (-.05, .82)):
-        h.attach(grid("sash", lambda u, v: tail(u, v * k, x), 4, 8, material("sashend", "9c1c14", 0, .72, .3, 60, .25), thick=.006),
-                 lambda p: {"pelvis": .5, "thigh_l": .25, "thigh_r": .25})
-    a = h.bone("head")[0]                       # the golden fillet, the one silhouette nobody else has
-    z = crown(h)
-    h.rigid(turned(lambda q, x=0.0, y=0.0: Vector((x, a.y - .012 + y, z - .06 + q)),
-                   [(0, .098), (.014, .104), (.03, .101), (.044, .094), (.05, .086)], gold, 26), "head")
-    h.rigid(turned(lambda q, x=0.0, y=0.0: Vector((x, a.y - .012 + y, z - .062 + q)),
-                   [(.02, .096), (.03, .1), (.042, .097)], material("fillet", "f2d68a", .6, .3, .2, 40, .2), 26), "head")
-    h.rigid(tube("crest", [Vector((0, a.y - .10, z - .05 + .028 * t)) for t in [i / 8 for i in range(9)]], .016, gold), "head")
-    pillar(h, gold, material("lacquer", "3c120e", .05, .28, .25, 50, .3), 1.55 if long else 1.0)
-    h.staff_top = planted(h, gold, material("lacquer", "3c120e", .05, .28, .25, 50, .3), 1.55 if long else 1.0)
+    def on_chest(x, z):                                           # cord across the breastplate
+        near = Vector((x, 0, z))
+        for o in (cuirass, h.body):
+            ok, p, _, _ = o.ray_cast(o.matrix_world.inverted() @ Vector((x, -2, z)), Vector((0, 1, 0)))
+            if ok and (not near.y or (o.matrix_world @ p).y < near.y):
+                near = o.matrix_world @ p
+        return near + Vector((0, -.016, 0))
+    rope(h, [on_chest(-.12 + .23 * t, chest.z + .17 - .27 * t) for t in [i / 14 for i in range(15)]], yellow, .010)
+    neck = h.bone("neck_01")[0]
+    h.rigid(grid("scarf", lambda u, v: neck + Vector((math.sin(u * 6.28318) * (.080 + .055 * v), .014 - math.cos(u * 6.28318) * (.078 + .040 * v), .022 - .070 * v + .010 * math.sin(u * 40) * v)), 40, 8, red, closed=True, thick=.014, sub=1), "spine_03")
+    monkey_tail(h, coat)
+    h.cape = cape(h, red, gold, .95, .2)
+    size = 1.55 if long else 1.0
+    pillar(h, hot, iron, size)
+    h.staff_top = planted(h, hot, iron, size)
     return h
 
 
@@ -824,6 +1156,6 @@ class Dummy:
 
 CHARACTERS = {**TOWN, "training_dummy": Dummy, "warrior_m": warrior_m, "warrior_f": warrior_f, "warrior_m_helm": lambda: warrior_m(True), "warrior_f_helm": lambda: warrior_f(True), "mage_m": lambda: mage("mage_m", 1), "mage_f": lambda: mage("mage_f", 0),
               "archer_m": lambda: archer("archer_m", 1), "archer_f": lambda: archer("archer_f", 0),
-              "assassin_m": lambda: assassin("assassin_m", 1), "assassin_f": lambda: assassin("assassin_f", 0),
+              "assassin_f": lambda: assassin("assassin_f", 0),
               "monkey_king_m": lambda: monkey_king("monkey_king_m", 1), "monkey_king_f": lambda: monkey_king("monkey_king_f", 0),
               "monkey_king_m_long": lambda: monkey_king("monkey_king_m_long", 1, True), "monkey_king_f_long": lambda: monkey_king("monkey_king_f_long", 0, True)}

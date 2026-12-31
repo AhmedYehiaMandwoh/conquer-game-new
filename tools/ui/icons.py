@@ -53,6 +53,17 @@ def weapon(kind, tier):
     elif kind == "staff":
         human.staff(f, material("silver", ["8a7a62", "a4acb8", "dcc06a"][tier], [.2, 1, 1][tier], .34, .35, 45, .4), material("lacquer", ["4a3020", "5c1a14", "1c2c6a"][tier], .05, .28, .25, 50, .3), trim)
         turn = 0
+    elif kind == "pole":                        # bamboo, ironwood, and the banded iron of the Monkey King
+        if tier < 2:
+            P = human.grip_frame(f)
+            wood = material("wood", ["6f8f3a", "4a2a1a"][tier], 0, .42, .4, 50, .3)
+            f.objects.append(human.turned(P, [(-.7 + i / 40 * 2.1, .034 if i % 8 else .040) for i in range(41)] if tier == 0 else [(-.7 + i / 40 * 2.1, .032) for i in range(41)], wood))
+            for x in (1.36, 1.0) if tier else (1.38,):
+                f.objects.append(human.turned(P, [(x - .05, .033), (x - .045, .043), (x, .046), (x + .045, .043), (x + .05, .001 if x > 1.3 else .033)], trim))
+        else:
+            parts, _ = human.staff_body(human.grip_frame(f), gold(), material("iron", "17151a", .7, .3, .3, 50, .35))
+            f.objects += parts
+        turn = 0
     elif kind == "bow":
         human.bow(f, material("yew", ["7a5a34", "6e3218", "2a4a6a"][tier], 0, .35, .4, 60, .35), trim, material("string", "e8e0cc", 0, .7))
         turn = 0
@@ -196,10 +207,13 @@ def banner():
 
 
 def party():
-    # two heads under one standard: the banner marks it as a group, not a guild
-    for x in (-.19, .19):
-        lathe([(-.26, .001), (-.18, .11), (-.06, .13), (.02, .1), (.05, .001)], material("skin", "b98a5e", 0, .8, .1, 40, .1), 24).matrix_world = __import__("mathutils").Matrix.Translation((x, 0, 0))
-    banner()
+    """Three companions shoulder to shoulder, the leader in gold."""
+    bust = [(0, .001), (.002, .30), (.05, .31), (.12, .29), (.20, .21), (.25, .11), (.28, .085), (.32, .085)]
+    head = [(.45 - math.cos(i / 14 * math.pi) * .155, max(.001, math.sin(i / 14 * math.pi) * .14)) for i in range(15)]
+    for x, y, z, mat in ((-.27, .3, .07, material("red", "8e1c1c", .7, .35, .2, 40, .3)), (.27, .3, .07, material("red", "8e1c1c", .7, .35, .2, 40, .3)), (0, -.1, 0, gold())):
+        lathe(bust, mat, 40, (x, y, z))
+        lathe(head, mat, 32, (x, y, z))
+    ring(.30, .035, .018, gold())
 
 
 def gear():
@@ -230,7 +244,7 @@ def ore():
         o.location, o.rotation_euler = (x, -.12 - r.random() * .1, z - .12), (.25, lean, 0)
 
 
-ICONS = {f"{k}_{i + 1}": (lambda k=k, i=i: weapon(k, i)) for k in ("glaive", "staff", "bow", "blades") for i in range(3)}
+ICONS = {f"{k}_{i + 1}": (lambda k=k, i=i: weapon(k, i)) for k in ("glaive", "staff", "bow", "blades", "pole") for i in range(3)}
 ICONS |= {"helmet_iron": lambda: helmet(False), "helmet_plumed": lambda: helmet(True), "armor_padded": lambda: torso(False), "armor_scale": lambda: torso(True),
           "boots_hide": lambda: boots(False), "boots_wind": lambda: boots(True), "ring_bone": lambda: band("bone"), "ring_jade": lambda: band("jade"), "ring_ember": lambda: band("ember"),
           "necklace_fang": lambda: necklace(False), "necklace_jade": lambda: necklace(True), "potion_hp": lambda: potion("c8141c", False), "potion_mp": lambda: potion("1c58d8", False),
@@ -248,7 +262,7 @@ for name in only or ICONS:
     inv = cam.matrix_world.to_3x3().inverted()
     dg = bpy.context.evaluated_depsgraph_get()
     pts = [inv @ (o.matrix_world @ v.co) for o in objs for v in o.evaluated_get(dg).data.vertices]
-    if name.startswith(("glaive", "staff")):      # the business end tells them apart
+    if name.startswith(("glaive", "staff", "pole")):      # the business end tells them apart
         top = max(p[1] for p in pts)
         pts = [p for p in pts if p[1] > top - (.62 if name[0] == "g" else .5)]
     lo, hi = [min(p[i] for p in pts) for i in (0, 1)], [max(p[i] for p in pts) for i in (0, 1)]

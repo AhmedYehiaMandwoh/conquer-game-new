@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bieqvdj0mekai"
-path="res://.godot/imported/face_assassin_m.png-7090c446eaf3a8dbae52466a09863e93.ctex"
+uid="uid://d3jkro3wmhs0c"
+path="res://.godot/imported/staff_grow.png-6b89f2f8e855b7d34d8acd448cc648ad.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/face_assassin_m.png"
-dest_files=["res://.godot/imported/face_assassin_m.png-7090c446eaf3a8dbae52466a09863e93.ctex"]
+source_file="res://assets/ui/skills/staff_grow.png"
+dest_files=["res://.godot/imported/staff_grow.png-6b89f2f8e855b7d34d8acd448cc648ad.ctex"]
 
 [params]
 
