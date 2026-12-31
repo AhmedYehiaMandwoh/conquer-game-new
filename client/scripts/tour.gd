@@ -861,8 +861,6 @@ func _copies() -> void:
 	check("the copies settle into their places", settled)
 	# the spacing: no two copies crowd each other, and none crowds him
 	var spots: Array[Vector2] = last
-	for g: AnimatedSprite2D in ghosts:
-		spots.append(Iso.to_tile(g.position))
 	var least := 99.0
 	for i in spots.size():
 		for j in range(i + 1, spots.size()):

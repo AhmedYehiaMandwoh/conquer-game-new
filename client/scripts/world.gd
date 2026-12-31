@@ -225,13 +225,14 @@ func stance(data: Dictionary) -> void:
 		a.set_reach(float(data.reach))
 
 
-## The least a copy may stand from another copy, or from him, in tiles.
-const COPY_GAP := 1.5
+## The least a copy's place may be from another copy's, or from him, in tiles. It glides up to its place
+## without quite touching it, so this is a little over the 1.5 tiles that are promised.
+const COPY_GAP := 1.65
 
 ## The least room two of them must have on screen as well: 80 px across, or 150 px down. Tiles alone
 ## are not enough, because a tile behind him lands on his back on screen.
-const SCREEN_X := 80.0
-const SCREEN_Y := 150.0
+const SCREEN_X := 84.0
+const SCREEN_Y := 156.0
 
 ## How far from the fight a copy looks for its place.
 const COPY_R_MIN := 2.0
@@ -301,14 +302,9 @@ func _follow_copies(delta: float) -> void:
 				g.set_meta("spot", spot)
 			var want := Iso.to_screen(spot)
 			var next: Vector2 = g.position.lerp(want, clampf(delta * (3.0 + 1.2 * i), 0.0, 1.0))
-			# it goes round what is in the way rather than through it or waiting for ever
+			# it walks straight to its place, and the place itself keeps every gap: being pushed off the
+			# others on the way left it stuck between two of them, never reaching the free place
 			var at := Iso.to_tile(next)
-			for pass_ in 8:
-				var fixed := _clear_of(at, a.tile, taken, i)
-				if fixed.is_equal_approx(at):
-					break
-				at = fixed
-			# it is never snapped: it walks to its place, and the place itself keeps every gap
 			g.position = Iso.to_screen(at)
 			taken.append(spot)
 			var here := at
@@ -379,38 +375,6 @@ func _screen_room(spot: Vector2, taken: Array[Vector2], player: Vector2) -> floa
 		var there := Iso.to_screen(t)
 		room = minf(room, maxf(absf(here.x - there.x) / SCREEN_X, absf(here.y - there.y) / SCREEN_Y))
 	return room
-
-
-## Pushed out of him and out of the copies already placed, in tiles and on screen, keeping its heading.
-func _clear_of(at: Vector2, player: Vector2, taken: Array[Vector2], i: int) -> Vector2:
-	var out := _push_clear(at, player, float(i) * 1.7)
-	for p: Vector2 in taken:
-		out = _push_clear(out, p, float(i) * 2.3)
-	return out
-
-
-## One place moved out of one other until both the tile gap and the screen room hold.
-func _push_clear(at: Vector2, other: Vector2, turn: float) -> Vector2:
-	var out := at
-	if out.distance_to(other) < COPY_GAP:
-		var d := out - other
-		if d.length() < 0.001:
-			d = Vector2.RIGHT.rotated(turn)
-		out = other + d.normalized() * COPY_GAP
-	if not screen_clear(out, other):
-		var sa := Iso.to_screen(out)
-		var sb := Iso.to_screen(other)
-		var dx := sa.x - sb.x
-		var dy := sa.y - sb.y
-		var need_x := SCREEN_X - absf(dx)
-		var need_y := SCREEN_Y - absf(dy)
-		# across the screen is the cheaper way out of the two
-		if need_x <= 2.0 * need_y:
-			sa.x += need_x if dx >= 0.0 else -need_x
-		else:
-			sa.y += need_y if dy >= 0.0 else -need_y
-		out = Iso.to_tile(sa)
-	return out
 
 
 ## Where each copy stands: around the fight, at least COPY_GAP from every other copy and from him.
