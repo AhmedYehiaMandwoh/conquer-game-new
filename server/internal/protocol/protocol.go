@@ -5,7 +5,9 @@ package protocol
 import "encoding/json"
 
 // Version changes whenever client and server stop being compatible.
-const Version = 4
+// 5: the Co-Solo Trial (trial*, temper) joined the protocol after 0.3.0, so a
+// 0.3.0 server must refuse a 0.4.0 client instead of ignoring its trial frames.
+const Version = 5
 
 // Envelope wraps every message: "t" names the type, "d" holds its payload.
 type Envelope struct {
