@@ -862,6 +862,7 @@ func _jump() -> void:
 	var worst := 0
 	var samples := 0
 	var wrong_row := 0
+	var shot_air := false
 	while me.is_flying() and samples < 900:
 		await get_tree().process_frame
 		if not me.is_flying():
@@ -873,6 +874,9 @@ func _jump() -> void:
 		var expected: int = mini(count - 1, int(u * count))
 		seen[me._sprite.frame] = true
 		print("JUMP u %.3f drawn %d expected %d" % [u, me._sprite.frame, expected])
+		if not shot_air and u >= 0.45:  # one picture at the top of the arc, for the eye
+			shot_air = true
+			await shot("air")
 		worst = maxi(worst, absi(me._sprite.frame - expected))
 	check("the air time was sampled (%d frames)" % samples, samples > 4)
 	check("the frame follows the air time across the arc (worst %d off, %d frames seen)" % [worst, seen.size()], worst <= 1 and seen.size() >= 4)
