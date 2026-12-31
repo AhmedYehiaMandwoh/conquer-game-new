@@ -169,7 +169,7 @@ func mark(data: Dictionary) -> void:
 	add_below(m)
 	var by: Actor = actors.get(int(data.by))
 	if by and by.info.get("class", "") == "monkey_king":
-		by.slam(m.total)
+		by.slam(m.total, m.total)  # the warning is the wind-up; the blow lands when it ends
 
 
 func look(data: Dictionary) -> void:

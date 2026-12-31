@@ -24,6 +24,7 @@ var _shadow := AnimatedSprite2D.new()
 var _label: Label
 var _act := ""  ## one-shot animation that overrides walking and standing
 var _look_in := 0.0  ## seconds until the next glance while standing still
+var _slam_left := 0.0  ## seconds until the staff comes down
 var _act_left := 0.0
 var _flash := 0.0
 var _bar_shown := 0.0  ## health as drawn, follows the real value smoothly
@@ -297,9 +298,20 @@ func set_clones(n: int) -> void:
 		_ghosts.append(g)
 
 
-## The wind-up: the staff is planted and he climbs it. The blow itself is the server's.
-func slam(seconds: float) -> void:
+## The staff slam in two parts. The wind-up (rising onto the staff) fills the server's
+## warning window, stretched to it; the drop starts early enough that its hit frame lands
+## on the server's damage moment. Both paces come from the class manifest, and without the
+## wind-up frames the whole warning plays the single slam animation as it did before.
+func slam(seconds: float, damage_in := -1.0) -> void:
 	_path.clear()
+	var frames := _sprite.sprite_frames
+	if not frames.has_animation("slam_0"):
+		return
+	var drop := frames.get_frame_count("slam_0") / frames.get_animation_speed("slam_0")
+	if frames.has_animation("slam_windup_0") and damage_in >= 0.0:
+		_perform("slam_windup", seconds, true)
+		_slam_left = maxf(0.0, damage_in - Sprites.hit(_model, "slam") * drop)
+		return
 	_perform("slam", seconds, true)
 
 
@@ -384,6 +396,10 @@ func _process(delta: float) -> void:
 	_bar_shown = lerpf(_bar_shown, float(info.hp), 1.0 - exp(-12.0 * delta))
 	_flash = move_toward(_flash, 0.0, delta * 5.0)
 	_sprite.self_modulate = Color.WHITE.lerp(Color(2.2, 1.5, 1.4), _flash) if is_alive() else Color.WHITE
+	if _slam_left > 0.0:
+		_slam_left -= delta
+		if _slam_left <= 0.0:
+			_perform("slam")
 	if _act == "" and is_alive() and not is_walking() and not is_npc():
 		_look_in -= delta
 		if _look_in <= 0.0:
