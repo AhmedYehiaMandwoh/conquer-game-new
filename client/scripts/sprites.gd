@@ -1,7 +1,8 @@
 class_name Sprites
 ## Builds and caches SpriteFrames from the rendered character atlases.
 
-const CLASSES: Array[String] = ["warrior", "archer", "mage", "assassin"]
+const CLASSES: Array[String] = ["warrior", "archer", "mage", "assassin", "monkey_king"]
+const LONG_REACH := 4.5  ## from this reach up the staff is drawn at its grown length
 
 static var _cache := {}
 
@@ -10,9 +11,12 @@ static func read_json(path: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(path))
 
 
-## Even appearances are men, odd ones are women.
-static func model(kind: String, appearance: int, helm := false) -> String:
-	return "%s_%s%s" % [kind if kind in CLASSES else CLASSES[0], "f" if appearance % 2 else "m", "_helm" if helm and kind == "warrior" else ""]
+## Even appearances are men, odd ones are women. A staff that has grown is a different drawing.
+static func model(kind: String, appearance: int, helm := false, reach := 0.0) -> String:
+	var name := "%s_%s%s" % [kind if kind in CLASSES else CLASSES[0], "f" if appearance % 2 else "m", "_helm" if helm and kind == "warrior" else ""]
+	if kind == "monkey_king" and reach >= LONG_REACH:
+		name += "_long"
+	return name
 
 
 ## A round picture of someone, cut from their standing sprite.

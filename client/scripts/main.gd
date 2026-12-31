@@ -175,6 +175,15 @@ func _on_message(kind: String, data: Variant) -> void:
 		"skill":
 			if _world:
 				_world.skill(data)
+		"stance":
+			if _world:
+				_world.stance(data)
+		"clones":
+			if _world:
+				_world.clones(data)
+		"mark":
+			if _world:
+				_world.mark(data)
 		"look":
 			if _world:
 				_world.look(data)

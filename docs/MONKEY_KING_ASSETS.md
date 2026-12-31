@@ -134,8 +134,8 @@ Order of work, cheapest useful thing first:
 - `client/scripts/ui/character_screen.gd:9`: a line in `ABOUT` ("A staff that reaches as far as he grows it,
    and copies of himself to swing it.").
 - `actor.gd`: hold the current reach, play `slam` on the `mark` frame, tint and place the clone ghosts.
-- `fx.gd`: two new kinds, `pillar` (a ring and a falling column) and `clone` (a puff of hair).
-- `world.gd`: draw the `mark` circle for the slam, the `stance` staff glow, and the clone ghosts on `clones`.
+- `world.gd`: the `mark` circle for the slam, `stance`, and the copies on `clones`.
+- No new `Fx` kind: the impact is the existing `whirl` ring under a drawn warning circle.
 
 ## The scripts written here
 

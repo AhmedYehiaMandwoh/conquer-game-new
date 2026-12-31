@@ -27,6 +27,7 @@ var session: Session
 var _hover_drop: Drop
 var _stalls: Array[Rect2] = []
 var _calm := 0.0
+var _marks := {}  ## id -> SlamMark, the warnings the server has not taken back
 var running := false  ## what the server was told about the running key
 
 signal defeated(actor: Actor)
@@ -77,6 +78,29 @@ func _touch_down(a: Actor) -> void:
 	_sorted.add_child(d)
 
 
+## A blow that has not landed yet: a flat circle that closes as the time comes.
+class SlamMark extends Node2D:
+	var radius := 4.5  ## tiles
+	var left := 1.2
+	var total := 1.2
+
+	func _process(delta: float) -> void:
+		left -= delta
+		if left <= 0.0:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var t := 1.0 - clampf(left / maxf(total, 0.01), 0.0, 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.5))
+		var r := radius * 90.0
+		draw_circle(Vector2.ZERO, r * t, Color(1.0, 0.62, 0.22, 0.12))
+		draw_arc(Vector2.ZERO, r, 0, TAU, 64, Color(1.0, 0.74, 0.3, 0.5), 4.0, true)
+		draw_arc(Vector2.ZERO, r * (0.3 + 0.7 * t), 0, TAU, 64, Color(1.0, 0.92, 0.6, 0.9), 3.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 ## Places something on the ground, under everyone's feet.
 func add_below(n: Node2D) -> void:
 	add_child(n)
@@ -112,6 +136,40 @@ func jump(data: Dictionary) -> void:
 	if a:
 		a.leap(Vector2(data.from[0], data.from[1]), Vector2(data.to[0], data.to[1]), float(data.ms) / 1000.0)
 		Sound.play("leap", _far(a), -3.0)
+
+
+## How far that player's weapon reaches now: the staff has grown, or shrunk back.
+func stance(data: Dictionary) -> void:
+	var a: Actor = actors.get(int(data.id))
+	if a:
+		a.set_reach(float(data.reach))
+
+
+## Copies of the Monkey King are on the field, or gone.
+func clones(data: Dictionary) -> void:
+	var a: Actor = actors.get(int(data.id))
+	if a:
+		a.set_clones(int(data.n))
+
+
+## A blow is coming: draw where it will land, or take the warning away when it is cancelled.
+func mark(data: Dictionary) -> void:
+	var id := int(data.id)
+	if _marks.has(id):
+		_marks[id].queue_free()
+		_marks.erase(id)
+	if int(data.ms) <= 0:
+		return
+	var m := SlamMark.new()
+	m.radius = float(data.get("radius", 1.0))
+	m.total = maxf(float(data.ms) / 1000.0, 0.05)
+	m.left = m.total
+	m.position = Iso.to_screen(Vector2(data.at[0], data.at[1]))
+	_marks[id] = m
+	add_below(m)
+	var by: Actor = actors.get(int(data.by))
+	if by and by.info.get("class", "") == "monkey_king":
+		by.slam(m.total)
 
 
 func look(data: Dictionary) -> void:
@@ -199,7 +257,11 @@ func skill(data: Dictionary) -> void:
 			_skill_sound(s, _far(from))
 			for h: Dictionary in data.hits:
 				var v: Actor = actors.get(int(h.id))
-				if v:
+				if v == null:
+					continue
+				if h.has("by"):
+					copies(h, v)
+				else:
 					_land(v, {"target": h.id, "damage": h.damage, "hp": h.hp, "crit": h.crit} if h.has("crit") else {"target": h.id, "damage": h.damage, "hp": h.hp}, from)
 		if s.kind in ["strike", "blast"] and s["class"] in ["mage", "archer"] and is_instance_valid(to):
 			var b := Bolt.new()
@@ -276,6 +338,16 @@ func _land(to: Actor, data: Dictionary, from: Actor = null) -> void:
 		_growl(to, -8.0)
 	var text := ("CRIT -%d" if crit else "-%d") % int(data.damage)
 	float_text(to.position + Vector2(randf_range(-26, 26), -190), text, Color("ff6a5a") if mine else Color("ff7a4a") if crit else Color.WHITE, 21 if crit else 17)
+	for h: Dictionary in data.get("hits", []):  # the copies' share of the same swing
+		copies(h, to)
+
+
+## A copy's blow: its own number, in the copies' colour, and the health the server says is left.
+func copies(h: Dictionary, to: Actor) -> void:
+	if not is_instance_valid(to) or not to.is_alive():
+		return
+	to.set_health(int(h.hp))
+	float_text(to.position + Vector2(randf_range(-34, 34), -150), "-%d" % int(h.damage), Color(1.0, 0.86, 0.5), 13)
 
 
 func float_text(at: Vector2, text: String, color: Color, size := 18) -> void:

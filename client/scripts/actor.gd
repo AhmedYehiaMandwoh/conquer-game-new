@@ -48,6 +48,8 @@ var _seen := 0.0  ## speed on screen, tiles per second
 var _drawn := Vector2.ZERO
 var _combo := 0  ## which blow of the combo came last
 var _swung := -100000
+var reach := 0.0  ## how far his weapon reaches, as the server last said
+var _ghosts: Array[AnimatedSprite2D] = []  ## copies of the Monkey King, drawn but not simulated
 
 signal stepped
 signal landed
@@ -126,7 +128,7 @@ func follow(route: Array, speed: float, gait := "walk") -> void:
 ## Chooses the model; a warrior's helmet is a model of its own.
 func dress(helm: bool) -> void:
 	info.helm = helm
-	_model = info.monster if is_monster() else info.npc.model if is_npc() else Sprites.model(info["class"], int(info.appearance), helm)
+	_model = info.monster if is_monster() else info.npc.model if is_npc() else Sprites.model(info["class"], int(info.appearance), helm, reach)
 	for s: AnimatedSprite2D in [_shadow, _sprite]:
 		var anim := s.animation
 		s.sprite_frames = Sprites.character(_model)
@@ -259,6 +261,41 @@ func swing(target: Actor, ms: float) -> float:
 	return lands
 
 
+## How far his weapon reaches. A staff that has grown is drawn longer, so the atlas changes with it.
+func set_reach(r: float) -> void:
+	if is_equal_approx(r, reach):
+		return
+	var was := _model
+	reach = r
+	dress(info.get("helm", false))
+	if was != _model:
+		_show()
+
+
+## Copies of him that strike when he strikes. They are drawn, not simulated: the server owns their damage.
+func set_clones(n: int) -> void:
+	for g: AnimatedSprite2D in _ghosts:
+		g.queue_free()
+	_ghosts.clear()
+	var ring := [Vector2(1.1, 0.2), Vector2(-0.4, 1.1), Vector2(-1.1, -0.2), Vector2(0.4, -1.1)]
+	for i in mini(n, ring.size()):
+		var g := AnimatedSprite2D.new()
+		g.centered = false
+		g.sprite_frames = _sprite.sprite_frames
+		g.offset = _sprite.offset
+		g.position = Iso.to_screen(ring[i])
+		g.modulate = Color(1.0, 0.86, 0.5, 0.55)
+		g.z_index = -1
+		add_child(g)
+		_ghosts.append(g)
+
+
+## The wind-up: the staff is planted and he climbs it. The blow itself is the server's.
+func slam(seconds: float) -> void:
+	_path.clear()
+	_perform("slam", seconds, true)
+
+
 ## A full turn on the spot with the weapon out.
 func spin(seconds: float) -> void:
 	_path.clear()
@@ -348,6 +385,12 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	_angle = rotate_toward(_angle, _heading, TURN_SPEED * delta)
 	_show()
+	for g: AnimatedSprite2D in _ghosts:  # the copies breathe, walk and swing with him
+		g.sprite_frames = _sprite.sprite_frames
+		g.animation = _sprite.animation
+		g.frame = _sprite.frame
+		g.offset = _sprite.offset
+		g.visible = is_alive()
 	var up := height()
 	var small := 1.0 - 0.4 * minf(1.0, up / 150.0)  # the higher, the smaller and fainter the shadow below
 	_shadow.transform = Transform2D(SHADOW.x * small, SHADOW.y * small, Vector2.ZERO)

@@ -242,9 +242,14 @@ Working, and covered by tests in `server/internal/world/monkey_king_test.go`:
   `by`, each for 16% of his blow, and the `clones` frame goes back to 0 when they go.
 - mana and cooldowns still refuse what they always refused.
 
-Still to come: the client (`Sprites.CLASSES`, the character screen, the atlas switch on `stance`, the
-telegraph, the ghosts, two new `Fx` kinds) and the art. Both are written down here and in
-`docs/MONKEY_KING_ASSETS.md`; the client changes are unrun because there is no Godot or Docker here.
+Written, and not run: there is no Godot and no Docker here, so the client has been read and edited but never
+opened. In `client/`: the class is in `Sprites.CLASSES` and on the character screen, the atlas switches to the
+long staff from 4.5 reach up, `stance` moves it, `clones` puts the copies on screen, `mark` draws the warning
+circle and plays the wind-up, and a copy's share of a blow shows as its own number. No new `Fx` kind was
+needed: the slam's impact is the existing `whirl` ring, and the warning draws itself.
+
+Still to come: the art (`docs/MONKEY_KING_ASSETS.md`), the `--tour=monkey` tour that walks to the dummies and
+watches a slam land, and a playtest with a real client.
 
 ## Where this came from
 

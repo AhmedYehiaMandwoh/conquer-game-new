@@ -11,6 +11,7 @@ const ABOUT := {
 	"archer": "Quick on their feet and deadly from afar.",
 	"mage": "Commands powerful magic. Fragile, with deep mana.",
 	"assassin": "Twin blades and the fastest stride in the realm.",
+	"monkey_king": "A staff that reaches as far as he grows it, and copies of himself to swing it.",
 }
 const LEFT := 816.0
 const WIDE := 414.0
@@ -125,7 +126,7 @@ func _build_form() -> void:
 		b.set_meta("kind", k)
 		_rows.append(b)
 		i += 1
-	_y += 110.0
+	_y += 163.0  # three rows of classes now, not two
 	var about := Stage.text("", 18)
 	about.name = "About"
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
