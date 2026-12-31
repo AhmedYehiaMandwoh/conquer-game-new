@@ -1390,6 +1390,7 @@ func _hunt(kind: String) -> void:
 	var gone := await until(func() -> bool: return not w().actors.has(id), 25.0)
 	print("after the fall: the body is gone ", gone, ", marks ", w()._blood.size())
 	check("the mark outlives the body", w()._blood.size() > marks)
+	await shot(kind + "_blood_after")  # the picture the runner insists on: the mark with the body gone
 	print("potions used: ", before - s().amount(f1))
 	await wait(0.4)
 	await shot(kind + "_4")
