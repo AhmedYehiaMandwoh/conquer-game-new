@@ -749,16 +749,15 @@ func _copies() -> void:
 	var want := numbers + 6
 	check("each copy's blow draws its own number", await until(func() -> bool: return w()._air.get_child_count() >= want, 5.0))
 	check("the volley hurt the dummy", float(dummy.info.hp) < before)
-	# the layer: the copies are sorted with everyone else, so some stand behind him and some in front
-	var layer: Node2D = w()._sorted
-	var mine := layer.get_children().find(me)
+	# the layer: the copies sit in the same y-sorted node as everyone else, so the ones further up the
+	# screen are drawn first (behind him) and the ones further down are drawn over him
+	check("the copies are in the same sorted layer as he is", ghosts.all(func(g: AnimatedSprite2D) -> bool: return g.get_parent() == me.get_parent() and (me.get_parent() as Node2D).y_sort_enabled))
 	var behind := 0
 	var front := 0
 	for g: AnimatedSprite2D in ghosts:
-		var at := layer.get_children().find(g)
-		if at >= 0 and at < mine:
+		if g.position.y < me.position.y - 1.0:
 			behind += 1
-		elif at > mine:
+		elif g.position.y > me.position.y + 1.0:
 			front += 1
 	check("copies both behind (%d) and in front (%d) of him" % [behind, front], behind > 0 and front > 0)
 	var home := me.tile
