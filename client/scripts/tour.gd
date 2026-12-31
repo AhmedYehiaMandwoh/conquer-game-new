@@ -962,9 +962,20 @@ func _party_join(win: Win) -> void:
 	await shot("j5_alone")
 	var leave := find_button(t().view, "Leave trial")
 	check("the trial can be left", leave != null)
-	if leave:
-		await click(middle(leave))
-	check("back in the city", await until(func() -> bool: return w().map.id == "twin_city", 20.0))
+	# One synthetic click can be lost at the runner's frame rate, so the button is
+	# pressed again until the city answers. The presses are reported either way, so a
+	# button that never answers reads as a stuck trial and not as a missed click.
+	var presses := 0
+	var give_up := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < give_up and w().map.id != "twin_city":
+		if is_instance_valid(t().view):
+			var button := find_button(t().view, "Leave trial")
+			if button != null:
+				await click(middle(button))
+				presses += 1
+		await wait(1.4)
+	print("LEAVE presses %d, map %s, trial %s" % [presses, w().map.id, str(t().state.get("state", ""))])
+	check("back in the city (%d presses)" % presses, w().map.id == "twin_city")
 	await wait(0.5)
 	await shot("j6_city")
 
