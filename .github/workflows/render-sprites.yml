@@ -3,7 +3,14 @@ name: render-sprites
 # character art and atlases. This renders one class on CPU runners and, by default,
 # only publishes the result as artifacts. `commit` defaults to false, so nothing on
 # main is touched unless someone asks for it; only then does the pack job write the
-# atlas into the tree, and it never runs when the file already exists on main.
+# atlas into the tree, and it refuses to replace a sprite that main already tracks.
+#
+# Two ways to start it, because a dispatch needs the Actions permission and a push
+# needs only Contents:
+#   * Actions > render-sprites > Run workflow, with a class (and an optional
+#     animation set or commit).
+#   * push a line to .github/render-request: "CLASS [ANIMS] [COMMIT]", for example
+#     "archer_m". Deleting the file does not start a render.
 # Slow by nature: the work is split into two matrix halves of four directions, and
 # the frame render is the long step (Cycles, 48 samples, every animation frame).
 on:
@@ -23,14 +30,47 @@ on:
         required: false
         default: false
         type: boolean
+  push:
+    branches: [main]
+    paths: [".github/render-request"]
 permissions:
   contents: write
 concurrency:
-  group: render-sprites-${{ inputs.class }}
+  group: render-sprites
   cancel-in-progress: false
 
 jobs:
+  request:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      class: ${{ steps.read.outputs.class }}
+      anims: ${{ steps.read.outputs.anims }}
+      commit: ${{ steps.read.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the request
+        id: read
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" = "push" ]; then
+            # .github/render-request: "CLASS [ANIMS] [COMMIT]", commit false unless written
+            set -- $(head -1 .github/render-request)
+            class=${1:?the request file needs a class on its first line}
+            anims=${2:-}
+            commit=${3:-false}
+          else
+            class="${{ inputs.class }}"
+            anims="${{ inputs.anims }}"
+            commit="${{ inputs.commit }}"
+          fi
+          echo "class=$class" >> "$GITHUB_OUTPUT"
+          echo "anims=$anims" >> "$GITHUB_OUTPUT"
+          echo "commit=${commit:-false}" >> "$GITHUB_OUTPUT"
+          echo "rendering $class ($anims), commit=${commit:-false}"
+
   frames:
+    needs: request
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -55,7 +95,7 @@ jobs:
       - name: Render directions ${{ matrix.dirs }}
         run: |
           docker run --rm -v mmorpg-assets:/assets -v "$PWD:/work" mmorpg-blender:5.3 \
-            sh /work/tools/characters/render_dirs.sh "${{ inputs.class }}" "${{ matrix.dirs }}" "${{ inputs.anims }}"
+            sh /work/tools/characters/render_dirs.sh "${{ needs.request.outputs.class }}" "${{ matrix.dirs }}" "${{ needs.request.outputs.anims }}"
       - uses: actions/upload-artifact@v4
         with:
           name: frames-${{ strategy.job-index }}
@@ -63,7 +103,7 @@ jobs:
           if-no-files-found: error
 
   pack:
-    needs: frames
+    needs: [request, frames]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -76,26 +116,26 @@ jobs:
       - name: Pack the atlas
         run: |
           python3 -m pip install --quiet pillow
-          python3 tools/characters/pack.py "${{ inputs.class }}"
+          python3 tools/characters/pack.py "${{ needs.request.outputs.class }}"
       - name: Publish the atlas as an artifact
         uses: actions/upload-artifact@v4
         with:
-          name: atlas-${{ inputs.class }}
+          name: atlas-${{ needs.request.outputs.class }}
           path: client/assets/characters
           if-no-files-found: error
       - name: Refuse to replace art that is already on main
-        if: inputs.commit
+        if: needs.request.outputs.commit == 'true'
         run: |
-          if git ls-files --error-unmatch "client/assets/characters/${{ inputs.class }}.webp" >/dev/null 2>&1; then
-            echo "client/assets/characters/${{ inputs.class }}.webp is already tracked on main; this fallback pipeline does not overwrite it." >&2
+          if git ls-files --error-unmatch "client/assets/characters/${{ needs.request.outputs.class }}.webp" >/dev/null 2>&1; then
+            echo "client/assets/characters/${{ needs.request.outputs.class }}.webp is already tracked on main; this fallback pipeline does not overwrite it." >&2
             exit 1
           fi
       - name: Commit the atlas
-        if: inputs.commit
+        if: needs.request.outputs.commit == 'true'
         run: |
           git config user.name "Twin Realms render"
           git config user.email "render@users.noreply.github.com"
           git add client/assets/characters
-          git diff --cached --quiet || git commit -m "Render ${{ inputs.class }} sprites on CPU"
+          git diff --cached --quiet || git commit -m "Render ${{ needs.request.outputs.class }} sprites on CPU"
           git pull --rebase
           git push
