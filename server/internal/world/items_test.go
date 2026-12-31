@@ -206,13 +206,19 @@ func TestGourdsRaiseTheNumbersAndEnd(t *testing.T) {
 	})
 }
 
+// The Fury Gourd takes all of its haste off the blow time and only half of it off a skill's
+// cooldown, so a class that lives on its cooldowns does not get twice the gourd the others get.
 func TestFuryGourdHurriesBlowsAndSkills(t *testing.T) {
 	t.Parallel()
 	z := testZone(t, nil)
 	p, out := hero(z, 1, "warrior", z.Map.Spawn)
 	grown(z, p, 6)
 	var plain time.Duration
-	z.do(func() { plain = p.interval })
+	var base float64
+	z.do(func() {
+		plain = p.interval
+		base = z.game.Content.Skills["iron_wall"].Cooldown
+	})
 	fury := carry(t, z, p, "gourd_fury", 1) // haste 0.2
 	z.Use(1, fury)
 	z.do(func() {
@@ -226,9 +232,23 @@ func TestFuryGourdHurriesBlowsAndSkills(t *testing.T) {
 	if !ok || cd.Skill != "iron_wall" {
 		t.Fatalf("no cooldown was sent: %+v", out.latest("cooldown"))
 	}
-	if want := int(z.game.Content.Skills["iron_wall"].Cooldown / 1.2 * 1000); math.Abs(float64(cd.MS-want)) > 2 {
-		t.Errorf("cooldown %d ms, want %d", cd.MS, want)
+	// half strength: 0.2 of haste shortens a 20 s cooldown by a tenth, not a fifth
+	if want := int(base / 1.1 * 1000); math.Abs(float64(cd.MS-want)) > 2 {
+		t.Errorf("cooldown %d ms, want %d: haste should count half on a cooldown", cd.MS, want)
 	}
+	z.do(func() {
+		blow := float64(plain) / float64(p.interval) // how much faster he strikes
+		cool := base * 1000 / float64(cd.MS)         // how much faster a skill returns
+		if blow <= cool {
+			t.Errorf("haste moves a blow x%.3f and a cooldown x%.3f: they must not move together", blow, cool)
+		}
+		if math.Abs(blow-1.2) > 0.01 || math.Abs(cool-1.1) > 0.01 {
+			t.Errorf("blow x%.3f, cooldown x%.3f, want x1.2 and x1.1", blow, cool)
+		}
+		if p.interval >= plain || cd.MS >= int(base*1000) {
+			t.Error("the gourd is no benefit at all")
+		}
+	})
 }
 
 func TestFoodAndGourdEndWithAFall(t *testing.T) {

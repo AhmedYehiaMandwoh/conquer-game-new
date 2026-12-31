@@ -11,6 +11,10 @@ import (
 const castPause = 450 * time.Millisecond // between two skills
 const strikeGap = 90 * time.Millisecond  // between two blows of one run
 
+// cooldownHaste is the share of haste a skill's cooldown feels. A blow takes all of it, a cooldown
+// half, so a gourd is worth drinking for any class without doubling what a cooldown-bound one gets.
+const cooldownHaste = 0.5
+
 type buff struct {
 	skill string // a buff skill, empty for an item's help
 	item  string // a food or a gourd, empty for a skill's help
@@ -261,9 +265,10 @@ func within(ax, ay, bx, by, half float64) bool {
 	return math.Acos(math.Max(-1, math.Min(1, c))) <= half
 }
 
-// spend pays for a skill and starts its cooldown, which haste shortens.
+// spend pays for a skill and starts its cooldown. Haste shortens it at half the rate it shortens a
+// blow, so the same gourd is not worth far more to a class that lives on its cooldowns.
 func (z *Zone) spend(p *Player, name string, s config.Skill, now time.Time) {
-	wait := time.Duration(s.Cooldown / (1 + p.haste(z.game)) * float64(time.Second))
+	wait := time.Duration(s.Cooldown / (1 + p.haste(z.game)*cooldownHaste) * float64(time.Second))
 	p.MP -= s.MP
 	p.ready[name], p.castAt = now.Add(wait), now.Add(castPause)
 	p.Out.Send("cooldown", protocol.Cooldown{Skill: name, MS: int(wait / time.Millisecond)})

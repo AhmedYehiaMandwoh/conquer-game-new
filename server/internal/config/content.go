@@ -29,7 +29,7 @@ type Item struct {
 	HealMP  int      `json:"heal_mp,omitempty"`
 	RegenHP float64  `json:"regen_hp,omitempty"`   // health a second while a food lasts, in a fight too
 	RegenMP float64  `json:"regen_mp,omitempty"`   // mana a second, likewise
-	Haste   float64  `json:"haste,omitempty"`      // attack and skill cooldowns divided by 1+haste
+	Haste   float64  `json:"haste,omitempty"`      // blows divided by 1+haste, cooldowns by 1+haste/2
 	Lasts   float64  `json:"duration_s,omitempty"` // seconds a food or a gourd keeps working
 }
 

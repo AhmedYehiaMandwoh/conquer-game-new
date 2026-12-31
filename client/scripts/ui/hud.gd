@@ -582,7 +582,7 @@ func describe_item(name: String, place := "") -> String:
 	if i.has("speed"):
 		out += "\n+%d%% Speed" % roundi(i.speed * 100)
 	if i.has("haste"):
-		out += "\n+%d%% Haste, blows and skills" % roundi(i.haste * 100)
+		out += "\n+%d%% Haste, half of it on skill cooldowns" % roundi(i.haste * 100)
 	if i.has("regen_hp"):
 		out += "\nMends %d health a second" % roundi(i.regen_hp)
 	if i.has("regen_mp"):
