@@ -228,6 +228,15 @@ func stance(data: Dictionary) -> void:
 ## The least a copy may stand from another copy, or from him, in tiles.
 const COPY_GAP := 1.5
 
+## The least room two of them must have on screen as well: 80 px across, or 150 px down. Tiles alone
+## are not enough, because a tile behind him lands on his back on screen.
+const SCREEN_X := 80.0
+const SCREEN_Y := 150.0
+
+## How far from the fight a copy looks for its place.
+const COPY_R_MIN := 2.0
+const COPY_R_MAX := 3.5
+
 ## Where a copy starts looking for its place: uneven angles and radii, so no two begin the same way.
 const COPY_ANGLES := [0.35, 2.15, 3.55, 4.75, 5.60, 1.35]
 
@@ -287,7 +296,7 @@ func _follow_copies(delta: float) -> void:
 				continue
 			# it keeps the place it has while that place is still a good one: no flip-flopping
 			var spot: Vector2 = g.get_meta("spot", Vector2(INF, INF))
-			if spot.x == INF or spot.distance_to(home) > 3.6 or not _copy_spot_free(spot, taken, a.tile):
+			if spot.x == INF or spot.distance_to(home) > 4.2 or not _copy_spot_free(spot, taken, a.tile):
 				spot = _next_spot(home, a.tile, taken, i, Iso.to_tile(g.position))
 				g.set_meta("spot", spot)
 			var want := Iso.to_screen(spot)
@@ -299,9 +308,7 @@ func _follow_copies(delta: float) -> void:
 				if fixed.is_equal_approx(at):
 					break
 				at = fixed
-			# the place itself always keeps every gap, so nothing can be left crowded
-			if not _copy_spot_free(at, taken, a.tile):
-				at = spot
+			# it is never snapped: it walks to its place, and the place itself keeps every gap
 			g.position = Iso.to_screen(at)
 			taken.append(spot)
 			var here := at
@@ -330,39 +337,79 @@ func _follow_copies(delta: float) -> void:
 		clear_copies(id)
 
 
-## The nearest place to where it stands that keeps the gap from him and from the copies placed.
+## The roomiest place on screen for this copy: 24 angles at 5 radii from 2.0 to 3.5 around the fight.
+## A place that keeps every gap wins; if none does, the least crowded one is taken rather than an
+## unchecked default, so two copies are never left stuck together.
 func _next_spot(home: Vector2, player: Vector2, taken: Array[Vector2], i: int, from: Vector2) -> Vector2:
-	var best := home + Vector2(cos(COPY_ANGLES[i % COPY_ANGLES.size()]), sin(COPY_ANGLES[i % COPY_ANGLES.size()])) * 2.05
-	var best_far := INF
+	var best := home + Vector2(cos(COPY_ANGLES[i % COPY_ANGLES.size()]), sin(COPY_ANGLES[i % COPY_ANGLES.size()])) * COPY_R_MAX
+	var best_room := -1.0
+	var best_free := best
+	var best_free_room := -1.0
 	for step in 24:
-		var a: float = atan2(from.y - home.y, from.x - home.x) + float(step) * 0.41
-		var r := 2.05 + 0.18 * float(step % 4)
-		var spot := home + Vector2(cos(a), sin(a)) * r
-		if not _copy_spot_free(spot, taken, player):
-			continue
-		var far := spot.distance_to(from)
-		if far < best_far:
-			best = spot
-			best_far = far
-		if step > 6 and best_far < 1.2:
-			break
+		var a: float = TAU * float(step) / 24.0
+		for k in 5:
+			var r := COPY_R_MIN + (COPY_R_MAX - COPY_R_MIN) * float(k) / 4.0
+			var spot := home + Vector2(cos(a), sin(a)) * r
+			var room := _screen_room(spot, taken, player)
+			if room > best_room + 0.001 or (absf(room - best_room) <= 0.001 and spot.distance_to(from) < best.distance_to(from)):
+				best_room = room
+				best = spot
+			if room >= 1.0 and spot.distance_to(player) >= COPY_GAP and _tiles_clear(spot, taken):
+				if room > best_free_room:
+					best_free_room = room
+					best_free = spot
+	if best_free_room >= 0.0:
+		return best_free
 	return best
 
 
-## Pushed out of him and out of the copies already placed, keeping the way it was heading.
+## Whether a place keeps the tile gap from the copies already placed.
+func _tiles_clear(spot: Vector2, taken: Array[Vector2]) -> bool:
+	for t: Vector2 in taken:
+		if spot.distance_to(t) < COPY_GAP:
+			return false
+	return true
+
+
+## The tightest room a place has on screen from him and the copies placed: 1.0 is exactly clear.
+func _screen_room(spot: Vector2, taken: Array[Vector2], player: Vector2) -> float:
+	var here := Iso.to_screen(spot)
+	var room := maxf(absf(here.x - Iso.to_screen(player).x) / SCREEN_X, absf(here.y - Iso.to_screen(player).y) / SCREEN_Y)
+	for t: Vector2 in taken:
+		var there := Iso.to_screen(t)
+		room = minf(room, maxf(absf(here.x - there.x) / SCREEN_X, absf(here.y - there.y) / SCREEN_Y))
+	return room
+
+
+## Pushed out of him and out of the copies already placed, in tiles and on screen, keeping its heading.
 func _clear_of(at: Vector2, player: Vector2, taken: Array[Vector2], i: int) -> Vector2:
-	var out := at
-	if out.distance_to(player) < COPY_GAP:
-		var d := out - player
-		if d.length() < 0.001:
-			d = Vector2.RIGHT.rotated(float(i) * 1.7)
-		out = player + d.normalized() * COPY_GAP
+	var out := _push_clear(at, player, float(i) * 1.7)
 	for p: Vector2 in taken:
-		if out.distance_to(p) < COPY_GAP:
-			var d := out - p
-			if d.length() < 0.001:
-				d = Vector2.RIGHT.rotated(float(i) * 2.3)
-			out = p + d.normalized() * COPY_GAP
+		out = _push_clear(out, p, float(i) * 2.3)
+	return out
+
+
+## One place moved out of one other until both the tile gap and the screen room hold.
+func _push_clear(at: Vector2, other: Vector2, turn: float) -> Vector2:
+	var out := at
+	if out.distance_to(other) < COPY_GAP:
+		var d := out - other
+		if d.length() < 0.001:
+			d = Vector2.RIGHT.rotated(turn)
+		out = other + d.normalized() * COPY_GAP
+	if not screen_clear(out, other):
+		var sa := Iso.to_screen(out)
+		var sb := Iso.to_screen(other)
+		var dx := sa.x - sb.x
+		var dy := sa.y - sb.y
+		var need_x := SCREEN_X - absf(dx)
+		var need_y := SCREEN_Y - absf(dy)
+		# across the screen is the cheaper way out of the two
+		if need_x <= 2.0 * need_y:
+			sa.x += need_x if dx >= 0.0 else -need_x
+		else:
+			sa.y += need_y if dy >= 0.0 else -need_y
+		out = Iso.to_tile(sa)
 	return out
 
 
@@ -386,12 +433,24 @@ func _copy_spots(home: Vector2, player: Vector2, n: int) -> Array[Vector2]:
 
 ## Whether a spot keeps its distance from the copies already placed and from him.
 func _copy_spot_free(spot: Vector2, taken: Array[Vector2], player: Vector2) -> bool:
-	if spot.distance_to(player) < COPY_GAP:
+	if not _room_free(spot, player):
 		return false
 	for t in taken:
-		if spot.distance_to(t) < COPY_GAP:
+		if not _room_free(spot, t):
 			return false
 	return true
+
+
+## Whether one place keeps both gaps from one other: 1.5 tiles, and room on screen.
+func _room_free(spot: Vector2, other: Vector2) -> bool:
+	return spot.distance_to(other) >= COPY_GAP and screen_clear(spot, other)
+
+
+## Two places are clear on screen when they are 80 px apart across, or 150 px apart down.
+static func screen_clear(a: Vector2, b: Vector2) -> bool:
+	var sa := Iso.to_screen(a)
+	var sb := Iso.to_screen(b)
+	return absf(sa.x - sb.x) >= SCREEN_X or absf(sa.y - sb.y) >= SCREEN_Y
 
 
 ## Where the copies gather: the beast he is fighting, or him when there is none.

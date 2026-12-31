@@ -833,16 +833,34 @@ func _copies() -> void:
 	# the layer: the copies sit in the same y-sorted node as everyone else, so the ones further up the
 	# screen are drawn first (behind him) and the ones further down are drawn over him
 	check("the copies are in the same sorted layer as he is", ghosts.all(func(g: AnimatedSprite2D) -> bool: return g.get_parent() == me.get_parent() and (me.get_parent() as Node2D).y_sort_enabled))
+	# they gather around the beast, not around him, so behind and in front is measured from the beast
+	var middle: float = dummy.position.y if is_instance_valid(dummy) else me.position.y
 	var behind := 0
 	var front := 0
 	for g: AnimatedSprite2D in ghosts:
-		if g.position.y < me.position.y - 1.0:
+		if g.position.y < middle - 1.0:
 			behind += 1
-		elif g.position.y > me.position.y + 1.0:
+		elif g.position.y > middle + 1.0:
 			front += 1
-	check("copies both behind (%d) and in front (%d) of him" % [behind, front], behind > 0 and front > 0)
+	check("copies both behind (%d) and in front (%d) of the beast" % [behind, front], behind > 0 and front > 0)
+	# let them settle into their places before anything is measured
+	var settled := false
+	var last: Array[Vector2] = []
+	for _round in 60:
+		await wait(0.1)
+		var now: Array[Vector2] = []
+		for g: AnimatedSprite2D in ghosts:
+			now.append(Iso.to_tile(g.position))
+		settled = now.size() == last.size()
+		for i in now.size():
+			if settled and now[i].distance_to(last[i]) > 0.02:
+				settled = false
+		last = now
+		if settled:
+			break
+	check("the copies settle into their places", settled)
 	# the spacing: no two copies crowd each other, and none crowds him
-	var spots: Array[Vector2] = []
+	var spots: Array[Vector2] = last
 	for g: AnimatedSprite2D in ghosts:
 		spots.append(Iso.to_tile(g.position))
 	var least := 99.0
@@ -855,6 +873,27 @@ func _copies() -> void:
 	print("SPACING copies %d, closest pair %.2f tiles, closest to him %.2f tiles" % [spots.size(), least, nearest])
 	check("no two copies are within 1.5 tiles (closest pair %.2f)" % least, least >= 1.5)
 	check("no copy is within 1.5 tiles of him (closest %.2f)" % nearest, nearest >= 1.5)
+	# tiles are not enough: a tile behind him still lands on his back, so the room is measured on screen
+	# too, for every pair of them and for him, as 80 px apart across or 150 px apart down
+	var tight := 99.0
+	var tight_dx := 0.0
+	var tight_dy := 0.0
+	var tight_pair := ""
+	for i in spots.size():
+		for j in range(i + 1, spots.size() + 1):
+			var other := me.tile if j == spots.size() else spots[j]
+			var sa := Iso.to_screen(spots[i])
+			var sb := Iso.to_screen(other)
+			var dx := absf(sa.x - sb.x)
+			var dy := absf(sa.y - sb.y)
+			var room := maxf(dx / 80.0, dy / 150.0)
+			if room < tight:
+				tight = room
+				tight_dx = dx
+				tight_dy = dy
+				tight_pair = "copy %d to %s" % [i, "him" if j == spots.size() else "copy %d" % j]
+	print("SCREEN closest pair is %s, %.0f px across, %.0f px down (80 across or 150 down is clear)" % [tight_pair, tight_dx, tight_dy])
+	check("no two of them crowd on screen (%s: %.0f px across, %.0f px down)" % [tight_pair, tight_dx, tight_dy], tight >= 1.0)
 	var home := me.tile
 	await travel(home + Vector2(0.2, 2.2), 10.0)
 	await wait(0.4)

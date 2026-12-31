@@ -246,7 +246,11 @@ func (r *Run) fight(all []world.Fighter, now time.Time) {
 // summon brings foes in at a distance from everyone.
 func (r *Run) summon(name string, n int, all []world.Fighter, now time.Time) {
 	c := r.cfg.Foes[name]
-	kind := r.cfg.scaled(name, len(r.party), r.level(), r.tough())
+	var stage State
+	if r.stage < len(r.cfg.Stages) {
+		stage = r.cfg.Stages[r.stage].ID
+	}
+	kind := r.cfg.scaledFor(name, len(r.party), r.level(), r.tough(), stage)
 	for range n {
 		at := world.Vec{X: 20, Y: 14}
 		if !c.Boss {

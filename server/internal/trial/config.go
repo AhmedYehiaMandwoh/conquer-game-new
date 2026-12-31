@@ -61,6 +61,14 @@ type Scaling struct {
 	PartyAttack  float64            `json:"party_attack"`
 	PartyBoss    float64            `json:"party_boss"` // instead of party_hp, for a boss that faces everyone alone
 	ClassHP      map[string]float64 `json:"class_hp"`   // evens out how fast classes fight; 1 when missing
+	StageHP      map[string]StageHP `json:"stage_hp"`   // more health for a stage at high levels
+}
+
+// StageHP gives a stage's foes more health once the party is past a level, so a levelled party clears
+// it in the middle of its time band instead of on the floor of it.
+type StageHP struct {
+	From int     `json:"from_level"` // the level where it starts; nothing changes at or below it
+	Per  float64 `json:"per_level"`  // added to the health for every level above it
 }
 
 type Reward struct {
@@ -181,6 +189,20 @@ func (c *Config) validate(game *config.Game) error {
 
 // scaled returns a foe adjusted to a party of n players with this average level.
 func (c *Config) scaled(name string, n int, level, tough float64) config.Monster {
+	return c.scaledFor(name, n, level, tough, "")
+}
+
+// stageHealth is the extra health a stage's foes get at this level: 1 when the stage has none.
+func (c *Config) stageHealth(stage State, level float64) float64 {
+	e, ok := c.Scaling.StageHP[string(stage)]
+	if !ok || e.Per <= 0 || level <= float64(e.From) {
+		return 1
+	}
+	return 1 + e.Per*(level-float64(e.From))
+}
+
+// scaledFor is scaled for the foes of one stage.
+func (c *Config) scaledFor(name string, n int, level, tough float64, stage State) config.Monster {
 	f, s := c.Foes[name], c.Scaling
 	up, more := level-1, float64(n-1)
 	m := f.Monster
@@ -189,7 +211,7 @@ func (c *Config) scaled(name string, n int, level, tough float64) config.Monster
 		crowd = s.PartyBoss
 	}
 	m.Level = max(1, int(level+.5))
-	m.HP = int(float64(f.HP) * (1 + s.LevelHP*up) * (1 + crowd*more) * tough)
+	m.HP = int(float64(f.HP) * (1 + s.LevelHP*up) * (1 + crowd*more) * tough * c.stageHealth(stage, level))
 	m.Attack *= (1 + s.LevelAttack*up) * (1 + s.PartyAttack*more)
 	m.Defense *= 1 + s.LevelDefense*up
 	m.Sight, m.Leash, m.Respawn = 1000, 1e9, 1e9

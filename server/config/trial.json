@@ -24,6 +24,16 @@
    "mage": 1.05,
    "archer": 1.12,
    "assassin": 1.4
+  },
+  "stage_hp": {
+   "wave1": {
+    "from_level": 12,
+    "per_level": 0.03
+   },
+   "wave2": {
+    "from_level": 12,
+    "per_level": 0.025
+   }
   }
  },
  "stages": [
