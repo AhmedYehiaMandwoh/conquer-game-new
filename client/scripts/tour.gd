@@ -807,6 +807,18 @@ func anim_now(a: Actor) -> String:
 	return "%s:%d" % [a._sprite.animation, a._sprite.frame]
 
 
+## The nearest monster well outside this player's reach, for the held-button rule.
+func _away() -> Actor:
+	var me := w().me()
+	var out: Actor = null
+	for a: Actor in w().actors.values():
+		if not a.is_monster() or not a.is_alive() or a.has_meta("dead"):
+			continue
+		if a.tile.distance_to(me.tile) > me.reach + 1.0 and (out == null or a.tile.distance_to(me.tile) < out.tile.distance_to(me.tile)):
+			out = a
+	return out
+
+
 func _blows() -> void:
 	check("a dummy stands nearby", await until(func() -> bool: return _mark() != null, 12.0))
 	var d := _mark()
@@ -815,6 +827,13 @@ func _blows() -> void:
 	await click_world(d.position + Vector2(0, -40))
 	var a := w().me()
 	check("starts to fight", await until(func() -> bool: return a._act == "attack", 12.0))
+	# a held button keeps the fight on a foe already in reach and never picks up a distant one
+	var held := w().next_foe(null)
+	check("a held button fights only what is in reach", held == null or held.tile.distance_to(a.tile) <= a.reach)
+	var away := _away()
+	if away:
+		var picked := w().next_foe(away)
+		check("a held button never runs off to a distant foe", picked != away and (picked == null or picked.tile.distance_to(a.tile) <= a.reach))
 	var seen := {}
 	var gap := 0.0
 	var longest := 0.0
