@@ -947,7 +947,7 @@
    "cooldown_s": 2.5,
    "fx": "bolt",
    "text": "A heavy bolt of spirit light.",
-   "power": 2.4,
+   "power": 2.88,
    "range": 8,
    "strikes": 1
   },
@@ -960,7 +960,7 @@
    "cooldown_s": 6,
    "fx": "fire",
    "text": "Fire erupts around the target.",
-   "power": 2.1,
+   "power": 1.47,
    "radius": 3,
    "range": 8,
    "strikes": 2
@@ -974,7 +974,7 @@
    "cooldown_s": 9,
    "fx": "frost",
    "text": "Ice bursts outward around you.",
-   "power": 2.3,
+   "power": 1.61,
    "radius": 3.4,
    "strikes": 2
   },
@@ -1010,7 +1010,7 @@
    "cooldown_s": 16,
    "fx": "star",
    "text": "Stars fall on a wide area.",
-   "power": 4.2,
+   "power": 2.94,
    "radius": 4,
    "range": 8,
    "strikes": 5
@@ -1024,7 +1024,7 @@
    "cooldown_s": 3,
    "fx": "arrow",
    "text": "One arrow, straight through.",
-   "power": 2.4,
+   "power": 5.04,
    "range": 9,
    "strikes": 1
   },
@@ -1037,7 +1037,7 @@
    "cooldown_s": 7,
    "fx": "rain",
    "text": "Arrows fall around the target.",
-   "power": 2.0,
+   "power": 2.2,
    "radius": 3,
    "range": 8.5,
    "strikes": 5
@@ -1051,7 +1051,7 @@
    "cooldown_s": 6,
    "fx": "fire",
    "text": "The arrow bursts into flame.",
-   "power": 2.3,
+   "power": 2.53,
    "radius": 2,
    "range": 9,
    "strikes": 1
@@ -1089,7 +1089,7 @@
    "cooldown_s": 14,
    "fx": "rain",
    "text": "A storm of arrows.",
-   "power": 3.8,
+   "power": 4.18,
    "radius": 3.6,
    "range": 9,
    "strikes": 6
@@ -1103,7 +1103,7 @@
    "cooldown_s": 2.5,
    "fx": "slash",
    "text": "Both blades at once.",
-   "power": 2.4,
+   "power": 1.32,
    "strikes": 2
   },
   "shadow_step": {
@@ -1166,7 +1166,7 @@
    "cooldown_s": 14,
    "fx": "slash",
    "text": "One terrible cut.",
-   "power": 5.0,
+   "power": 2.75,
    "strikes": 1
   },
   "staff_jab": {

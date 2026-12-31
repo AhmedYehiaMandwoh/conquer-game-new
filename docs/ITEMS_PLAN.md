@@ -119,19 +119,26 @@ gear comes from this file, and the gourd is `--haste=0.2`, which divides `attack
 - `actor.gd` gives them `z_index = -1`, which most likely draws them under the ground; the ring there also stops at four.
 - `heaven_pillar` brings 6 copies at 0.2.
 
-**The other classes were raised by this plan without being measured against each other.** As they now stand
-(`balance.py`, level 12, 60 s, shop gear), as a percentage of the warrior:
+**The other classes were raised by this plan without being measured against each other.** Brought into the band
+against the warrior as it now stands (`balance.py`, level 12, 60 s), as a percentage of the warrior:
 
-| class | one target | three targets |
+| class | shop gear, one / three | second gear set, one / three |
 |---|---|---|
-| warrior | 100% | 100% |
-| archer | 95% | 94% |
-| mage | 116% | 150% |
-| assassin | 139% | 118% |
-| monkey_king | 122% | 153% |
+| warrior | 100% / 100% | 100% / 100% |
+| archer | 119% / 110% | 124% / 114% |
+| mage | 108% / 121% | 114% / 122% |
+| assassin | 124% / 108% | 124% / 110% |
+| monkey_king | 122% / 153% | 119% / 148% |
 
-Outside the 105-125% band: the archer too low, the assassin too high on one target, and the mage reaches 134% on one
-and 175% on three with the second gear set and the gourd.
+What moved: the archer's skills up to 2.1x (its damage was mostly the plain shot, so doubling the skills only added a
+fifth), the assassin's single-target skills down to 0.55x with its area untouched (`execution` 5.0 -> 2.75,
+`twin_fang` 2.4 -> 1.32), and the mage's single-target skills to 1.2x with its area to 0.7x (`star_fall` 4.2 -> 2.94,
+`spirit_bolt` 2.4 -> 2.88).
+
+The Fury Gourd rows are not in this table: with haste at full strength on cooldowns the cooldown-bound classes run
+over the band, and the fix belongs in the item, not in each class. Haste is being changed to divide the attack
+interval fully and apply to skill cooldowns at half strength, for every class; these numbers want re-measuring once
+it lands.
 
 ## The jump
 
