@@ -1019,9 +1019,18 @@ func _party_warden() -> void:
 	await wait(0.3)
 	check("walk to the portal", await travel(Vector2(41.8, 31.6), 60.0))
 	await wait(0.8)
-	var keeper := npc("trial")
-	await click_world(keeper.position + Vector2(0, -80))
-	check("the warden opens the board", await until(func() -> bool: return t().board.visible, 15.0))
+	# One world click can be lost at the runner's frame rate, so the warden is asked
+	# again until the board answers. The presses are reported either way, so a warden
+	# who never answers reads as a broken board and not as a missed click.
+	var presses := 0
+	var give_up := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < give_up and not (t().board != null and t().board.visible):
+		var keeper := npc("trial")
+		if keeper != null:
+			await click_world(keeper.position + Vector2(0, -80))
+			presses += 1
+		await wait(1.2)
+	check("the warden opens the board (%d presses)" % presses, t().board != null and t().board.visible)
 	await wait(0.6)
 
 
