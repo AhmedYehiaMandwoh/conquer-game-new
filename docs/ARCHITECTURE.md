@@ -19,6 +19,9 @@ One Go process (authentication + world), one PostgreSQL, one Godot client. No mi
 - **Movement**: the client sends only a destination. The server finds the route, sets the speed, and broadcasts the path. Clients replay it, so a modified client cannot speed up or teleport.
 - **Zones**: each map is one goroutine that owns its players, so there are no locks in game logic. Broadcasts currently reach the whole map; interest areas are needed before large crowds.
 - **Maps are data**: the server sends the map file on entry. A map that reuses existing tiles and objects needs no client rebuild. Object footprints for collision live in `shared/data/objects.json`.
+- **Parties are live only**: a party is a group of players who are online together, so it lives in memory
+  and in no table. It is held by character, which is why it crosses maps and the trial untouched, and it
+  drops a member when their session ends.
 - **One session per account**: a new sign-in waits for the old session to save and leave.
 - **Passwords**: Argon2id. Session tokens are random and stored only as hashes.
 - **Art**: real 3D models (MakeHuman bodies, coded armour and buildings) are rendered in Blender to 8-direction sprites and painted ground, like classic isometric MMORPGs. The game stays 2D and light, while light, shadow and proportions are real. Renders land in `builds/`, packed atlases in `client/assets/`.

@@ -1,4 +1,4 @@
-# Wire protocol, version 5
+# Wire protocol, version 6
 
 WebSocket text frames at `/ws`, each `{"t": type, "d": payload}`. Go types: `server/internal/protocol`.
 Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per second.
@@ -23,8 +23,9 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `discard` | `slot` | the item falls to the ground |
 | `buy`, `sell` | `npc`, `item` or `slot`, `n` | `traded`, `bag` |
 | `quest_accept`, `quest_finish` | `id`, next to the quest giver | `quests` |
-| `chat` | `channel`: `world` or `guild`, `text` | `chat` |
+| `chat` | `channel`: `world`, `guild` or `party`, `text` | `chat` |
 | `guild` | `action`: `info`, `create`, `invite`, `accept`, `decline`, `leave` or `kick`, and `name` | `guild_info` |
+| `party` | `action`: `info`, `create`, `invite`, `accept`, `decline`, `leave`, `kick` or `promote`, and `name` of the player invited, kicked or promoted | `party`, or `party_invite` on the player invited |
 | `trial` | `action`: `board`, `solo`, `create`, `join` (with the group `id`), `leave`, `start`, `retry` or `home` | `trial_board`, or `world_enter` of the arena or the city |
 | `temper` | `npc`: a smith | `tempered`, `bag`, `stats` |
 | `spend` | `attribute`: `strength`, `agility`, `vitality` or `spirit` | `stats` |
@@ -59,8 +60,10 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `trial_blow`, `trial_calm`, `trial_roar` | the mark landed (`id`, `by`, `hits[]`); it was cancelled; the boss entered its second phase |
 | `trial_over` | the result: `won`, `solo`, `text`, `seconds`, `falls`, `flawless`, `gold`, `xp`, `items`, `mentor` |
 | `quests`, `quest_done` | `active` (kills per quest), `done[]` |
-| `chat` | `channel` (`world`, `guild`, `system`), `from`, `text` |
+| `chat` | `channel` (`world`, `guild`, `party`, `system`), `from`, `text` |
 | `guild_info`, `guild_invite` | the member list; `guild`, `from` |
+| `party` | `id`, `max` (players a party takes), `leader` (the receiver leads it), `members[]` (`id`, `name`, `level`, `leader`); no members when the player is in no party |
+| `party_invite` | `party` id, `from` |
 | `die` | `id` |
 | `health` | `id`, `hp`, `max_hp`, `level` |
 | `level_up` | same as `health` |
@@ -72,3 +75,12 @@ Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per se
 | `error` | `code`, `message` (safe to show to players) |
 
 Bump `Version` in `protocol.go` and `VERSION` in `client/scripts/net.gd` together for incompatible changes.
+
+## Parties
+
+A party is a live group of up to `party.max` players (`server/config/game.json`), one of them its leader.
+Only the leader invites, kicks, promotes and starts the trial for the whole party.
+A party is kept in memory, not in PostgreSQL: it starts when a player creates one and ends when the
+last member leaves, so no part of it outlives the sessions in it. Leaving the world leaves the party,
+which is how a member who disconnects drops out of it, and a party crosses maps and the trial's
+entrance and exit untouched because it is held by character, not by zone.
