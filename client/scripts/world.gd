@@ -157,6 +157,7 @@ const COPIES := [Vector2(1.1, 0.2), Vector2(-0.4, 1.1), Vector2(-1.1, -0.2), Vec
 ## actor, so the ground never covers them and they pass in front of and behind people like anyone else.
 func clones(data: Dictionary) -> void:
 	var id := int(data.id)
+	print("CLONES frame id %d n %s ms %s" % [id, str(data.get("n")), str(data.get("ms"))])
 	clear_copies(id)
 	var a: Actor = actors.get(id)
 	if not is_instance_valid(a) or int(data.n) <= 0:
