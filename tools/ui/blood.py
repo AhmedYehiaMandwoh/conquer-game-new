@@ -7,7 +7,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 OUT = Path(__file__).resolve().parents[2] / "client/assets/world"
-W, H, S = 240, 120, 4
+W, H, S = 480, 240, 2
 
 
 def pool(seed):

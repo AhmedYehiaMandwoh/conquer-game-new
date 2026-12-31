@@ -32,7 +32,7 @@ The numbers stay as they are, so the balance and the trial's timing do not move.
 
 ## 2. Blood where something falls
 
-`client/assets/world/blood_1.png` to `blood_4.png`, 240 x 120, already in the camera's perspective: do not squash them.
+`client/assets/world/blood_1.png` to `blood_4.png`, 480 x 240, already in the camera's perspective: do not squash them.
 
 - Only for creatures that bleed: not for `training_dummy`.
 - It appears under the body when the `death` animation is about 60% through, growing from 55% to full size in 0.5 s.
