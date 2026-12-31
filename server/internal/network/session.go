@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strconv"
 	"sync"
 	"time"
 
@@ -138,7 +139,8 @@ func (s *session) handle(m protocol.Envelope) {
 			return
 		}
 		if m.Type != "hello" || h.Version != protocol.Version {
-			s.fail("version", "Please update your game client.")
+			// name the version, so an old server and an old client can be told apart
+			s.fail("version", "Server and client do not match: this server speaks protocol "+strconv.Itoa(protocol.Version)+". Update the game client.")
 			return
 		}
 		s.greeted = true

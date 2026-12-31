@@ -131,12 +131,21 @@ func (h *Hall) Handle(g Guest, q protocol.TrialRequest) {
 		h.quit(id)
 		h.mu.Lock()
 		o := h.groups[q.ID]
-		if ok := o != nil && len(o.guests) < h.cfg.Party; ok {
-			o.guests = append(o.guests, g)
-		} else {
-			defer say(g, "That group has already left.")
+		full := false
+		if o != nil {
+			if len(o.guests) < h.cfg.Party {
+				o.guests = append(o.guests, g)
+			} else {
+				full = true
+			}
 		}
 		h.mu.Unlock()
+		switch {
+		case o == nil:
+			say(g, "That group has already left.")
+		case full:
+			say(g, "That group is full.")
+		}
 	case "start":
 		h.mu.Lock()
 		o := h.groupOf(id)

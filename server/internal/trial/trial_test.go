@@ -783,3 +783,38 @@ func TestScalingAndPrizes(t *testing.T) {
 		t.Error("accepted a broken foe")
 	}
 }
+
+// A party that lost tries again together, and a companion can still leave the new instance.
+func TestRetryTogetherAndLeave(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := open(t, nil)
+		defer p.stop()
+		a, b := p.arrive(t, 1, "warrior", 1), p.arrive(t, 2, "mage", 1)
+		a.idle, b.idle = true, true // they lose, without playing
+		ask(p, a, "create", "")
+		ask(p, b, "join", a.board.Mine)
+		ask(p, a, "start", "")
+		until(t, "wave 1", time.Minute, func() bool { return a.in(Wave1)() && b.in(Wave1)() })
+		first, _ := a.reading()
+		until(t, "defeat", 6*time.Minute, func() bool { return a.in(Failed)() && b.in(Failed)() })
+		until(t, "the way home", 30*time.Second, func() bool { return a.at() == p.city && b.at() == p.city })
+		ask(p, a, "retry", "")
+		ask(p, b, "retry", "")
+		if a.board.Mine == "" || a.board.Mine != b.board.Mine {
+			t.Fatalf("the companions did not meet again: %q and %q", a.board.Mine, b.board.Mine)
+		}
+		ask(p, a, "start", "")
+		until(t, "a second run", time.Minute, func() bool { return a.in(Wave1)() && b.in(Wave1)() })
+		if second, _ := a.reading(); second.Run == first.Run {
+			t.Fatalf("the retry reused the instance %s", first.Run)
+		}
+		ask(p, b, "home", "") // the Leave trial button
+		if b.at() != p.city {
+			t.Error("a companion cannot leave the retried trial")
+		}
+		ask(p, a, "home", "")
+		if a.at() != p.city {
+			t.Error("the leader cannot leave the retried trial")
+		}
+	})
+}

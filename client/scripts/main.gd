@@ -6,6 +6,7 @@ const RETRY := 2.0
 var _token := ""
 var _character := 0  ## re-entered automatically after a connection loss
 var _final_notice := ""  ## set when the server closed us on purpose
+var _stopped := false  ## the server refused this client for good: stop reconnecting
 var _world: World
 var _hud: Hud
 var _session: Session
@@ -83,6 +84,8 @@ func _on_ready_to_auth() -> void:
 
 
 func _on_lost() -> void:
+	if _stopped:
+		return
 	if _final_notice != "":
 		_show_login(_final_notice)
 		_final_notice = ""
@@ -224,10 +227,16 @@ func _on_error(e: Dictionary) -> void:
 	if e.code == "session_expired":
 		_show_login(e.message)
 	elif e.code == "version":
-		_final_notice = e.message
+		# an older server: retrying cannot help, so say why and stay
+		_stopped = true
+		_final_notice = ""
+		Net.close()
+		_show_login(e.message)
 	elif _login:
 		_login.show_status(e.message)
 	elif _characters:
 		_characters.show_status(e.message)
+	elif _hud:
+		_hud.say("system", e.message)  # a refused action in the world must not pass unseen
 	else:
 		push_warning("Server: %s" % e.message)

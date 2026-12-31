@@ -1,4 +1,4 @@
-# Wire protocol, version 4
+# Wire protocol, version 5
 
 WebSocket text frames at `/ws`, each `{"t": type, "d": payload}`. Go types: `server/internal/protocol`.
 Positions are in tiles (floats). Client frames are limited to 4 KB and 20 per second.
