@@ -689,6 +689,7 @@ func _monkey() -> void:
 		check("the damage lands on the hit frame (saw %d, the manifest says %d)" % [run.frame, want], absi(run.frame - want) <= 1)
 	else:
 		check("the blow is drawn as the slam", false)
+	check("the blow is told within a blink of landing (%.2fs late)" % run.late, run.late <= 0.5)
 	var warm := float(s().skill("pillar_slam").get("warmup_s", 0.0))
 	check("the wind-up lasts the server's %.2fs (took %.2fs)" % [warm, run.took], warm <= 0.0 or absf(run.took - warm) < 0.35)
 	# Second cast: the three pictures, taken where they belong.
@@ -700,7 +701,7 @@ func _monkey() -> void:
 
 ## One slam, watched frame by frame. With pictures on, it stops for each of them.
 func _monkey_slam(me: Actor, dummy: Actor, pictures: bool) -> Dictionary:
-	var run := {"planted": false, "windup": false, "struck": "", "landed": "", "frame": -1, "took": 0.0, "shots": 0}
+	var run := {"planted": false, "windup": false, "struck": "", "landed": "", "frame": -1, "took": 0.0, "late": 0.0, "shots": 0}
 	w().target_id = int(dummy.info.id)
 	await until(func() -> bool: return not String(me._sprite.animation).begins_with("attack"), 4.0)
 	w().request_move(me.tile)  # an ordinary blow must not land in the middle of this
@@ -715,23 +716,54 @@ func _monkey_slam(me: Actor, dummy: Actor, pictures: bool) -> Dictionary:
 		await shot("m1_windup")
 		run.shots += 1
 	var began := Time.get_ticks_msec()
+	var started := -1
+	var seen: Array = []  # every drawn frame of the slam, [ms since it began, animation, frame]
 	for i in 900:
 		await get_tree().process_frame
 		var now := String(me._sprite.animation)
-		if run.struck == "" and now.begins_with("slam") and not now.begins_with("slam_windup"):
-			run.struck = now
-			if pictures:
-				await shot("m2_strike")
-				run.shots += 1
+		var ms := Time.get_ticks_msec()
+		if now.begins_with("slam") and not now.begins_with("slam_windup"):
+			if started < 0:
+				started = ms
+			seen.append([ms - started, now, me._sprite.frame])
+			if run.struck == "":
+				run.struck = now
+				if pictures:
+					await shot("m2_strike")
+					run.shots += 1
 		if float(dummy.info.hp) < before:
-			run.landed = now
-			run.frame = me._sprite.frame
-			run.took = float(Time.get_ticks_msec() - began) / 1000.0
+			# The client is told the blow is coming and plays the slam so that its hit frame
+			# falls on the server's damage moment. The damage packet itself can arrive after
+			# the slam has gone back to idle at this frame rate, so the frame the blow is
+			# drawn on is read from the frames it played, at the instant it connects.
+			var at := _slam_hit_ms(me)
+			var best: Array = []
+			for one: Array in seen:
+				if best.is_empty() or absi(int(one[0]) - at) < absi(int(best[0]) - at):
+					best = one
+			if best.is_empty():
+				run.landed = now
+				run.frame = me._sprite.frame
+				run.took = float(ms - began) / 1000.0
+			else:
+				run.landed = String(best[1])
+				run.frame = int(best[2])
+				run.late = float(ms - (started + at)) / 1000.0
+				run.took = float(started + at - began) / 1000.0
 			if pictures:
 				await shot("m3_damage")
 				run.shots += 1
 			break
 	return run
+
+
+## How far into the slam the manifest puts the hit frame, in milliseconds.
+func _slam_hit_ms(me: Actor) -> int:
+	var sf: SpriteFrames = me._sprite.sprite_frames
+	if sf == null or not sf.has_animation("slam_0"):
+		return 0
+	var drop := sf.get_frame_count("slam_0") / sf.get_animation_speed("slam_0")
+	return int(round(Sprites.hit(me.model(), "slam") * drop * 1000.0))
 
 
 func _copies() -> void:
