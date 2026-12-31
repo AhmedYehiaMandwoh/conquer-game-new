@@ -7,7 +7,10 @@ import "encoding/json"
 // Version changes whenever client and server stop being compatible.
 // 5: the Co-Solo Trial (trial*, temper) joined the protocol after 0.3.0, so a
 // 0.3.0 server must refuse a 0.4.0 client instead of ignoring its trial frames.
-const Version = 5
+// 6: parties joined it (party, party_invite, the party chat channel), so a
+// server without them must refuse the client instead of dropping its party
+// frames and its party chat in silence.
+const Version = 6
 
 // Envelope wraps every message: "t" names the type, "d" holds its payload.
 type Envelope struct {
@@ -94,6 +97,12 @@ type (
 	GuildRequest struct {
 		Action string `json:"action"`
 		Name   string `json:"name"`
+	}
+	// PartyRequest drives a party: info, create, invite, accept, decline,
+	// leave, kick (the leader only) and promote (the leader only).
+	PartyRequest struct {
+		Action string `json:"action"`
+		Name   string `json:"name"` // the player invited, kicked or promoted
 	}
 )
 
@@ -239,6 +248,24 @@ type (
 		Name    string        `json:"name"` // empty when in no guild
 		Leader  bool          `json:"leader"`
 		Members []GuildMember `json:"members"`
+	}
+	PartyMember struct {
+		ID     int64  `json:"id"`
+		Name   string `json:"name"`
+		Level  int    `json:"level"`
+		Leader bool   `json:"leader"`
+	}
+	// Party is the party a player is in. It has no members when they are in none.
+	Party struct {
+		ID      string        `json:"id"`
+		Max     int           `json:"max"`    // players a party takes
+		Leader  bool          `json:"leader"` // the receiver leads it
+		Members []PartyMember `json:"members"`
+	}
+	// PartyInvite asks the receiver to join a party.
+	PartyInvite struct {
+		Party string `json:"party"`
+		From  string `json:"from"`
 	}
 	Despawn struct {
 		ID int64 `json:"id"`
