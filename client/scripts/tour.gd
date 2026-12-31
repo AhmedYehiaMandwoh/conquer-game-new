@@ -673,7 +673,8 @@ func _party_lead(win: Win) -> void:
 	await type(hud().windows._party_name, partner)
 	await click(middle(find_button(win, "Invite")))
 	check("the first invitation goes out", await until(func() -> bool: return _said("Invitation sent to"), 10.0))
-	await wait(126.0)  # the invitation waits two minutes
+	await wait(150.0)  # two minutes is the invitation's life; the extra half minute
+	# leaves the other client time to answer it and be refused before this one invites again
 	check("an unanswered invitation leaves the party alone", s().party.members.size() == 1)
 	await click(middle(find_button(win, "Invite")))
 	check("the companion joins", await until(func() -> bool: return s().party.members.size() == 2, 90.0))
