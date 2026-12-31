@@ -9,4 +9,14 @@ mkdir -p "$dir"
 godot --headless --export-"$kind" Windows "$dir/TwinRealms.exe" 2>&1 | grep -vE '^\s*$|\[ *[0-9]+%|DONE' | tee /tmp/export.log
 if grep -q "ERROR" /tmp/export.log; then exit 1; fi
 test -s "$dir/TwinRealms.exe"
+# The art, in packs of its own beside the executable: an update replaces one pack, not the whole game.
+mkdir -p "$dir/data"
+awk -F'"' '/^name=/{n=$2} /^export_path="data\//{print n, $2}' export_presets.cfg |
+while read -r pack out; do
+  godot --headless --export-pack "$pack" "$dir/$out" 2>&1 | grep -vE '^\s*$|\[ *[0-9]+%|DONE' | tee /tmp/pack.log
+  if grep -q "ERROR" /tmp/pack.log; then exit 1; fi
+  test -s "$dir/$out"
+  echo "pack $out $(wc -c <"$dir/$out") bytes"
+done
+test -s "$dir/TwinRealms.pck"
 cp server.cfg "$dir/server.cfg"

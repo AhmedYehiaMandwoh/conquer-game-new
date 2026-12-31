@@ -13,6 +13,7 @@ config/icon="res://assets/ui/icon.png"
 
 [autoload]
 
+Packs="*res://scripts/packs.gd"
 Net="*res://scripts/net.gd"
 Sound="*res://scripts/sound.gd"
 
