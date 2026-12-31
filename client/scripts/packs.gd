@@ -6,7 +6,8 @@ extends Node
 ## its old version, and nothing may preload art.
 
 const FOLDER := "data"
-const PACKS: Array[String] = ["characters", "world", "ui", "audio"]
+const PACKS: Array[String] = ["char_warrior", "char_archer", "char_mage", "char_assassin",
+	"char_monkey_king", "beasts", "world", "ui", "audio"]
 
 var mounted: Array[String] = []
 var missing: Array[String] = []

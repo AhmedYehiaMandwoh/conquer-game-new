@@ -34,17 +34,19 @@ If step 0 fails, stop and write down why before choosing another way.
 ### Step 0 result, 31 December
 
 Proven. `TwinRealms.exe` now holds only the engine, `TwinRealms.pck` holds code, scenes and shaders (230 KB), and the art is
-exported to `data/characters.pck`, `world.pck`, `ui.pck` and `audio.pck`. The first autoload, `Packs`, mounts them before
+exported to `data/char_<class>.pck`, `beasts.pck`, `world.pck`, `ui.pck` and `audio.pck`. The first autoload, `Packs`, mounts them before
 `Sound` lists the sounds and before any scene asks for a picture. The `packs` workflow builds all of it in the Godot image and
 then starts the game from the packs, failing on any picture it cannot find.
 
 What was shown: the game starts from the split packs, and replacing `data/ui.pck` on its own changes the sign-in screen.
 What was not: the Windows executable has not been launched on a Windows PC.
 
-**The packs are by folder, not by class.** There is no `data/char_<class>.pck` yet: characters, world, ui and audio are one pack
-each. A per-class pack can only be picked out in an export preset by naming every file, or by excluding every other class by
-name, and both go stale in silence the moment a render adds a file. Splitting by class needs a folder per class or a build step
-that computes the file lists. Until then the table below is the target, not what exists.
+**One pack per class, by name prefix, with no file moved.** `tools/pack_lists.py` reads
+`client/assets/characters`, gives every sprite to `char_warrior`, `char_archer`, `char_mage`, `char_assassin` or
+`char_monkey_king` by its prefix, and puts the monsters and townsfolk in `beasts.pck`. It writes those file lists into
+`export_presets.cfg`, so the presets cannot drift from the art. If a file under `assets/characters` belongs to no pack,
+or is named like a class sprite for a class that does not exist, or has no manifest beside it, the build fails and names
+it: a sprite that ships in no pack is a missing picture nobody notices until a player sees it.
 
 ## Files on the player's disk
 
@@ -54,7 +56,6 @@ that computes the file lists. Until then the table below is the target, not what
 | `TwinRealms.exe` | the engine | only with a new Godot |
 | `TwinRealms.pck` | code, scenes, settings | nearly every update |
 | `data/char_<class>.pck` | one class, all its figures | when that class is redrawn |
-| `data/characters.pck` | every class today, until the class split exists | a redraw |
 | `data/beasts.pck`, `town.pck`, `world.pck`, `ui.pck`, `audio.pck` | the rest of the art | now and then |
 | `server.cfg` | the server's address | never overwritten |
 | `installed.json` | version and hash of every file | by the launcher |
