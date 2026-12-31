@@ -3,7 +3,8 @@
 Reads server/config/game.json and content.json, so the table follows the config.
 Run: python tools/design/balance.py [LEVEL] [SECONDS] [--gear2] [--haste=0.2]
   --gear2   the second set from docs/items_plan.json instead of the shop gear (items not built yet)
-  --haste   the Fury Gourd's haste, modelled: attack_ms and cooldowns divided by 1 + haste
+  --haste   the Fury Gourd's haste, modelled: attack_ms divided by 1 + haste, skill cooldowns by
+         1 + haste * HASTE_ON_COOLDOWNS, the same rule the server applies
 Method: every skill is used whenever its cooldown is ready and mana allows, and
 an ordinary swing fills the rest. A skill takes the place of a swing, as the
 server's burst() does by setting swingAt. Damage uses the server's formula,
@@ -18,6 +19,7 @@ ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 FLAGS = [a for a in sys.argv[1:] if a.startswith("--")]
 GEAR2 = "--gear2" in FLAGS
 HASTE = next((float(a.split("=", 1)[1]) for a in FLAGS if a.startswith("--haste")), 0.0)
+HASTE_ON_COOLDOWNS = 0.5  # world.cooldownHaste: a blow takes all of a haste, a cooldown half
 PLAN = json.loads((root / "docs/items_plan.json").read_text())
 game = json.loads((root / "server/config/game.json").read_text())
 content = json.loads((root / "server/config/content.json").read_text())
@@ -124,12 +126,12 @@ def fight(name, k, targets):
             for n, s in skills.items():   # clones are worth casting as soon as they are ready
                 if s.get("count") and s["kind"] == "buff" and s["level"] <= LEVEL and ready[n] <= t and s["mp"] <= mp:
                     mp -= s["mp"]
-                    ready[n] = t + s["cooldown_s"] / (1 + HASTE)
+                    ready[n] = t + s["cooldown_s"] / (1 + HASTE * HASTE_ON_COOLDOWNS)
                     clone_until, clone_count, clone_share = t + s["duration_s"], s["count"], s["share"]
             if best:
                 s = skills[best]
                 mp -= s["mp"]
-                ready[best] = t + s["cooldown_s"] / (1 + HASTE)
+                ready[best] = t + s["cooldown_s"] / (1 + HASTE * HASTE_ON_COOLDOWNS)
                 hits = targets if s.get("radius", 0) > 0 else 1
                 if s["kind"] in ("sweep", "cleave"):
                     hits = targets

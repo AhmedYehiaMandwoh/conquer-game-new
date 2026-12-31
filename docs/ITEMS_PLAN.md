@@ -59,7 +59,7 @@ helmet, worn armour is not drawn on the character yet.
 
 - `regen_hp`, `regen_mp`: points a second, also in a fight.
 - `attack`, `defense`: share added, as in a buff skill. `crit`, `speed`: added, as in a buff skill.
-- `haste`: `attack_ms` and skill cooldowns are divided by 1 + haste.
+- `haste`: `attack_ms` is divided by 1 + haste, skill cooldowns by 1 + haste * 0.5 (`cooldownHaste` in `skill.go`, one rule for every class).
 - The time left shows beside the buffs, with the item's icon.
 
 ## Skills
@@ -107,11 +107,12 @@ numbers:
 | Fury Gourd, modelled | 15,634 / 22,437 | 22,772 (146%) | 34,047 (152%) |
 | both | 17,615 / 26,337 | 25,244 (143%) | 38,138 (145%) |
 
-The two gourd rows are the ones to watch: haste cuts his skill cooldowns and his damage is cooldown-bound, so he
-gains more from it than the other classes do. That is modelled, not played, and the gourd is not in the game yet.
+The gourd rows are modelled, not played. Haste first divided every cooldown in full, which pushed the cooldown-bound
+classes over the band; the server now divides a blow by 1 + haste and a cooldown by 1 + haste * 0.5, and the rows
+above are measured with that rule.
 
 The second gear set and the gourd are not in `content.json` yet, so those two rows are modelled, not played: the
-gear comes from this file, and the gourd is `--haste=0.2`, which divides `attack_ms` and every cooldown by 1.2.
+gear comes from this file, and the gourd is `--haste=0.2` with the server's rule above.
 
 - On the cast itself each copy strikes the target once for `volley` 0.10 of a blow, one after another, 90 ms apart.
 - After that they strike with him, again one after another and not on the same frame.
@@ -119,26 +120,29 @@ gear comes from this file, and the gourd is `--haste=0.2`, which divides `attack
 - `actor.gd` gives them `z_index = -1`, which most likely draws them under the ground; the ring there also stops at four.
 - `heaven_pillar` brings 6 copies at 0.2.
 
-**The other classes were raised by this plan without being measured against each other.** Brought into the band
-against the warrior as it now stands (`balance.py`, level 12, 60 s), as a percentage of the warrior:
+**Every class, every scenario, as a percentage of the warrior in the same scenario** (`balance.py`, level 12, 60 s,
+one target / three targets). Shop gear is the gear in `content.json` today; the second set and the gourd are modelled
+from this file and `--haste=0.2` with the server's rule, because the items are not built yet.
 
-| class | shop gear, one / three | second gear set, one / three |
-|---|---|---|
-| warrior | 100% / 100% | 100% / 100% |
-| archer | 119% / 110% | 124% / 114% |
-| mage | 108% / 121% | 114% / 122% |
-| assassin | 124% / 108% | 124% / 110% |
-| monkey_king | 122% / 153% | 119% / 148% |
+| class | shop gear | shop gear + gourd | gear 2 | gear 2 + gourd |
+|---|---|---|---|---|
+| warrior | 100% / 100% | 100% / 100% | 100% / 100% | 100% / 100% |
+| archer | 119% / 110% | 109% / 111% | 124% / 114% | 121% / 113% |
+| mage | 108% / 121% | 108% / 121% | 114% / 122% | 120% / 133% |
+| assassin | 124% / 108% | 129% / 115% | 124% / 110% | 130% / 114% |
+| monkey_king | 122% / 153% | 133% / 154% | 119% / 148% | 132% / 144% |
 
-What moved: the archer's skills up to 2.1x (its damage was mostly the plain shot, so doubling the skills only added a
-fifth), the assassin's single-target skills down to 0.55x with its area untouched (`execution` 5.0 -> 2.75,
-`twin_fang` 2.4 -> 1.32), and the mage's single-target skills to 1.2x with its area to 0.7x (`star_fall` 4.2 -> 2.94,
-`spirit_bolt` 2.4 -> 2.88).
+| scenario | warrior, one / three |
+|---|---|
+| shop | 13,558 / 20,361 |
+| gourd | 15,634 / 21,958 |
+| gear2 | 15,396 / 24,118 |
+| both | 17,513 / 26,337 |
 
-The Fury Gourd rows are not in this table: with haste at full strength on cooldowns the cooldown-bound classes run
-over the band, and the fix belongs in the item, not in each class. Haste is being changed to divide the attack
-interval fully and apply to skill cooldowns at half strength, for every class; these numbers want re-measuring once
-it lands.
+Outside the 105-125% band with the gourd on: the assassin (129-130% on one target), the mage (133% on three with
+the second set) and the monkey king (132-133% on one target). All three are cooldown-bound, so the gourd's half
+haste on cooldowns still lifts them more than the others; their numbers were tuned without it. Without the gourd
+every class sits in the band in both gear sets.
 
 ## The jump
 
