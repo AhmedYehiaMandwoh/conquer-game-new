@@ -1,0 +1,395 @@
+{
+ "reed2": {
+  "type": "plain",
+  "color": "a8a05a",
+  "rough": 0.75,
+  "metal": 0,
+  "emit": 0
+ },
+ "cloth_g": {
+  "type": "plain",
+  "color": "2d7d62",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "thatch": {
+  "scale": 2.4,
+  "tint": "c49a4c",
+  "mix": 0.95,
+  "bright": 3.2,
+  "bump": 1.0,
+  "rough": 0.95,
+  "vary": 0.3,
+  "name": "bark",
+  "tex": "japanese_cedar_bark",
+  "type": "photo"
+ },
+ "iron": {
+  "type": "plain",
+  "color": "9aa0a8",
+  "rough": 0.35,
+  "metal": 0.9,
+  "emit": 0
+ },
+ "marble": {
+  "metal": 0,
+  "rough": 0.62,
+  "bump": 0.35,
+  "scale": 22,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "marble",
+  "color": "a8a49a",
+  "type": "plain"
+ },
+ "cloth_i": {
+  "type": "plain",
+  "color": "1e3f8a",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "glass": {
+  "type": "plain",
+  "color": "b8d4d0",
+  "rough": 0.04,
+  "metal": 0,
+  "emit": 0
+ },
+ "clayjar": {
+  "type": "plain",
+  "color": "a5532c",
+  "rough": 0.7,
+  "metal": 0,
+  "emit": 0
+ },
+ "plaster": {
+  "type": "plain",
+  "color": "ddd0b4",
+  "rough": 0.88
+ },
+ "blue": {
+  "type": "plain",
+  "color": "2454b8",
+  "rough": 0.2,
+  "metal": 0,
+  "emit": 0
+ },
+ "cloth_a": {
+  "type": "plain",
+  "color": "c98a2e",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "stone": {
+  "scale": 0.28,
+  "tint": "b9b4aa",
+  "mix": 0.75,
+  "bright": 1.0,
+  "bump": 0.7,
+  "rough": null,
+  "vary": 0.3,
+  "name": "stone",
+  "tex": "large_sandstone_blocks_01",
+  "type": "photo"
+ },
+ "log": {
+  "scale": 1.5,
+  "tint": "8a6238",
+  "mix": 0.7,
+  "bright": 2.6,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "bark",
+  "tex": "japanese_cedar_bark",
+  "type": "photo"
+ },
+ "dark": {
+  "scale": 0.8,
+  "tint": "4a2c1e",
+  "mix": 0.85,
+  "bright": 2.0,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "dark",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "red": {
+  "scale": 0.6,
+  "tint": "b02a1e",
+  "mix": 0.95,
+  "bright": 3.0,
+  "bump": 0.15,
+  "rough": 0.34,
+  "vary": 0.3,
+  "name": "red",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "ember": {
+  "type": "plain",
+  "color": "ff7a22",
+  "rough": 0.6,
+  "metal": 0,
+  "emit": 5
+ },
+ "cloth_y": {
+  "type": "plain",
+  "color": "d99a24",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "leaf_r2": {
+  "type": "plain",
+  "color": "5f8a30",
+  "rough": 0.7
+ },
+ "boards": {
+  "scale": 0.8,
+  "tint": "a9713f",
+  "mix": 0.85,
+  "bright": 3.0,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wood",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "cloth_w": {
+  "type": "plain",
+  "color": "ded5c2",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "canvas": {
+  "type": "plain",
+  "color": "d8ccb0",
+  "rough": 0.9,
+  "metal": 0,
+  "emit": 0
+ },
+ "lantern": {
+  "metal": 0,
+  "rough": 0.6,
+  "bump": 0.4,
+  "scale": 30,
+  "wear": 0.1,
+  "kind": "noise",
+  "emit": 0.55,
+  "name": "lantern",
+  "color": "e8321c",
+  "type": "plain"
+ },
+ "ridge": {
+  "metal": 0,
+  "rough": 0.5,
+  "bump": 0.4,
+  "scale": 20,
+  "wear": 0.25,
+  "kind": "noise",
+  "emit": 0,
+  "name": "ridge",
+  "color": "8f9aa4",
+  "type": "plain"
+ },
+ "jade": {
+  "metal": 0.05,
+  "rough": 0.28,
+  "bump": 0.35,
+  "scale": 16,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "jade",
+  "color": "1f5c4a",
+  "type": "plain"
+ },
+ "rope": {
+  "scale": 3,
+  "tint": "a98a58",
+  "mix": 0.9,
+  "bright": 3.0,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "bark",
+  "tex": "japanese_cedar_bark",
+  "type": "photo"
+ },
+ "cloth_r": {
+  "type": "plain",
+  "color": "a82018",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "leaf_r": {
+  "type": "plain",
+  "color": "4f7a2c",
+  "rough": 0.7
+ },
+ "cloth_b": {
+  "type": "plain",
+  "color": "2a5fa8",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "steel": {
+  "type": "plain",
+  "color": "b9bec6",
+  "rough": 0.26,
+  "metal": 1,
+  "emit": 0
+ },
+ "stone2": {
+  "metal": 0,
+  "rough": 0.8,
+  "bump": 0.55,
+  "scale": 26,
+  "wear": 0.22,
+  "kind": "noise",
+  "emit": 0,
+  "name": "stone2",
+  "color": "9b968d",
+  "type": "plain"
+ },
+ "wood": {
+  "scale": 0.8,
+  "tint": "8a5a34",
+  "mix": 0.85,
+  "bright": 2.4,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wood",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "cattail": {
+  "type": "plain",
+  "color": "5a3a22",
+  "rough": 0.9,
+  "metal": 0,
+  "emit": 0
+ },
+ "rock": {
+  "scale": 0.1,
+  "tint": "8d8a80",
+  "mix": 0.75,
+  "bright": 1.15,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wall",
+  "tex": "castle_wall_slates",
+  "type": "photo"
+ },
+ "blossom_r": {
+  "type": "plain",
+  "color": "f0a8c0",
+  "rough": 0.7
+ },
+ "reed": {
+  "type": "plain",
+  "color": "8a8f45",
+  "rough": 0.75,
+  "metal": 0,
+  "emit": 0
+ },
+ "cloth_p": {
+  "type": "plain",
+  "color": "6a2f74",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "bark": {
+  "scale": 1.5,
+  "tint": "6a4a38",
+  "mix": 0.5,
+  "bright": 2.5,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "bark",
+  "tex": "japanese_cedar_bark",
+  "type": "photo"
+ },
+ "gold": {
+  "metal": 1,
+  "rough": 0.28,
+  "bump": 0.2,
+  "scale": 30,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "gold",
+  "color": "d09a34",
+  "type": "plain"
+ },
+ "rockfar": {
+  "scale": 0.02,
+  "tint": "858c84",
+  "mix": 0.85,
+  "bright": 1.1,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wall",
+  "tex": "castle_wall_slates",
+  "type": "photo"
+ },
+ "kiln": {
+  "scale": 0.5,
+  "tint": "a06a4c",
+  "mix": 0.85,
+  "bright": 1.1,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wall",
+  "tex": "castle_wall_slates",
+  "type": "photo"
+ },
+ "brick": {
+  "scale": 0.9,
+  "tint": "96543a",
+  "mix": 0.85,
+  "bright": 1.15,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wall",
+  "tex": "castle_wall_slates",
+  "type": "photo"
+ },
+ "slate": {
+  "metal": 0.05,
+  "rough": 0.36,
+  "bump": 0.35,
+  "scale": 16,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "slate",
+  "color": "253750",
+  "type": "plain"
+ },
+ "ash": {
+  "type": "plain",
+  "color": "24211f",
+  "rough": 0.95,
+  "metal": 0,
+  "emit": 0
+ }
+}
