@@ -1,0 +1,565 @@
+extends Node
+## Walks the war map by itself: --walk tests the ground, the river, the crossings and the bell, --shots takes pictures, --bench measures speed.
+var main: Node3D
+var bad := 0
+var why := ""
+
+
+func check(what: String, ok: bool, more := "") -> void:
+	print("CHECK %s: %s %s" % ["ok" if ok else "FAIL", what, more])
+	if not ok:
+		bad += 1
+
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	var out := "."
+	for q in a:
+		if q.begins_with("--out="):
+			out = q.trim_prefix("--out=")
+	await get_tree().create_timer(1.0).timeout
+	for q in a:                                          # --walk runs all, --walk=bell,land only those
+		if q.begins_with("--walk"):
+			await walk(q.trim_prefix("--walk").trim_prefix("=").split(",", false))
+	if "--cells" in a:
+		await cells(out)
+	if "--shots" in a:
+		await shots(out, a)
+	if "--rooms" in a:
+		await pictures(out)
+	if "--bench" in a:
+		await bench()
+	print("TOUR done, %d failed" % bad)
+	get_tree().quit(1 if bad else 0)
+
+
+func here() -> Vector2:
+	return Vector2(main.me.position.x, main.me.position.z)
+
+
+## Runs him through these places; he jumps when he is held up, as a player would. True if he came to the last one.
+func go(points: Array, seconds: float, leaps := true, near := 0.9) -> bool:
+	main.fast = true
+	var left := seconds
+	var stuck := 0.0
+	for p: Vector2 in points:
+		while here().distance_to(p) > near:
+			var d := p - here()
+			main.steer = Vector3(d.x, 0, d.y)
+			var was := here()
+			await get_tree().physics_frame
+			var dt := get_physics_process_delta_time()
+			left -= dt
+			stuck = stuck + dt if here().distance_to(was) < dt * 0.7 else 0.0
+			main.hop = leaps and stuck > 0.25
+			if left < 0.0:
+				main.steer = Vector3.ZERO
+				main.hop = false
+				return false
+	main.steer = Vector3.ZERO
+	main.hop = false
+	return true
+
+
+func put(p: Vector2) -> void:
+	main.set_down(p.x, p.y, 0.0)
+	main._lawn(true)
+	for i in 20:
+		await get_tree().physics_frame
+
+
+func walk(only: PackedStringArray) -> void:
+	var s := func(a: float, r: float) -> Vector2: return main.spot(a, r)
+	Engine.time_scale = 3.0
+	Engine.physics_ticks_per_second = 180
+	Engine.max_physics_steps_per_frame = 30
+	if only.is_empty() or "cross" in only:
+		for b: Array in main.war.bridges:                # over each bridge with dry feet
+			var a: float = b[3]
+			var r := Vector2(b[0] - 108.0, b[1] - 122.0).length()
+			await put(s.call(a, r + 13.0))
+			var wet := [false]
+			var low := [99.0]
+			var watch := func() -> void:
+				if here().distance_to(Vector2(b[0], b[1])) < 6.0:
+					low[0] = minf(low[0], main.me.position.y - b[2])
+			get_tree().physics_frame.connect(watch)
+			var ok: bool = await go([s.call(a, r + 9.0), s.call(a, r), s.call(a, r - 9.0)], 14.0, false)
+			get_tree().physics_frame.disconnect(watch)
+			check("bridge at %d degrees" % a, ok and low[0] > -0.4, "lowest %.2f m from its deck, at %s" % [low[0], here()])
+		for a: float in [75.0, 130.0, 200.0, 280.0, 330.0]:   # through the river itself, and out on the far bank
+			var r := 0.0
+			for q in range(40, 140):
+				var t: Vector2 = s.call(a, q)
+				if main.wet_at(t.x, t.y) - main.high_at(t.x, t.y) > 1.2 and q > 62 or (q < 62 and a > 270 and a < 350 and main.wet_at(t.x, t.y) > -1.0):
+					r = q
+					break
+			if r == 0.0:
+				continue
+			await put(s.call(a, r + 14.0))
+			check("through the river at %d degrees" % a, await go([s.call(a, r - 7.0)], 30.0), "ends %s, height %.1f" % [here(), main.me.position.y])
+	if only.is_empty() or "swim" in only:
+		for a: float in [40.0, 90.0, 140.0, 290.0]:          # he swims to the island
+			await put(s.call(a, 40.0))
+			var ok: bool = await go([s.call(a, 15.0)], 40.0)
+			check("swims to the bell from %d degrees" % a, ok, "ends %s, height %.1f" % [here(), main.me.position.y])
+			ok = await go([s.call(a, 42.0)], 40.0)
+			check("and back to the shore", ok, "ends %s, height %.1f" % [here(), main.me.position.y])
+	if only.is_empty() or "bell" in only:
+		await put(s.call(18, 36.5))
+		check("the broken walk, with a leap", await over(s), "ends %s, height %.1f" % [here(), main.me.position.y])
+		check("into the bell by the wide crack", await go([s.call(18, 13.0), s.call(18, 5.0), Vector2(108, 122)], 15.0), "ends %s, height %.1f" % [here(), main.me.position.y])
+		check("out by the narrow crack", await go([s.call(196, 6.0), s.call(196, 14.0)], 20.0), "ends %s" % here())
+		await put(Vector2(108, 122))                          # the bronze holds him
+		await go([s.call(100, 16.0)], 5.0, false)
+		check("no way through the bronze", here().distance_to(Vector2(108, 122)) < 11.0, "stopped %.1f m from the middle" % here().distance_to(Vector2(108, 122)))
+	if only.is_empty() or "places" in only:
+		await put(Vector2(188, 54.5))
+		check("up the stair of the hill", await go([Vector2(190, 53), Vector2(207.5, 42.2), Vector2(212, 36)], 25.0), "height %.1f" % main.me.position.y)
+		await put(s.call(135, 70))
+		check("the whole street", await go([s.call(125, 70), s.call(110, 70), s.call(95, 70), s.call(80, 70), s.call(65, 70), s.call(50, 70), s.call(34, 70)], 40.0), "ends %s" % here())
+		await put(Vector2(202, 205))
+		check("out of the clay pit by its ramp", await go([Vector2(190, 193), Vector2(174, 177)], 25.0), "height %.1f" % main.me.position.y)
+		await put(Vector2(209, 129))
+		var pit: float = main.me.position.y
+		var out_: bool = await go([Vector2(215.2, 125.6), Vector2(215.4, 122.3), Vector2(222.5, 122)], 15.0)
+		check("out of the casting pit by its steps", out_ and main.me.position.y > 6.5, "floor %.1f, ends %s at %.1f" % [pit, here(), main.me.position.y])
+		for w: Vector2 in [Vector2(4, 30), Vector2(246, 180), Vector2(60, 246), Vector2(140, 4)]:
+			await put(w)
+			var d := (w - Vector2(125, 125)).normalized()
+			await go([w + d * 20.0], 6.0)
+			check("the edge of the map holds", here().x > -0.1 and here().y > -0.1 and here().x < 250.1 and here().y < 250.1, str(here()))
+	if only.is_empty() or "land" in only:
+		var r := RandomNumberGenerator.new()                 # let down anywhere, can he always go somewhere?
+		r.seed = 4
+		var held := []
+		for i in 60:
+			var p := Vector2(r.randf_range(4, 246), r.randf_range(4, 246))
+			await put(p)
+			var free := false
+			for k in 4:
+				if await go([p + Vector2.from_angle(k * PI / 2 + 0.4) * 7.0], 7.0):
+					free = true
+					break
+			for h: Array in main.war.homes:                  # let down within a house: out by its door, as anyone would
+				var at := Transform3D(Basis(Vector3.UP, h[4]), Vector3(h[1], h[2], h[3]))
+				var size: Array = main.war.kinds[h[0]].size
+				var mine: Vector3 = at.affine_inverse() * main.me.position
+				if free or absf(mine.x) > size[0] / 2.0 or absf(mine.z) > size[1] / 2.0:
+					continue
+				var a: Vector3 = at * Vector3(0, 0, size[1] / 2.0 - 1.2)
+				var b: Vector3 = at * Vector3(0, 0, size[1] / 2.0 + 2.2)
+				await go([Vector2(a.x, a.z)], 9.0, true, 0.5)
+				var door: Dictionary = main.houses.near_door()
+				if not door.is_empty() and door.shut:
+					main._do("talk")
+					await get_tree().create_timer(0.9).timeout
+				free = await go([Vector2(b.x, b.z)], 5.0)
+				print("CHECK note landed within ", h[0], ", out by the door: ", free)
+			if not free or main.me.position.y < main.high_at(here().x, here().y) - 0.6:
+				held.append([p, here(), snappedf(main.me.position.y, 0.1), snappedf(main.high_at(here().x, here().y), 0.1), main.wet_at(here().x, here().y)])
+		check("60 random landings, none of them trapped", held.is_empty(), str(held))
+	if only.is_empty():
+		await rooms(1, 0)
+	if only.is_empty() or "glass" in only:               # a blow breaks a pane; a door shuts again and holds
+		var q: Array = main.war.homes[13]
+		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
+		var d: float = main.war.kinds[q[0]].size[1] / 2.0
+		var struck := 0
+		var tried := 0
+		for x: float in [-3.25, 3.25]:
+			main.me.position = at * Vector3(x, 0.4, d + 1.5)
+			for i in 30:
+				await get_tree().physics_frame
+			var v: Vector3 = at.basis * Vector3(0, 0, -1)
+			main.face = atan2(v.x, v.z)
+			var w: Dictionary = main.houses.window_ahead(2.4)
+			if w.is_empty() or w.state == "open":
+				continue
+			tried += 1
+			main.strike()
+			await get_tree().create_timer(1.6).timeout
+			struck += int(w.state == "open")
+		check("a blow breaks the window", tried > 0 and struck == tried, "%d of %d" % [struck, tried])
+		main.me.position = at * Vector3(0, 0.4, d + 1.3)
+		for i in 30:
+			await get_tree().physics_frame
+		var door: Dictionary = main.houses.near_door()
+		if door.shut:
+			main._do("talk")
+			await get_tree().create_timer(0.9).timeout
+		main.me.position = at * Vector3(0, 0.4, d + 2.2)
+		for i in 10:
+			await get_tree().physics_frame
+		main._do("talk")
+		await get_tree().create_timer(0.9).timeout
+		var shut: bool = door.shut
+		var in_: Vector3 = at * Vector3(0, 0, d - 1.5)
+		await go([Vector2(in_.x, in_.z)], 2.0, false)
+		check("a door shut again holds him", shut and (at.affine_inverse() * main.me.position).z > d, "")
+	if "probe" in only:                                  # what stands before the door of house 41
+		var q: Array = main.war.homes[41]
+		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
+		for y: float in [0.45, 0.9, 1.5, 2.1, 2.6]:
+			var line := "y %.1f:" % y
+			for i in 9:
+				var x := -0.8 + 0.2 * i
+				var r := PhysicsRayQueryParameters3D.create(at * Vector3(x, y, 6.0), at * Vector3(x, y, 1.0), 1 | 8)
+				var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(r)
+				line += " %.1f" % (at.affine_inverse() * hit.position).z if hit else " -"
+			print("CHECK probe ", line)
+	for k in only:                                       # house0 to house3: a quarter of them each
+		if k.begins_with("house"):
+			await rooms(4, int(k.trim_prefix("house")))
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
+
+
+## Every house (or every second one): in by the door, up the stair, out through a window of the upper floor.
+func rooms(step: int, first: int) -> void:
+	var n := {"door": [0, 0], "in": [0, 0], "stair": [0, 0], "leap": [0, 0], "low leap": [0, 0]}
+	var bad_ := []
+	why = ""
+	var tell := func(what: String, i: int, ok: bool) -> void:
+		n[what][1] += 1
+		n[what][0] += int(ok)
+		if not ok:
+			var hit: KinematicCollision3D = main.me.get_last_slide_collision()
+			var mine: Vector3 = Transform3D(Basis(Vector3.UP, main.war.homes[i][4]), Vector3(main.war.homes[i][1], main.war.homes[i][2], main.war.homes[i][3])).affine_inverse() * main.me.position
+			bad_.append("%s %d %s, in the house's own measure %s, held by %s %s %s" % [what, i, main.war.homes[i][0], mine.snappedf(0.1), hit.get_normal().snappedf(0.1) if hit else "nothing", (hit.get_position() - main.me.position).snappedf(0.1) if hit else "", why])
+	for i in range(first, main.war.homes.size(), step):
+		var q: Array = main.war.homes[i]
+		var k: Dictionary = main.war.kinds[q[0]]
+		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
+		var w := float(k.size[0])
+		var d := float(k.size[1])
+		var to := func(x: float, z: float) -> Vector2:
+			var p: Vector3 = at * Vector3(x, 0, z)
+			return Vector2(p.x, p.z)
+		main.me.position = at * Vector3(0, 0.6, d / 2.0 + 1.3)
+		main.me.velocity = Vector3.ZERO
+		for j in 25:
+			await get_tree().physics_frame
+		var door: Dictionary = main.houses.near_door()
+		if door.is_empty():
+			tell.call("door", i, false)
+			continue
+		if door.shut:                                # shut, it must hold him; then it opens
+			await go([to.call(0.0, d / 2.0 - 1.2)], 1.5, false)
+			var held: bool = (at.affine_inverse() * main.me.position).z > d / 2.0
+			main.houses.work(door)
+			await get_tree().create_timer(0.8).timeout
+			tell.call("door", i, held and not door.shut)
+		tell.call("in", i, await go([to.call(0.0, d / 2.0 + 0.6), to.call(0.0, d / 2.0 - 1.3)], 8.0))
+		if k.stair:
+			var s: Array = k.stair
+			var up: bool = await climb([to.call(s[0] + 1.9, d / 2.0 - 0.75), to.call(s[0], d / 2.0 - 0.75), to.call(s[0], s[2] - 1.0)])
+			up = up and main.me.position.y - q[2] > 3.4
+			tell.call("stair", i, up)
+			if up:
+				tell.call("leap", i, await out_by(at, k, func(v: Dictionary) -> bool: return v.at[1] > 3.0 and v.at[2] < -d * 0.17 - 0.5))
+		else:
+			tell.call("low leap", i, await out_by(at, k, func(v: Dictionary) -> bool: return v.at[1] < 3.0 and v.at[2] > d * 0.3 and v.along == "x" and v.at[0] > 0.0))
+	for t: String in n:
+		check("houses, %s" % t, n[t][0] == n[t][1] and n[t][1] > 0, "%d of %d" % n[t])
+	print("CHECK note ", bad_)
+
+
+## Walks exactly through these places; he may hop over what lies about, but not leap out by a window.
+func climb(points: Array) -> bool:
+	main.houses.may_leap = false
+	var ok := await go(points, 14.0, true, 0.3)
+	main.houses.may_leap = true
+	return ok
+
+
+func out_by(at: Transform3D, k: Dictionary, which: Callable) -> bool:
+	for v: Dictionary in k.windows:
+		if not which.call(v):
+			continue
+		var c := Vector3(v.at[0], v.at[1], v.at[2])
+		var n := Vector3(0, 0, signf(c.z)) if v.along == "x" else Vector3(signf(c.x), 0, 0)
+		var inn: Vector3 = at * (c - n * 1.0)
+		await go([Vector2(inn.x, inn.z)], 6.0, true, 0.3)
+		var far: Vector3 = at.basis * n
+		main.face = atan2(far.x, far.z)
+		main.steer = Vector3.ZERO
+		var mine: Dictionary = main.houses.window_ahead()
+		if mine.is_empty():
+			why = "no window ahead"
+			return false
+		if not main.houses.leap():
+			why = "no room beyond"                   # the next house stands there: another window
+			continue
+		why = mine.state
+		for j in 200:
+			await get_tree().physics_frame
+			if j > 50 and main.me.is_on_floor():
+				break
+		var p: Vector3 = at.affine_inverse() * main.me.position
+		return mine.state == "open" and (absf(p.x) > float(k.size[0]) / 2.0 or absf(p.z) > float(k.size[1]) / 2.0) and p.y < 1.5
+	return false
+
+
+func over(s: Callable) -> bool:
+	main.fast = true
+	var to: Vector2 = s.call(18, 15.5)
+	var left := 12.0
+	while here().distance_to(to) > 1.0 and left > 0.0:
+		var d := to - here()
+		main.steer = Vector3(d.x, 0, d.y)
+		main.hop = absf(here().distance_to(Vector2(108, 122)) - 28.3) < 0.35
+		await get_tree().physics_frame
+		left -= get_physics_process_delta_time()
+	main.steer = Vector3.ZERO
+	main.hop = false
+	return left > 0.0
+
+
+## The map as the server needs it (docs/WAR_MAP.md says how to read it), measured from the very shapes he walks on.
+func cells(out: String) -> void:
+	var w: Dictionary = main.war
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var top := []
+	var wet := []
+	var solid := []
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = BoxShape3D.new()
+	q.shape.size = Vector3(0.7, 1.2, 0.7)
+	q.collision_mask = 1
+	for d: Dictionary in main.houses.doors:              # doors and panes are told apart from walls
+		for l: Dictionary in d.leaves:
+			l.body.collision_layer = 0
+	for p: Dictionary in main.houses.windows:
+		if p.body:
+			p.body.collision_layer = 0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var skip: Array[RID] = [main.ground.get_rid()]
+	q.exclude = skip
+	for z in 250:
+		var row := ""
+		for x in 250:
+			var at := Vector3(x + 0.5, 0, z + 0.5)
+			var land: float = main.high_at(at.x, at.z)
+			var y := land
+			# the floor one comes to walking: the highest surface within a man's reach over the land, with room over it
+			for lift: float in [1.9, 1.3, 0.7, 0.3]:
+				var r := PhysicsRayQueryParameters3D.create(Vector3(at.x, land + lift, at.z), Vector3(at.x, land - 0.1, at.z), 1, skip)
+				var hit := space.intersect_ray(r)
+				if hit and hit.normal.y > 0.7 and hit.position.y > land:
+					q.transform.origin = hit.position + Vector3(0, 1.05, 0)
+					if space.intersect_shape(q, 1).is_empty():
+						y = hit.position.y
+						break
+			var level: float = w.wet[z * 251 + x]
+			if level > land:                             # over water one walks on what spans it: a bridge, a boardwalk
+				var r := PhysicsRayQueryParameters3D.create(Vector3(at.x, level + 4.0, at.z), Vector3(at.x, level + 0.05, at.z), 1, skip)
+				var hit := space.intersect_ray(r)
+				if hit and hit.normal.y > 0.7:
+					q.transform.origin = hit.position + Vector3(0, 1.05, 0)
+					if space.intersect_shape(q, 1).is_empty():
+						y = hit.position.y
+			q.transform.origin = Vector3(at.x, y + 1.05, at.z)
+			row += "0" if space.intersect_shape(q, 1).is_empty() else "1"
+			top.append(roundi(y * 100.0))
+			var l: float = w.wet[z * 251 + x]
+			wet.append(roundi(l * 100.0) if l > land else null)
+		solid.append(row)
+	var houses_ := []
+	var doors := []
+	var windows := []
+	for i in w.homes.size():
+		var h: Array = w.homes[i]
+		var k: Dictionary = w.kinds[h[0]]
+		var at := Transform3D(Basis(Vector3.UP, h[4]), Vector3(h[1], h[2], h[3]))
+		var one := {"id": i, "kind": h[0], "x": h[1], "y": h[3], "floor": snappedf(h[2] + 0.24, 0.01), "turn": h[4], "wide": k.size[0], "deep": k.size[1], "floors": k.size[2], "stair": null}
+		if k.stair:
+			var a: Vector3 = at * Vector3(k.stair[0], 0.24, k.stair[1])
+			var b: Vector3 = at * Vector3(k.stair[0], 3.74, k.stair[2])
+			one.stair = {"from": spot3(a), "to": spot3(b), "wide": 1.3}
+		houses_.append(one)
+		for d: Dictionary in k.doors:
+			var p: Vector3 = at * Vector3(d.at[0], d.at[1], d.at[2])
+			doors.append({"id": doors.size(), "house": i, "at": spot3(p), "wide": d.wide, "tall": d.tall, "out": turn_of(at.basis * Vector3(0, 0, d.out)), "shut": main.houses.doors[doors.size()].shut})
+		for v: Dictionary in k.windows:
+			var p: Vector3 = at * Vector3(v.at[0], v.at[1], v.at[2])
+			windows.append({"id": windows.size(), "house": i, "at": spot3(p), "wide": v.wide, "tall": v.tall, "facing": turn_of(at.basis * (Vector3.BACK if v.along == "x" else Vector3.RIGHT)), "state": v.state})
+	var ropes := []
+	for r: Dictionary in w.climb:
+		ropes.append({"foot": spot3(Vector3(r.foot[0], r.foot[1], r.foot[2])), "top": spot3(Vector3(r.top[0], r.top[1], r.top[2]))})
+	var up := []
+	for u: Array in w.upgrades:
+		up.append({"at": spot3(Vector3(u[0], u[1], u[2]))})
+	var loot := []                                       # on the floors of the houses, and by the landmarks
+	var r := RandomNumberGenerator.new()
+	r.seed = 12
+	var region := func(x: float, z: float) -> Array:
+		var best := ["", 1e9]
+		for n: Array in w.names:
+			var far := Vector2(x - n[1], z - n[2]).length()
+			if far < best[1]:
+				best = [n[0], far]
+		return best
+	var tier := {"The Fallen Bell": 3, "Founders' Yard": 2, "Clay Cuts": 2, "Headspring": 2, "Hollowring Town": 2, "The Ropewalk": 1, "Dyers' Lines": 1, "The Reeds": 1, "Stillwood": 1}
+	var add := func(p: Vector3) -> void:
+		q.transform.origin = p + Vector3(0, 1.1, 0)
+		if space.intersect_shape(q, 1).is_empty():
+			loot.append({"at": spot3(p), "region": region.call(p.x, p.z)[0], "strength": tier[region.call(p.x, p.z)[0]]})
+	for i in w.homes.size():
+		var h: Array = w.homes[i]
+		var k: Dictionary = w.kinds[h[0]]
+		var at := Transform3D(Basis(Vector3.UP, h[4]), Vector3(h[1], h[2], h[3]))
+		for lv in int(k.size[2]):
+			for j in 7:
+				var p: Vector3 = at * Vector3(r.randf_range(-0.28, 0.42) * k.size[0], 0.27 + lv * 3.5, r.randf_range(-0.42, 0.42) * k.size[1])
+				var ray := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.6, 0), p - Vector3(0, 0.3, 0), 1, skip)
+				if space.intersect_ray(ray):                 # not over a hole in the floor
+					add.call(p)
+	for n: Array in w.names:
+		for j in 16:
+			var far := r.randf_range(1.0, 7.0 if n[0] == "The Fallen Bell" else 20.0)
+			var b := r.randf() * TAU
+			var x: float = n[1] + cos(b) * far
+			var z: float = n[2] + sin(b) * far
+			if main.wet_at(x, z) < main.high_at(x, z) and not main.houses.inside(x, z):
+				add.call(Vector3(x, main.high_at(x, z) + 0.02, z))
+	var all := {"version": 1, "id": "bellfall", "name": "Bellfall", "width": 250, "height": 250, "top_cm": top, "water_cm": wet, "solid": solid, "houses": houses_, "doors": doors, "windows": windows, "ropes": ropes, "upgrades": up, "loot": loot, "regions": w.names.map(func(n: Array) -> Dictionary: return {"name": n[0], "x": n[1], "y": n[2], "strength": tier[n[0]]})}
+	var f := FileAccess.open("res://assets/war/server.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify(all))
+	f.close()
+	var full := 0
+	for row: String in solid:
+		full += row.count("1")
+	check("the server's file", solid.size() == 250 and top.size() == 62500, "%d solid cells, %d doors, %d windows, %d ropes, %d upgrade places, %d loot points" % [full, doors.size(), windows.size(), ropes.size(), up.size(), loot.size()])
+	var bridges_ := 0
+	for b: Array in w.bridges:
+		bridges_ += int(solid[int(b[1])][int(b[0])] == "0" and top[int(b[1]) * 250 + int(b[0])] / 100.0 > main.wet_at(b[0], b[1]) + 0.5)
+	check("its bridges are dry and open", bridges_ == 5, "%d of 5" % bridges_)
+	check("the bell's floor is open and its wall is not", solid[122][108] == "0", "")
+
+
+func spot3(p: Vector3) -> Array:
+	return [snappedf(p.x, 0.01), snappedf(p.z, 0.01), snappedf(p.y, 0.01)]
+
+
+func turn_of(v: Vector3) -> float:
+	return snappedf(atan2(v.x, v.z), 0.001)
+
+
+func snap(file: String) -> void:
+	for i in 6:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(file)
+	print("SHOT ", file)
+
+
+## name, where he stands, whom he faces, pitch, how far behind
+func places() -> Array:
+	var s := func(a: float, r: float) -> Vector2: return main.spot(a, r)
+	return [["bell", s.call(18, 40), Vector2(108, 122), 0.12, 6.0], ["inside", s.call(18, 3.5), s.call(150, 5), 0.25, 3.4], ["river", s.call(229, 89.5), s.call(250, 80), -0.16, 6.5],
+		["height", Vector2(207, 52), Vector2(116, 116), -0.16, 6.0], ["reeds", s.call(214, 50), s.call(232, 46), -0.1, 5.0], ["falls", s.call(58, 104), s.call(50, 118), 0.02, 6.0], ["street", s.call(118, 70), s.call(100, 69), -0.08, 6.0], ["wood", Vector2(36, 48), Vector2(20, 24), 0.0, 5.0], ["clay", Vector2(176, 181), Vector2(202, 205), -0.2, 6.5]]
+
+
+func shots(out: String, a: PackedStringArray) -> void:
+	main.ui.visible = "--hud" in a
+	for p: Array in places():
+		var d: Vector2 = p[2] - p[1]
+		main.set_down(p[1].x, p[1].y, atan2(d.x, d.y))
+		main.pitch = p[3]
+		main.want = p[4]
+		main.dist = p[4]
+		main._lawn(true)
+		await get_tree().create_timer(0.8).timeout
+		await snap("%s/war_%s.png" % [out, p[0]])
+	main.set_process(false)                              # and the whole land, as a bird sees it
+	main.env.fog_density = 0.0003
+	main.sun.directional_shadow_max_distance = 600.0
+	main.cam.fov = 40.0
+	main.cam.look_at_from_position(Vector3(125, 235, 395), Vector3(125, 0, 133))
+	await get_tree().create_timer(0.5).timeout
+	await snap("%s/war_over.png" % out)
+	main.set_process(true)
+	main.sun.directional_shadow_max_distance = 130.0
+	main.ui.visible = true
+
+
+## The houses: a street, a door shut and open, a room, the stair, the upper floor, a leap through the glass.
+func pictures(out: String) -> void:
+	main.ui.visible = false
+	var t := func(i: int) -> Transform3D:
+		var q: Array = main.war.homes[i]
+		return Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
+	var stand := func(at: Transform3D, p: Vector3, to: Vector3, pitch: float, far: float) -> void:
+		var a: Vector3 = at * p
+		var d: Vector3 = at * to - a
+		main.me.position = a + Vector3(0, 0.05, 0)
+		main.me.velocity = Vector3.ZERO
+		main.me.reset_physics_interpolation()
+		main.yaw = atan2(d.x, d.z)
+		main.face = main.yaw
+		main.pitch = pitch
+		main.want = far
+		main.dist = far
+		main._lawn(true)
+		await get_tree().create_timer(0.8).timeout
+	var s := func(a: float, r_: float) -> Vector2: return main.spot(a, r_)
+	for p: Array in [["town", s.call(97, 70.4), s.call(112, 70), -0.04, 5.0], ["yard", Vector2(190, 131), Vector2(212, 114), -0.05, 6.5], ["ropewalk", Vector2(54, 92), Vector2(46, 108), -0.05, 6.0], ["cloth", Vector2(84, 207.3), Vector2(100, 206), -0.06, 5.5], ["gate", Vector2(198, 47.5), Vector2(206, 33), 0.05, 6.0]]:
+		var d: Vector2 = p[2] - p[1]
+		main.set_down(p[1].x, p[1].y, atan2(d.x, d.y))
+		main.pitch = p[3]
+		main.want = p[4]
+		main.dist = p[4]
+		main._lawn(true)
+		await get_tree().create_timer(0.8).timeout
+		await snap("%s/house_%s.png" % [out, p[0]])
+	var at: Transform3D = t.call(13)
+	var k: Dictionary = main.war.kinds[main.war.homes[13][0]]
+	var d: float = k.size[1] / 2.0
+	await stand.call(at, Vector3(0.3, 0, d + 2.2), Vector3(0, 0, 0), -0.02, 5.0)
+	var door: Dictionary = main.houses.near_door()
+	if not door.shut:
+		main.houses.work(door)
+		await get_tree().create_timer(0.8).timeout
+	await snap(out + "/house_door_shut.png")
+	main._do("talk")
+	await get_tree().create_timer(0.8).timeout
+	await snap(out + "/house_door_open.png")
+	await stand.call(at, Vector3(0.6, 0.3, d - 1.0), Vector3(2.0, 0, -1.0), -0.12, 3.2)
+	await snap(out + "/house_room.png")
+	await stand.call(at, Vector3(-3.0, 0.3, d - 1.0), Vector3(-4.3, 0, -1.0), 0.1, 3.0)
+	await snap(out + "/house_stair.png")
+	await stand.call(at, Vector3(-1.5, 3.8, 1.2), Vector3(3.5, 3.0, 2.0), -0.15, 3.4)
+	await snap(out + "/house_upper.png")
+	await stand.call(at, Vector3(3.25, 0.3, d - 1.0), Vector3(3.25, 0, d + 3.0), -0.05, 3.0)
+	var ok: bool = main.houses.leap()
+	check("leaps for the picture", ok)
+	while main.houses.leaping >= 0.0 and main.houses.leaping < 0.62:
+		await get_tree().physics_frame
+	Engine.time_scale = 0.02
+	main.set_process(false)
+	main.cam.fov = 48.0
+	main.cam.look_at_from_position(at * Vector3(-0.9, 1.7, d + 5.6), at * Vector3(2.9, 1.5, d + 0.4))
+	await snap(out + "/house_leap.png")
+	Engine.time_scale = 1.0
+	main.set_process(true)
+	main.ui.visible = true
+	await get_tree().create_timer(1.5).timeout
+	var near: Transform3D = t.call(16)
+	await stand.call(near, Vector3(0.3, 0, 5.8), Vector3(0, 0, 0), -0.04, 4.4)
+	await snap(out + "/house_hud.png")
+
+
+func bench() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for p: Array in places():
+		var d: Vector2 = p[2] - p[1]
+		main.set_down(p[1].x, p[1].y, atan2(d.x, d.y))
+		main.pitch = p[3]
+		main._lawn(true)
+		await get_tree().create_timer(0.6).timeout
+		var t := Time.get_ticks_usec()
+		for i in 120:
+			await get_tree().process_frame
+		print("BENCH %s: %.0f FPS, %.1f M triangles, %d draws" % [p[0], 120e6 / (Time.get_ticks_usec() - t), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
