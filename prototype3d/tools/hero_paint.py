@@ -3,7 +3,7 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-D = "D:/Work/GAME/prototype3d/"
+D = "C:/Work/GAME/prototype3d/"
 OUT = D + "assets/hero"
 S = 1.78 / 832
 Z = lambda n: np.load(f"{OUT}/bake/{n}.npy").astype(np.float32)

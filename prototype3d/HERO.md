@@ -10,11 +10,18 @@
 |---|---|
 | `hero.gd` | الشخصية، حركة القماش، ضل القدمين، والتوهج |
 | `shaders/hero.gdshader` | شيدر واحد للجسم والعصا والقطع المتحركة |
-| `assets/hero/hero.glb` | المجسم والهيكل والحركات |
-| `assets/hero/hero_*.png` | خامة الجسم 4096 |
-| `assets/hero/staff_*.png` | خامة العصا 1024×4096 |
-| `assets/hero/soft_*.png` | العباءة والريش والديل والشعر 2048×1024 |
-| `tools/hero*.py`, `tools/staff_maps.py`, `tools/soft_maps.py`, `tools/ai/` | الأدوات اللي بنت كل ده |
+| `assets/hero2/hero.glb` | المجسم والهيكل والحركات |
+| `assets/hero2/hero_*.png` | خامة الجسم 4096 |
+| `assets/hero2/staff_*.png` | خامة العصا 1024×4096 |
+| `assets/hero2/soft_*.png` | العباءة والريش والديل والشعر 2048×1024 |
+| `tools/ai/pieces.py`, `run.sh`, `close.py` | يقصّوا صور أحمد لقطع ويحوّلوها مجسمات |
+| `tools/hero2.py`, `hero2_body.py`, `hero2_paint.py`, `soft_maps2.py` | التركيب والهيكل والحركات والألوان |
+| `tools/hero2.sh 4096` | يبني الشخصية كلها ويصوّرها |
+| `tools/ingame.sh` | يطلّع نسخة في `builds/city3d_new` ويشغّل كل الاختبارات |
+
+## اللبس والقلع
+9 قطع، كل واحدة لوحدها: `crown, plume, shoulder, chest, cape, bracer, belt, skirt, boot`. الجدول `WEAR` في `hero.gd` بيقول كل قطعة بتغطي إيه من القماش البسيط. الوش والشعر والديل ثابتين.
+اللاعب بيقلع ويلبس من صف Clothes في شباك Character (زرار U)، واختياره بيتحفظ في `user://look.cfg`. الكود بيستعمل `Hero.dress("cape", false)`. ده شكل بس، ولسه مش مربوط بالمحل ولا بالسيرفر.
 
 ## الأرقام اللي بتتظبط (في `hero.gd`)
 | الاسم | القيمة | المعنى |
@@ -26,9 +33,9 @@
 | `bump` | 1.0 | عمق النقوش |
 | `cape` | stiffness 2.0, drag 0.6, gravity 1.5 | العباءة |
 | `plume` | stiffness 2.6, drag 0.30 | الريش |
-| `tail` | stiffness 1.5, drag 0.34, gravity 0.15 | الديل |
+| `tail` | stiffness 1.7, drag 0.34, gravity 0.6 | الديل |
 
-| `WIND`, `GUST` | 0.65, 3.6 | هوا الجري على العباءة، وأقصى شدة ليه |
+| `WIND`, `GUST` | 0.65, 2.2 | هوا الجري على العباءة، وأقصى شدة ليه |
 
 ## الحركة والتحكم
 | الملف | بيعمل إيه |

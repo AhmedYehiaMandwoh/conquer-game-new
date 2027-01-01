@@ -7,10 +7,10 @@
 ## لازم يتحل قبل أي نشر أو بيع
 | # | الحاجة | المشكلة | الحل |
 |---|---|---|---|
-| 1 | اسم **Last Banner** | فيه لعبة على Steam اسمها The Last Banner، وهي كمان لعبة معارك: https://store.steampowered.com/app/4867870 | اسم جديد |
+| 1 | اسم اللعبة الجديد **Windborne Duel** (اختاره أحمد بدل Last Banner، لأن The Last Banner موجودة على Steam: https://store.steampowered.com/app/4867870) | مفيش لعبة بالاسم كامل في البحث. بس كلمة Windborne لوحدها اسم لعبتين: واحدة اتلغت 2015، وواحدة صغيرة على Steam من 2026 (https://store.steampowered.com/app/4947380/Windborne/) | قبل البيع: بحث في سجل العلامات التجارية (WIPO وUSPTO) |
 | 2 | اسم المدينة **Twin City** | ده اسم المدينة الرئيسية في Conquer Online | اسم جديد للمدينة في الشاشة والخريطة |
 | 3 | صورة شاشة الدخول `login.jpg`، وصورة المدينة والـHUD `twin_city_concept.png` | أحمد قال إن صوره معمولة بـGemini (2027-01-01). الصورتين دول محتاجين تأكيد إنهم منهم | أحمد يأكد |
-| 4 | صورة الوقفة `hero_apose.png` والقطع اللي اتقصت منها | عدّلها Meshy بالخطة المجانية | **قرار 2027-01-01:** مش هتدخل اللعبة. الشخصية هتتبني من صورة جديدة بتاعتنا، والماب القديمة اللي على ترتيب صورة Gemini هتتبدّل بماب من تصميمنا |
+| 4 | صورة الوقفة القديمة `hero_apose.png` | عدّلها Meshy بالخطة المجانية | **اتحل:** مش هتدخل اللعبة. الشخصية بتتبني من 3 صور عملها أحمد بـGemini يوم 2027-01-01، في `prototype3d/ref/own/` |
 
 صورتين من بند 3 (`docs/concept/login.jpg` و`twin_city_concept.png`) موجودين على GitHub، والمستودع مفتوح للناس.
 
@@ -24,7 +24,10 @@
 | حركات المشي والقتال | Quaternius | CC0 |
 | خامات الحجر والخشب والعشب | Poly Haven | CC0 |
 | الحيوانات، الموسيقى، الأصوات | OpenGameArt، الروابط في `CREDITS.md` | CC0 |
+| الـMonkey King (الجسم والدرع والعباية والديل) | 3 صور عملها أحمد بـGemini، اتحولت لمجسمات بـTripoSG على جهازنا واتركّبت بسكربتات `prototype3d/tools/hero2*.py`. الإيدين وأوزان العضم من MakeHuman | بتاعنا فوق صور Gemini؛ MakeHuman CC0 |
 | المباني والشجر والسفينة والأيقونات | معمولين بسكربتات `tools/` و`prototype3d/tools/` | بتاعتنا |
+| ماب Bellfall: الأرض والبيوت والجرس | `prototype3d/tools/export_war.py` و`war_map2.py` | بتاعتنا، والخامات من Poly Haven CC0 |
+| صوت الباب والإزاز `door.wav` و`glass.wav` | متولدين بالكود من `prototype3d/tools/war_sounds.py` | بتاعنا |
 | محرك اللعبة | Godot | MIT، لازم نص رخصته يتحط مع اللعبة |
 | أدوات الصنع (مش بتتوزع مع اللعبة) | Blender، MPFB، TripoSG | TripoSG برخصة MIT |
 

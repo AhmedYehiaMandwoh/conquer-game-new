@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
-R = "D:/Work/GAME/prototype3d/ref/"
+R = "C:/Work/GAME/prototype3d/ref/"
 im = Image.open(R + "hero_apose.png").convert("RGB")
 a = np.asarray(im).astype(float)
 H, W = a.shape[:2]

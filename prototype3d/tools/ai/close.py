@@ -25,6 +25,16 @@ for job in sys.argv[1:]:
     back = nd.distance_transform_edt(~out).astype(np.float32) * h - r
     phi = np.maximum(nd.gaussian_filter(back, .8) - h * .6, h * .8 - d)
     del back, d, out
+    for ax in (2, 0):                            # narrow pits and pinholes get a floor just under the surface round them
+        for way in (1, -1):
+            sol = np.moveaxis(phi, ax, 2)[:, :, ::way]
+            hit = sol > 0
+            high = np.where(hit.any(2), hit.shape[2] - hit.argmax(2), 0).astype(np.float32)
+            full = nd.grey_closing(high, footprint=np.hypot(*np.mgrid[-5:6, -5:6]) <= 5.2)
+            for i, j in np.argwhere(full - high > 2.5):
+                k = int(hit.shape[2] - full[i, j]) + 1
+                sol[i, j, k:k + 4] = np.maximum(sol[i, j, k:k + 4], h * .7)
+            del sol, hit
     for a in range(3):
         s = [slice(None)] * 3
         s[a] = [0, -1]

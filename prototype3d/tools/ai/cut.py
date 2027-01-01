@@ -1,7 +1,7 @@
 """Cuts the hero out of the reference picture: no staff, no ground shadow, white around him."""
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-R = "D:/Work/GAME/prototype3d/ref/"
+R = "C:/Work/GAME/prototype3d/ref/"
 im = Image.open(R + "hero.png").convert("RGB")
 a = np.asarray(im).astype(float)
 W, H = im.size

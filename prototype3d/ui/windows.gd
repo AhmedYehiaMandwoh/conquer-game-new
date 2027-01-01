@@ -148,6 +148,21 @@ func _character() -> void:
 			slot.show_item(worn)
 		sides[i / 3].add_theme_constant_override("separation", 14)
 		sides[i / 3].add_child(slot)
+	w.body.add_child(UiSkin.label("Clothes", 11.5, UiSkin.GOLD))
+	var rack := HFlowContainer.new()                 # a click takes a piece off, another puts it back
+	rack.name = "Rack"
+	w.body.add_child(rack)
+	for k: String in Hero.WEAR:
+		var b := UiSkin.button(Hero.WEAR[k][0], func() -> void: pass)
+		b.name = k
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS      # the window may redraw before the finger leaves the mouse
+		b.custom_minimum_size = Vector2(0, 32)
+		b.add_theme_font_size_override("font_size", 13)
+		b.modulate.a = 0.4 if Hero.off.has(k) else 1.0
+		b.pressed.connect(func() -> void:
+			Hero.dress(k, Hero.off.has(k))
+			b.modulate.a = 0.4 if Hero.off.has(k) else 1.0)
+		rack.add_child(b)
 	w.body.add_child(UiSkin.label("Attributes   %d free points" % int(s.points), 11.5, UiSkin.GOLD))
 	for k: String in ["strength", "agility", "vitality", "spirit"]:
 		var line := HBoxContainer.new()

@@ -3,7 +3,7 @@ import json
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
-src = open("D:/Work/GAME/prototype3d/tools/ai/pieces.py").read().split("P = {")[0]
+src = open("C:/Work/GAME/prototype3d/tools/ai/pieces.py").read().split("P = {")[0]
 exec(src)
 m = Image.new("L", im.size, 0)
 d = ImageDraw.Draw(m)

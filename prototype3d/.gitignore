@@ -7,3 +7,4 @@ tools/ai/TripoSG/
 *.npy
 __pycache__/
 *.log
+assets/hero2/bake/

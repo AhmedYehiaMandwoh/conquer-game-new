@@ -1,7 +1,7 @@
 """From the picture: a clean enlarged copy to dress the body with, and its fine relief."""
 import numpy as np
 from PIL import Image, ImageFilter
-R = "D:/Work/GAME/prototype3d/ref/"
+R = "C:/Work/GAME/prototype3d/ref/"
 im = Image.open(R + "hero.png").convert("RGB")
 m = np.asarray(Image.open(R + "mask.png")) > 200
 for _ in range(2):                                     # stay clear of the blurred rim

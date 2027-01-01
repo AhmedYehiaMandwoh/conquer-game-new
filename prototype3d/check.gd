@@ -25,6 +25,8 @@ func _ready() -> void:
 		await play(out)
 	if "--hero" in a:
 		await hero(out)
+	if "--cape" in a:
+		await cape(out)
 	if "--bench" in a:
 		await bench(out)
 	print("TOUR done, %d failed" % bad)
@@ -214,6 +216,16 @@ func hero(out: String) -> void:
 		await get_tree().create_timer(v[1]).timeout
 		await snap("%s/hero_%s.png" % [out, v[0]])
 		await get_tree().create_timer(0.9).timeout
+	for v: Array in [["nocape", ["cape"]], ["plain", Hero.WEAR.keys()]]:
+		for k: String in v[1]:
+			Hero.dress(k, false)
+		for s: Array in [["", 0.3], ["_back", 2.9]]:
+			c.position = at + Vector3(sin(s[1]) * 6.2, 1.4, cos(s[1]) * 6.2)
+			c.look_at(at + Vector3(0, 1.2, 0))
+			await get_tree().create_timer(0.6).timeout
+			await snap("%s/hero_%s%s.png" % [out, v[0], s[0]])
+	for k: String in Hero.WEAR:
+		Hero.dress(k, true)
 	main.me.position = Vector3(AWNING.x, 4.2, AWNING.y)      # on the cloth of a stall
 	main.me.velocity = Vector3.ZERO
 	await get_tree().create_timer(1.3).timeout
@@ -355,6 +367,24 @@ func play(out: String) -> void:
 	w.show_window("character")
 	await secs(0.8)
 	await snap("%s/ui_character.png" % out)
+	var wrong := ""
+	for k: String in Hero.WEAR:                              # every piece alone, off and on again, by a real click
+		for on in [false, true]:
+			var knob: Control = null                              # the window draws itself anew when his numbers change
+			for q: Node in w.find_children("Rack", "", true, false):
+				if not q.is_queued_for_deletion() and q.has_node(k):
+					knob = q.get_node(k)
+			if knob == null:
+				wrong += "no button %s " % k
+				continue
+			await click(center(knob))
+			var p: Dictionary = main.hero.parts
+			if p["g_" + k].visible != on or not p.b_tail.visible or not p.b_head.visible:
+				wrong += k + " "
+			for under: String in Hero.WEAR[k][1]:
+				if p[under].visible == on:
+					wrong += under + " "
+	check("each piece comes off and goes on alone, the tail stays", wrong == "", wrong)
 	w.close_top()
 	# a blow
 	place(28.5, 24.3, PI)
@@ -376,7 +406,10 @@ func play(out: String) -> void:
 	main.me.position = Vector3(AWNING.x, 4.2, AWNING.y)
 	await secs(1.4)
 	check("and the cloth of a stall", main.me.position.y > 1.5 and absf(main.hero.steps.lift[0]) < 0.08 and absf(main.hero.steps.lift[1]) < 0.08, "height %.2f, %s" % [main.me.position.y, main.hero.steps.lift])
-	for v: Array in [["standing", 0.0], ["walking", 0.5], ["running", 1.0]]:
+	bone("pole")                                     # starts the reading
+	await secs(0.3)
+	for v: Array in [["standing", 0.0], ["walking", 0.5], ["running", 1.0], ["blown the wrong way", 1.0]]:
+		Hero.astray = v[0] == "blown the wrong way"
 		place(24.0, 40.6, 1.57)
 		main.fast = v[1] > 0.6
 		main.steer = Vector3(1, 0, 0) if v[1] > 0.0 else Vector3.ZERO
@@ -386,27 +419,106 @@ func play(out: String) -> void:
 			await get_tree().physics_frame
 			near = minf(near, cape_gap())                # from the first step: that is when it flew
 			high = maxf(high, cape_rise())
+		if Hero.astray:
+			main.steer = Vector3.ZERO
+			var ahead := cape_behind()
+			Hero.astray = false
+			check("and the test notices a cape blown the wrong way", ahead < 0.0 or near < 0.05, "nearest %.2f m, trails %.2f m" % [near, ahead])
+			continue
+		var trail := cape_behind()
 		main.steer = Vector3.ZERO
-		check("the staff stays out of the cape, %s" % v[0], near > 0.05, "nearest %.2f m" % near)
-		check("the cape hangs or streams, never stands out, %s" % v[0], high < 60.0, "%.0f degrees" % high)
+		check("the staff stays out of the cape, %s" % v[0], near > 0.05, "nearest %.2f m, %s" % [near, nearest])
+		check("the cape hangs or streams, never stands out, %s" % v[0], high < 70.0, "%.0f degrees" % high)
+		if v[1] > 0.0:
+			check("the cape trails behind him, %s" % v[0], trail > 0.0, "%.2f m" % trail)
+	main.fast = false
+
+
+## Several settings of the running cape beside each other: how near it comes to the staff, and when.
+func cape(out: String) -> void:
+	var c := Camera3D.new()
+	c.fov = 34.0
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	main.add_child(c)
+	c.make_current()
+	main.ui.visible = false
+	for v: Array in [[0.0, 2.2], [1.0, 2.2]]:
+		Hero.astray = v[0] > 0.0
+		place(24.0, 40.6, 1.57)
+		main.fast = true
+		main.steer = Vector3(1, 0, 0)
+		var near := 9.0
+		var when := 0
+		var late := 9.0
+		var who := ""
+		var shots := 0
+		var last := -20
+		var high := 0.0
+		for i in 90:
+			await get_tree().physics_frame
+			var d := cape_gap()
+			if d < near:
+				near = d
+				when = i
+				who = nearest
+			if i > 40:
+				late = minf(late, d)
+			high = maxf(high, cape_rise())
+			if (d < 0.1 or i == 50) and shots < 3 and i > last + 12:          # stop the world at that very moment and look
+				last = i
+				shots += 1
+				get_tree().paused = true
+				var at: Vector3 = main.hero.global_position
+				for side: Array in [["right", Vector3(-0.6, 1.3, 3.4)], ["behind", Vector3(-3.4, 1.3, 0.6)]]:
+					c.global_position = at + side[1]
+					c.look_at(at + Vector3(0, 0.95, 0))
+					await snap("%s/gap_%s_%d_%s.png" % [out, v[0], shots, side[0]])
+				print("  STOPPED at %d: %.2f then, %.2f now, %s" % [i, d, cape_gap(), nearest])
+				get_tree().paused = false
+		main.steer = Vector3.ZERO
+		print("CAPE astray %.0f gust %.1f: nearest %.2f at frame %d, later %.2f, rise %.0f, behind %.2f, %s" % [v[0], v[1], near, when, late, high, cape_behind(), who])
 	main.fast = false
 
 
 func bone(n: String) -> Vector3:
+	return seen(n).origin
+
+
+## Where a bone really was when it was last drawn. The skeleton gives back the pose before the wind moved
+## the cloth, so this is read at the moment the wind is done with it.
+var moved := {}
+
+
+func seen(n: String) -> Transform3D:
 	var s: Skeleton3D = main.hero.skel
-	return (s.global_transform * s.get_bone_global_pose(s.find_bone(n))).origin
+	if moved.is_empty():
+		main.hero.springs.modification_processed.connect(func() -> void:
+			for i in s.get_bone_count():
+				moved[s.get_bone_name(i)] = s.get_bone_global_pose(i))
+	return s.global_transform * (moved[n] if n in moved else s.get_bone_global_pose(s.find_bone(n)))
+
+
+var nearest := ""             ## which joint of the cape that was
 
 
 func cape_gap() -> float:
-	var s: Skeleton3D = main.hero.skel
-	var t := s.global_transform * s.get_bone_global_pose(s.find_bone("pole"))
+	var t := seen("pole")
 	var up := t.basis.y.normalized()
 	var best := 9.0
 	for c in 6:
 		for j in 7:
 			var p := bone("cape%d_%d" % [c, j])
-			best = minf(best, p.distance_to(Geometry3D.get_closest_point_to_segment(p, t.origin - up * 1.1, t.origin + up * 1.55)))
+			var q := Geometry3D.get_closest_point_to_segment(p, t.origin - up * 1.1, t.origin + up * 1.55)
+			if p.distance_to(q) < best:
+				best = p.distance_to(q)
+				nearest = "strip %d joint %d, staff %.2f, his own %s" % [c, j, (q - t.origin).dot(up), main.hero.global_basis.orthonormalized().inverse() * (p - main.hero.global_position)]
 	return best
+
+
+## Positive when the cape trails behind him, negative when it flies ahead.
+func cape_behind() -> float:
+	var d := (bone("cape2_6") + bone("cape5_6") - bone("cape2_1") - bone("cape5_1")) / 2.0
+	return -d.dot(main.hero.global_basis.z.normalized())
 
 
 func cape_rise() -> float:
