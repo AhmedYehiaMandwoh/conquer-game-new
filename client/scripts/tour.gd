@@ -1369,6 +1369,10 @@ func _hunt(kind: String) -> void:
 		if foe(kind) and foe(kind).tile.distance_to(w().me().tile) > 5.0:
 			await travel(foe(kind).tile, 9.0)
 	check("reached " + kind, foe(kind) != null and foe(kind).tile.distance_to(w().me().tile) < 9.0)
+	# Every mark on the ground before the fight starts: the mark for this kill is the one that
+	# is not among them. Taken here because the mark is laid while the body falls, so anything
+	# counted after the blow is already on the ground and can never look new.
+	var had_marks := w()._blood.duplicate()
 	await shot(kind + "_0")
 	var id := 0
 	for i in 8:  # beasts move, so a click can miss
@@ -1403,20 +1407,28 @@ func _hunt(kind: String) -> void:
 	# the ground is marked while the body falls, and the mark is there to be seen
 	# the ground is marked where the beast fell, so count the marks around that spot, not the whole map:
 	# another beast falling elsewhere must not stand in for this one
-	var before_marks := _marks_near(spot)
-	var bled := await until(func() -> bool: return _marks_near(spot) > before_marks, 10.0)
+	# The mark is asked for by identity, not by count. A count cannot tell the mark laid for
+	# this kill from one a beast in the same pack laid beside it, and an old mark going away
+	# at the same moment leaves the count where it was, which reads as "no blood".
+	var found := {"mark": null}
+	var bled := await until(_fresh_mark.bind(spot, had_marks, found), 10.0)
+	var mark: Node2D = found.mark
 	if not bled:  # say what the world looked like, so a red run explains itself
 		var a: Actor = w().actors.get(id)
 		print("no blood: the body is there ", a != null, ", dead ", a.get_meta("dead", false) if a else "-",
-			", falling ", a._act if a else "-", ", marks near the spot ", _marks_near(spot), " before ", before_marks)
-	check("blood on the ground under " + kind, bled)
+			", falling ", a._act if a else "-", ", marks near the spot ", _blood_near(spot).size(),
+			", all of them already on the ground before the fight (", had_marks.size(), " marks then)")
+	check("blood on the ground under " + kind, mark != null)
 	await wait(0.7)
 	await shot(kind + "_blood")
-	print("marks near the spot: ", _marks_near(spot), ", before the fall ", before_marks)
-	# the mark stays on the ground after the body has gone: that is the point of it
+	print("his mark is at ", mark.position if mark != null else "-", ", ", spot.distance_to(mark.position) if mark != null else -1.0, " from where he fell")
+	# The same mark stays on the ground after the body has gone: that is the point of it. An
+	# older mark going away, or another beast's mark arriving, changes nothing here.
 	var gone := await until(func() -> bool: return not w().actors.has(id), 25.0)
-	var kept := _marks_near(spot) > before_marks
-	print("after the fall: the body is gone ", gone, ", marks near the spot ", _marks_near(spot))
+	var kept := mark != null and is_instance_valid(mark) and not mark.is_queued_for_deletion() \
+		and mark.position.distance_to(spot) < 260.0
+	print("after the fall: the body is gone ", gone, ", his mark still on the ground ", kept,
+		", marks near the spot ", _blood_near(spot).size())
 	check("the mark outlives the body", kept)
 	await shot(kind + "_blood_after")  # the picture the runner insists on: the mark with the body gone
 	print("potions used: ", before - s().amount(f1))
@@ -1487,6 +1499,31 @@ func _last_line() -> String:
 
 
 ## How many marks the ground holds within reach of a point, for the blood checks.
+## True once a blood mark that was not there before this kill lies near the spot, and it
+## remembers the nearest one: the mark laid where he fell, not a pack-mate's beside it.
+func _fresh_mark(spot: Vector2, had: Array, found: Dictionary) -> bool:
+	var best: Node2D = null
+	for b: Node2D in _blood_near(spot):
+		if had.has(b):
+			continue  # laid before this kill: not his
+		if best == null or b.position.distance_to(spot) < best.position.distance_to(spot):
+			best = b
+	if best == null:
+		return false
+	found.mark = best
+	return true
+
+
+## The blood marks lying within reach of a point, as the nodes themselves: only a node can
+## say whether it was laid for this kill or was already there.
+func _blood_near(at: Vector2, within := 260.0) -> Array:
+	var out := []
+	for b: Node2D in w()._blood:
+		if is_instance_valid(b) and not b.is_queued_for_deletion() and b.position.distance_to(at) < within:
+			out.append(b)
+	return out
+
+
 func _marks_near(at: Vector2, within := 260.0) -> int:
 	var n := 0
 	for b: Node2D in w()._blood:
