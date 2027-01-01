@@ -1,0 +1,625 @@
+{
+ "stone": {
+  "scale": 0.28,
+  "tint": "b9b4aa",
+  "mix": 0.75,
+  "bright": 1.0,
+  "bump": 0.7,
+  "rough": null,
+  "vary": 0.3,
+  "name": "stone",
+  "tex": "large_sandstone_blocks_01",
+  "type": "photo"
+ },
+ "stone2": {
+  "metal": 0,
+  "rough": 0.8,
+  "bump": 0.55,
+  "scale": 26,
+  "wear": 0.22,
+  "kind": "noise",
+  "emit": 0,
+  "name": "stone2",
+  "color": "9b968d",
+  "type": "plain"
+ },
+ "wall": {
+  "scale": 0.3,
+  "tint": "8f8c88",
+  "mix": 0.8,
+  "bright": 0.95,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wall",
+  "tex": "castle_wall_slates",
+  "type": "photo"
+ },
+ "wood": {
+  "scale": 0.8,
+  "tint": "8a5a34",
+  "mix": 0.85,
+  "bright": 2.4,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wood",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "dark": {
+  "scale": 0.8,
+  "tint": "4a2c1e",
+  "mix": 0.85,
+  "bright": 2.0,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "dark",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "red": {
+  "scale": 0.6,
+  "tint": "b02a1e",
+  "mix": 0.95,
+  "bright": 3.0,
+  "bump": 0.15,
+  "rough": 0.34,
+  "vary": 0.3,
+  "name": "red",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "bark": {
+  "scale": 1.5,
+  "tint": "6a4a38",
+  "mix": 0.5,
+  "bright": 2.5,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "bark",
+  "tex": "japanese_cedar_bark",
+  "type": "photo"
+ },
+ "slate": {
+  "metal": 0.05,
+  "rough": 0.36,
+  "bump": 0.35,
+  "scale": 16,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "slate",
+  "color": "253750",
+  "type": "plain"
+ },
+ "jade": {
+  "metal": 0.05,
+  "rough": 0.28,
+  "bump": 0.35,
+  "scale": 16,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "jade",
+  "color": "1f5c4a",
+  "type": "plain"
+ },
+ "ridge": {
+  "metal": 0,
+  "rough": 0.5,
+  "bump": 0.4,
+  "scale": 20,
+  "wear": 0.25,
+  "kind": "noise",
+  "emit": 0,
+  "name": "ridge",
+  "color": "8f9aa4",
+  "type": "plain"
+ },
+ "gold": {
+  "metal": 1,
+  "rough": 0.28,
+  "bump": 0.2,
+  "scale": 30,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "gold",
+  "color": "d09a34",
+  "type": "plain"
+ },
+ "teal": {
+  "metal": 0,
+  "rough": 0.4,
+  "bump": 0.1,
+  "scale": 30,
+  "wear": 0.25,
+  "kind": "noise",
+  "emit": 0,
+  "name": "teal",
+  "color": "1f6a78",
+  "type": "plain"
+ },
+ "paper": {
+  "metal": 0,
+  "rough": 0.8,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.25,
+  "kind": "noise",
+  "emit": 1.5,
+  "name": "paper",
+  "color": "ffb45a",
+  "type": "plain"
+ },
+ "lantern": {
+  "metal": 0,
+  "rough": 0.6,
+  "bump": 0.4,
+  "scale": 30,
+  "wear": 0.1,
+  "kind": "noise",
+  "emit": 1.3,
+  "name": "lantern",
+  "color": "e8321c",
+  "type": "plain"
+ },
+ "marble": {
+  "metal": 0,
+  "rough": 0.62,
+  "bump": 0.35,
+  "scale": 22,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "marble",
+  "color": "a8a49a",
+  "type": "plain"
+ },
+ "leaf": {
+  "name": "leaf",
+  "cols": [
+   "2f5a22",
+   "4c7a2c",
+   "78a23c"
+  ],
+  "type": "leafy"
+ },
+ "blossom": {
+  "name": "blossom",
+  "cols": [
+   "d8709a",
+   "f0a0be",
+   "ffdbe6"
+  ],
+  "type": "leafy"
+ },
+ "lily": {
+  "name": "lily",
+  "cols": [
+   "2f6a30",
+   "4c8a3c",
+   "6fa84c"
+  ],
+  "type": "leafy"
+ },
+ "petal": {
+  "name": "petal",
+  "cols": [
+   "e07aa4",
+   "f4aac6",
+   "ffe6ee"
+  ],
+  "type": "leafy"
+ },
+ "leaf_r": {
+  "name": "leaf_r",
+  "cols": [
+   "34591f",
+   "5c8a32",
+   "a3bb58"
+  ],
+  "type": "leafy"
+ },
+ "leaf_r2": {
+  "name": "leaf_r2",
+  "cols": [
+   "40641f",
+   "6f9434",
+   "b4c062"
+  ],
+  "type": "leafy"
+ },
+ "blossom_r": {
+  "name": "blossom_r",
+  "cols": [
+   "dd8fae",
+   "f3bccd",
+   "fff0f3"
+  ],
+  "type": "leafy"
+ },
+ "twig": {
+  "metal": 0,
+  "rough": 0.9,
+  "bump": 0.5,
+  "scale": 60,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "twig",
+  "color": "4a382c",
+  "type": "plain"
+ },
+ "pondwater": {
+  "wave": 3,
+  "strength": 0.35,
+  "name": "pondwater",
+  "col": "2b8a86",
+  "deep": "0b3a40",
+  "type": "water"
+ },
+ "spray": {
+  "metal": 0,
+  "rough": 0.15,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.05,
+  "kind": "noise",
+  "emit": 0.35,
+  "name": "spray",
+  "color": "dff6ff",
+  "type": "plain"
+ },
+ "rune": {
+  "metal": 0,
+  "rough": 0.4,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.1,
+  "kind": "noise",
+  "emit": 4,
+  "name": "rune",
+  "color": "4fd8ff",
+  "type": "plain"
+ },
+ "canopy": {
+  "metal": 0,
+  "rough": 0.85,
+  "bump": 0.5,
+  "scale": 50,
+  "wear": 0.16,
+  "kind": "noise",
+  "emit": 0,
+  "name": "canopy",
+  "color": "c8843a",
+  "type": "plain"
+ },
+ "f0": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f0",
+  "color": "c8281c",
+  "type": "plain"
+ },
+ "f1": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f1",
+  "color": "e8902a",
+  "type": "plain"
+ },
+ "f2": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f2",
+  "color": "7aa82e",
+  "type": "plain"
+ },
+ "f3": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f3",
+  "color": "e8c83a",
+  "type": "plain"
+ },
+ "canopy.001": {
+  "metal": 0,
+  "rough": 0.85,
+  "bump": 0.5,
+  "scale": 50,
+  "wear": 0.16,
+  "kind": "noise",
+  "emit": 0,
+  "name": "canopy",
+  "color": "2c4a9a",
+  "type": "plain"
+ },
+ "f0.001": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f0",
+  "color": "c8281c",
+  "type": "plain"
+ },
+ "f1.001": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f1",
+  "color": "e8902a",
+  "type": "plain"
+ },
+ "f2.001": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f2",
+  "color": "7aa82e",
+  "type": "plain"
+ },
+ "f3.001": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f3",
+  "color": "e8c83a",
+  "type": "plain"
+ },
+ "canopy.002": {
+  "metal": 0,
+  "rough": 0.85,
+  "bump": 0.5,
+  "scale": 50,
+  "wear": 0.16,
+  "kind": "noise",
+  "emit": 0,
+  "name": "canopy",
+  "color": "9a2a24",
+  "type": "plain"
+ },
+ "f0.002": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f0",
+  "color": "c8281c",
+  "type": "plain"
+ },
+ "f1.002": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f1",
+  "color": "e8902a",
+  "type": "plain"
+ },
+ "f2.002": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f2",
+  "color": "7aa82e",
+  "type": "plain"
+ },
+ "f3.002": {
+  "metal": 0,
+  "rough": 0.35,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "f3",
+  "color": "e8c83a",
+  "type": "plain"
+ },
+ "cloth": {
+  "metal": 0,
+  "rough": 0.85,
+  "bump": 0.3,
+  "scale": 60,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "cloth",
+  "color": "7a2420",
+  "type": "plain"
+ },
+ "flask0": {
+  "metal": 0,
+  "rough": 0.12,
+  "bump": 0,
+  "scale": 40,
+  "wear": 0.15,
+  "kind": "noise",
+  "emit": 0.25,
+  "name": "flask0",
+  "color": "c0281c",
+  "type": "plain"
+ },
+ "flask1": {
+  "metal": 0,
+  "rough": 0.12,
+  "bump": 0,
+  "scale": 40,
+  "wear": 0.15,
+  "kind": "noise",
+  "emit": 0.25,
+  "name": "flask1",
+  "color": "2458c8",
+  "type": "plain"
+ },
+ "flask2": {
+  "metal": 0,
+  "rough": 0.12,
+  "bump": 0,
+  "scale": 40,
+  "wear": 0.15,
+  "kind": "noise",
+  "emit": 0.25,
+  "name": "flask2",
+  "color": "c0281c",
+  "type": "plain"
+ },
+ "flask3": {
+  "metal": 0,
+  "rough": 0.12,
+  "bump": 0,
+  "scale": 40,
+  "wear": 0.15,
+  "kind": "noise",
+  "emit": 0.25,
+  "name": "flask3",
+  "color": "2458c8",
+  "type": "plain"
+ },
+ "flask4": {
+  "metal": 0,
+  "rough": 0.12,
+  "bump": 0,
+  "scale": 40,
+  "wear": 0.15,
+  "kind": "noise",
+  "emit": 0.25,
+  "name": "flask4",
+  "color": "3a9a48",
+  "type": "plain"
+ },
+ "iron": {
+  "metal": 1,
+  "rough": 0.5,
+  "bump": 0.3,
+  "scale": 40,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "iron",
+  "color": "3a3a40",
+  "type": "plain"
+ },
+ "iron.001": {
+  "metal": 1,
+  "rough": 0.5,
+  "bump": 0.3,
+  "scale": 40,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "iron",
+  "color": "3a3a40",
+  "type": "plain"
+ },
+ "iron.002": {
+  "metal": 1,
+  "rough": 0.5,
+  "bump": 0.3,
+  "scale": 40,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "iron",
+  "color": "3a3a40",
+  "type": "plain"
+ },
+ "iron.003": {
+  "metal": 1,
+  "rough": 0.5,
+  "bump": 0.3,
+  "scale": 40,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "iron",
+  "color": "3a3a40",
+  "type": "plain"
+ },
+ "wood.001": {
+  "metal": 0,
+  "rough": 0.75,
+  "bump": 0.9,
+  "scale": 18,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "wood",
+  "color": "8f7046",
+  "type": "plain"
+ },
+ "dark.001": {
+  "metal": 0,
+  "rough": 0.8,
+  "bump": 0.9,
+  "scale": 18,
+  "wear": 0.35,
+  "kind": "noise",
+  "emit": 0,
+  "name": "dark",
+  "color": "6a4626",
+  "type": "plain"
+ },
+ "rope": {
+  "metal": 0,
+  "rough": 0.9,
+  "bump": 0.8,
+  "scale": 90,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "rope",
+  "color": "c8ab74",
+  "type": "plain"
+ }
+}

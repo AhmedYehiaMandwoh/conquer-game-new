@@ -1,0 +1,9 @@
+.godot/
+assets/hero/bake/
+ref/
+shots/
+tools/ai/repo/
+tools/ai/TripoSG/
+*.npy
+__pycache__/
+*.log

@@ -1,0 +1,257 @@
+{
+ "stone": {
+  "scale": 0.28,
+  "tint": "b9b4aa",
+  "mix": 0.75,
+  "bright": 1.0,
+  "bump": 0.7,
+  "rough": null,
+  "vary": 0.3,
+  "name": "stone",
+  "tex": "large_sandstone_blocks_01",
+  "type": "photo"
+ },
+ "stone2": {
+  "metal": 0,
+  "rough": 0.8,
+  "bump": 0.55,
+  "scale": 26,
+  "wear": 0.22,
+  "kind": "noise",
+  "emit": 0,
+  "name": "stone2",
+  "color": "9b968d",
+  "type": "plain"
+ },
+ "wall": {
+  "scale": 0.3,
+  "tint": "8f8c88",
+  "mix": 0.8,
+  "bright": 0.95,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wall",
+  "tex": "castle_wall_slates",
+  "type": "photo"
+ },
+ "wood": {
+  "scale": 0.8,
+  "tint": "8a5a34",
+  "mix": 0.85,
+  "bright": 2.4,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wood",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "dark": {
+  "scale": 0.8,
+  "tint": "4a2c1e",
+  "mix": 0.85,
+  "bright": 2.0,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "dark",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "red": {
+  "scale": 0.6,
+  "tint": "b02a1e",
+  "mix": 0.95,
+  "bright": 3.0,
+  "bump": 0.15,
+  "rough": 0.34,
+  "vary": 0.3,
+  "name": "red",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
+ "bark": {
+  "scale": 1.5,
+  "tint": "6a4a38",
+  "mix": 0.5,
+  "bright": 2.5,
+  "bump": 1.0,
+  "rough": null,
+  "vary": 0.3,
+  "name": "bark",
+  "tex": "japanese_cedar_bark",
+  "type": "photo"
+ },
+ "slate": {
+  "metal": 0.05,
+  "rough": 0.36,
+  "bump": 0.35,
+  "scale": 16,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "slate",
+  "color": "253750",
+  "type": "plain"
+ },
+ "jade": {
+  "metal": 0.05,
+  "rough": 0.28,
+  "bump": 0.35,
+  "scale": 16,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "jade",
+  "color": "1f5c4a",
+  "type": "plain"
+ },
+ "ridge": {
+  "metal": 0,
+  "rough": 0.5,
+  "bump": 0.4,
+  "scale": 20,
+  "wear": 0.25,
+  "kind": "noise",
+  "emit": 0,
+  "name": "ridge",
+  "color": "8f9aa4",
+  "type": "plain"
+ },
+ "gold": {
+  "metal": 1,
+  "rough": 0.28,
+  "bump": 0.2,
+  "scale": 30,
+  "wear": 0.2,
+  "kind": "noise",
+  "emit": 0,
+  "name": "gold",
+  "color": "d09a34",
+  "type": "plain"
+ },
+ "teal": {
+  "metal": 0,
+  "rough": 0.4,
+  "bump": 0.1,
+  "scale": 30,
+  "wear": 0.25,
+  "kind": "noise",
+  "emit": 0,
+  "name": "teal",
+  "color": "1f6a78",
+  "type": "plain"
+ },
+ "paper": {
+  "metal": 0,
+  "rough": 0.8,
+  "bump": 0,
+  "scale": 1,
+  "wear": 0.25,
+  "kind": "noise",
+  "emit": 1.5,
+  "name": "paper",
+  "color": "ffb45a",
+  "type": "plain"
+ },
+ "lantern": {
+  "metal": 0,
+  "rough": 0.6,
+  "bump": 0.4,
+  "scale": 30,
+  "wear": 0.1,
+  "kind": "noise",
+  "emit": 1.3,
+  "name": "lantern",
+  "color": "e8321c",
+  "type": "plain"
+ },
+ "marble": {
+  "metal": 0,
+  "rough": 0.62,
+  "bump": 0.35,
+  "scale": 22,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "marble",
+  "color": "a8a49a",
+  "type": "plain"
+ },
+ "leaf": {
+  "name": "leaf",
+  "cols": [
+   "2f5a22",
+   "4c7a2c",
+   "78a23c"
+  ],
+  "type": "leafy"
+ },
+ "blossom": {
+  "name": "blossom",
+  "cols": [
+   "d8709a",
+   "f0a0be",
+   "ffdbe6"
+  ],
+  "type": "leafy"
+ },
+ "lily": {
+  "name": "lily",
+  "cols": [
+   "2f6a30",
+   "4c8a3c",
+   "6fa84c"
+  ],
+  "type": "leafy"
+ },
+ "petal": {
+  "name": "petal",
+  "cols": [
+   "e07aa4",
+   "f4aac6",
+   "ffe6ee"
+  ],
+  "type": "leafy"
+ },
+ "leaf_r": {
+  "name": "leaf_r",
+  "cols": [
+   "34591f",
+   "5c8a32",
+   "a3bb58"
+  ],
+  "type": "leafy"
+ },
+ "leaf_r2": {
+  "name": "leaf_r2",
+  "cols": [
+   "40641f",
+   "6f9434",
+   "b4c062"
+  ],
+  "type": "leafy"
+ },
+ "blossom_r": {
+  "name": "blossom_r",
+  "cols": [
+   "dd8fae",
+   "f3bccd",
+   "fff0f3"
+  ],
+  "type": "leafy"
+ },
+ "twig": {
+  "metal": 0,
+  "rough": 0.9,
+  "bump": 0.5,
+  "scale": 60,
+  "wear": 0.3,
+  "kind": "noise",
+  "emit": 0,
+  "name": "twig",
+  "color": "4a382c",
+  "type": "plain"
+ }
+}
