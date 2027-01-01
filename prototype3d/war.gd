@@ -26,6 +26,7 @@ var row := 0
 var ground: StaticBody3D
 var swims := false
 var houses: WarHouses
+var loot: WarLoot
 var _jam := 0.0
 var _tuft: ArrayMesh
 var _blade: ShaderMaterial
@@ -81,6 +82,11 @@ func _ready() -> void:
 	var b: Vector2 = spot(18, 46)
 	set_down(b.x, b.y, atan2(108.0 - b.x, 122.0 - b.y))
 	_screen()
+	loot = WarLoot.new()
+	loot.war = self
+	add_child(loot)
+	loot.begin()
+	loot.build()
 	_lawn(true)
 	print("WAR ready in %d ms" % (Time.get_ticks_msec() - t0))
 	if OS.get_cmdline_user_args().size() > 0:
@@ -576,7 +582,9 @@ func _process(dt: float) -> void:
 		cam.global_position.y = maxf(e.y, maxf(high_at(e.x, e.z), wet_at(e.x, e.z)) + 0.55)
 	if _prompt.text == "" and not hud.windows.any_open():
 		var d := houses.near_door()
-		if not d.is_empty():
+		if loot.first(d):
+			_prompt.text = "%s   Take %s" % [Keys.long("talk"), loot.named(loot.lying[loot.picked].item)]
+		elif not d.is_empty():
 			_prompt.text = "%s   %s" % [Keys.long("talk"), "Open the door" if d.shut else "Close the door"]
 		elif houses.can_leap():
 			_prompt.text = "%s   Leap through the window" % Keys.long("jump")
@@ -585,6 +593,9 @@ func _process(dt: float) -> void:
 func _do(what: String) -> void:
 	if what == "talk":
 		var d := houses.near_door()
+		if loot.first(d):
+			loot.take(loot.picked)
+			return
 		if not d.is_empty():
 			houses.work(d)
 			return

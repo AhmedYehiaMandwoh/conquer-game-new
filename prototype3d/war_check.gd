@@ -25,6 +25,8 @@ func _ready() -> void:
 		await cells(out)
 	if "--shots" in a:
 		await shots(out, a)
+	if "--loot" in a:
+		await things(out)
 	if "--rooms" in a:
 		await pictures(out)
 	if "--bench" in a:
@@ -152,6 +154,11 @@ func walk(only: PackedStringArray) -> void:
 				await go([Vector2(a.x, a.z)], 9.0, true, 0.5)
 				var door: Dictionary = main.houses.near_door()
 				if not door.is_empty() and door.shut:
+					main.yaw = atan2(door.at.x - main.me.position.x, door.at.z - main.me.position.z)   # he looks at it, whatever lies about
+					main.pitch = -0.1
+					main.dist = 3.0
+					await get_tree().process_frame
+					await get_tree().process_frame
 					main._do("talk")
 					await get_tree().create_timer(0.9).timeout
 				free = await go([Vector2(b.x, b.z)], 5.0)
@@ -197,6 +204,8 @@ func walk(only: PackedStringArray) -> void:
 		var in_: Vector3 = at * Vector3(0, 0, d - 1.5)
 		await go([Vector2(in_.x, in_.z)], 2.0, false)
 		check("a door shut again holds him", shut and (at.affine_inverse() * main.me.position).z > d, "")
+	if only.is_empty() or "loot" in only:
+		await loot()
 	if "probe" in only:                                  # what stands before the door of house 41
 		var q: Array = main.war.homes[41]
 		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
@@ -549,6 +558,168 @@ func pictures(out: String) -> void:
 	var near: Transform3D = t.call(16)
 	await stand.call(near, Vector3(0.3, 0, 5.8), Vector3(0, 0, 0), -0.04, 4.4)
 	await snap(out + "/house_hud.png")
+
+
+## What lies about: does all of it lie on a floor, can it be taken, and not through a wall?
+func loot() -> void:
+	var l: WarLoot = main.loot
+	while not l.done:
+		await get_tree().physics_frame
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var loose := []
+	var kinds := {}
+	for t: Dictionary in l.lying.values():
+		var ray := PhysicsRayQueryParameters3D.create(t.at + Vector3(0, 0.3, 0), t.at - Vector3(0, 0.15, 0), 1)
+		if space.intersect_ray(ray).is_empty():
+			loose.append(t.at)
+		kinds[Net.game.catalog.items[t.item].slot] = kinds.get(Net.game.catalog.items[t.item].slot, 0) + 1
+	check("everything lies on a floor", l.lying.size() > 400 and loose.is_empty(), "%d things %s %s" % [l.lying.size(), kinds, loose])
+	check("he begins with a bamboo pole and nothing else", Net.own.gear == {"weapon": "pole_1"} and Net.own.bag.all(func(b: Dictionary) -> bool: return int(b.get("n", 0)) == 0), "")
+	# one of every kind, taken as a player takes it: walk there, look down at it, press the key
+	var took := 0
+	var all := 0
+	var why_ := []
+	var seen := {}
+	for t: Dictionary in l.lying.values().duplicate():
+		var slot: String = Net.game.catalog.items[t.item].slot
+		if seen.has(slot) and seen[slot] > 3:
+			continue
+		seen[slot] = seen.get(slot, 0) + 1
+		all += 1
+		var spot := Vector3.INF
+		for k in 8:                                  # somewhere by it where he can stand
+			var p: Vector3 = t.at + Vector3(sin(k * PI / 4), 0, cos(k * PI / 4)) * 0.9
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = CapsuleShape3D.new()
+			q.shape.radius = 0.4
+			q.shape.height = 2.0
+			q.collision_mask = 1
+			q.transform.origin = p + Vector3(0, 1.35, 0)
+			if space.intersect_shape(q, 1).is_empty():
+				spot = p
+				break
+		if spot == Vector3.INF:
+			why_.append("no room by %s at %s" % [t.item, t.at])
+			continue
+		main.me.position = spot + Vector3(0, 0.3, 0)
+		main.me.velocity = Vector3.ZERO
+		main.me.reset_physics_interpolation()
+		for i in 15:
+			await get_tree().physics_frame
+		var d: Vector3 = t.at - main.me.position
+		main.yaw = atan2(d.x, d.z)
+		main.pitch = -0.7
+		await get_tree().process_frame
+		await get_tree().process_frame
+		l.look_about()
+		if l.picked != t.id:                         # another thing beside it may be the one he looks at: then from the list
+			if l.take(t.id):
+				took += 1
+			else:
+				why_.append("not within reach: %s at %s from %s" % [t.item, t.at, main.me.position])
+			continue
+		main._do("talk")
+		if l.lying.has(t.id):
+			why_.append("the key did something else: %s at %s" % [t.item, t.at])
+		else:
+			took += 1
+	check("things of every kind are taken", took == all, "%d of %d %s" % [took, all, why_])
+	check("he wears what he took", Net.own.gear.size() == 4, str(Net.own.gear))
+	# a better helmet goes on, the worse one is left in its place
+	var h: Array = main.war.homes[13]
+	var at := Transform3D(Basis(Vector3.UP, h[4]), Vector3(h[1], h[2], h[3]))
+	var deep: float = main.war.kinds[h[0]].size[1] / 2.0
+	for id: int in l.lying.keys():                   # this house is swept first
+		if l.lying[id].at.distance_to(at.origin) < 12.0:
+			l.gone(id)
+	Net.own.gear = {"weapon": "pole_1", "helmet": "helmet_iron"}
+	main.me.position = at * Vector3(1.0, 0.4, deep - 1.6)
+	main.me.velocity = Vector3.ZERO
+	for i in 20:
+		await get_tree().physics_frame
+	var best := l.lay("helmet_monkey_2", 1, at * Vector3(2.0, 0.4, deep - 1.6))
+	var wall := l.lay("armor_monkey_2", 1, at * Vector3(1.0, 0.4, deep + 0.6))
+	l.look_about()
+	check("nothing is reached through a wall", l.near.size() == 1 and not l.take(wall), "%d in reach" % l.near.size())
+	check("the better helmet goes on, the old one lies there", l.take(best) and Net.own.gear.helmet == "helmet_monkey_2" and l.near.size() == 1 and l.near[0].item == "helmet_iron", "")
+	var dr: Vector3 = at * Vector3(0, 0, deep)           # a thing beside the door: the key does what he looks at
+	main.me.position = at * Vector3(0, 0.4, deep - 1.6)
+	main.me.velocity = Vector3.ZERO
+	var by := l.lay("star_iron", 2, at * Vector3(0.7, 0.4, deep - 1.3))
+	var door: Dictionary = main.houses.near_door()
+	for down: bool in [false, true]:
+		var to: Vector3 = (l.lying[by].at if down else dr) - main.me.position
+		main.yaw = atan2(to.x, to.z)
+		main.pitch = -0.9 if down else -0.1
+		main.want = 3.0
+		for i in 30:
+			await get_tree().physics_frame
+		await get_tree().process_frame
+		l.look_about()
+		check("looking at the %s, the key is for it" % ("thing" if down else "door"), not door.is_empty() and l.first(door) == down, "")
+	for i in Net.own.bag.size():
+		Net.own.bag[i] = {"item": "ring_bone", "n": 1}
+	var more := l.lay("potion_hp", 2, at * Vector3(1.5, 0.4, deep - 1.4))
+	l.look_about()
+	check("with a full bag it stays where it is", not l.take(more) and l.lying.has(more), "")
+
+
+func things(out: String) -> void:
+	var l: WarLoot = main.loot
+	while not l.done:
+		await get_tree().process_frame
+	main.hud.visible = true
+	var look := func(p: Vector3, yaw_: float, pitch_: float, far: float) -> void:
+		main.me.position = p + Vector3(0, 0.05, 0)
+		main.me.velocity = Vector3.ZERO
+		main.me.reset_physics_interpolation()
+		main.yaw = yaw_
+		main.face = yaw_
+		main.pitch = pitch_
+		main.want = far
+		main.dist = far
+		main._lawn(true)
+		await get_tree().create_timer(0.8).timeout
+	# rooms as they come: the fullest floors
+	var rooms_ := []
+	for i in main.war.homes.size():
+		var h: Array = main.war.homes[i]
+		var n := 0
+		var mid := Vector3.ZERO
+		for t: Dictionary in l.lying.values():
+			if Vector2(t.at.x - h[1], t.at.z - h[3]).length() < 4.5 and t.at.y - h[2] > 3.0:
+				n += 1
+				mid += t.at
+		if n:
+			rooms_.append([n, mid / n, i])
+	rooms_.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for j in 2:
+		var h: Array = main.war.homes[rooms_[j][2]]
+		var at := Transform3D(Basis(Vector3.UP, h[4]), Vector3(h[1], h[2], h[3]))
+		var from: Vector3 = at * Vector3(-1.5, 3.75, 1.2)
+		var to: Vector3 = rooms_[j][1]
+		await look.call(from, atan2(to.x - from.x, to.z - from.z), -0.42, 3.2)
+		await snap("%s/loot_room%d.png" % [out, j + 1])
+	# one of everything, in the yard of the bell founders
+	var c := Vector2(206, 121)
+	var f := Vector3(c.x, main.high_at(c.x, c.y), c.y)
+	var row := [["helmet_iron", 1, ""], ["helmet_monkey_1", 1, ""], ["helmet_monkey_2", 1, ""], ["armor_padded", 1, ""], ["armor_monkey_1", 1, ""], ["armor_monkey_2", 1, ""], ["boots_hide", 1, ""], ["boots_monkey_1", 1, ""], ["boots_monkey_2", 1, ""],
+		["pole_2", 1, "sword"], ["pole_3", 1, "bow"], ["pole_2", 1, "pole"], ["potion_hp", 3, ""], ["potion_mp", 2, ""], ["gourd_tiger", 1, ""], ["star_iron", 4, ""]]
+	for i in row.size():
+		var q: Array = row[i]
+		l.lay(q[0], q[1], f + Vector3(-0.6 + 0.62 * (i % 6), 0.1, -0.9 - 0.85 * (i / 6)), q[2], 0.35)
+	await look.call(f + Vector3(-0.7, 0, 0.0), PI - 0.45, -0.5, 3.4)
+	await snap(out + "/loot_all.png")
+	main.ui.visible = false
+	main.set_process(false)
+	main.cam.fov = 40.0
+	main.cam.look_at_from_position(f + Vector3(0.95, 1.9, 1.0), f + Vector3(0.95, 0, -1.55))
+	main.me.position = f + Vector3(-1.5, 0, -1.6)
+	main.me.reset_physics_interpolation()
+	await get_tree().create_timer(0.4).timeout
+	await snap(out + "/loot_near.png")
+	main.set_process(true)
+	main.ui.visible = true
 
 
 func bench() -> void:
