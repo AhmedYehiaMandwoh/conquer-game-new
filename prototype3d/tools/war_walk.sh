@@ -4,5 +4,5 @@ source /c/Work/GAME/prototype3d/tools/turn.sh
 export MSYS_NO_PATHCONV=1
 docker run --rm --name wm-walk --memory 3800m --cpus 9 -v C:/Work/GAME/prototype3d:/p mmorpg-godot:4.8 sh -c 'cd /p
 timeout 30 godot --headless --path . --check-only --script res://war_check.gd 2>&1 | grep -A1 "Parse Error" && exit 1
-printf "%s\n" '"${*:-cross swim bell places land glass loot house0 house1 house2 house3}"' | xargs -P 6 -I K sh -c "timeout 150 godot --headless --path . res://war.tscn -- --walk=K > /tmp/K.log 2>&1; echo END K \$? >> /tmp/K.log"   # six at once: ten did not fit in the memory
+printf "%s\n" '"${*:-cross swim bell places land glass loot drop house0 house1 house2 house3}"' | xargs -P 6 -I K sh -c "timeout 150 godot --headless --path . res://war.tscn -- --walk=K > /tmp/K.log 2>&1; echo END K \$? >> /tmp/K.log"   # six at once: ten did not fit in the memory
 cat /tmp/*.log | grep -E "^CHECK|^TOUR|^END|ERROR" -A2 | grep -vE "^--|leaked|resources still|resource.cpp|object.cpp|^WAR" | cut -c1-1500 | head -300'

@@ -19,8 +19,6 @@ exec(l_cut(L_SRC, "def chunk(k, p, e, rnd, m):", "exec(part(war_src, \"def house
 exec(l_cut(L_X, "X_USED = set()", "\n# ----"))
 plain("potion", "b3201c", .12)
 exec(l_cut(L_SRC, "# ------------------------------------------------------------------ loot, at its true size", "# one house, gone through by the war"))
-exec(l_cut(L_SRC, "dr = Kit()", "exec(part(war_src, \"GOODS"))
-exec(l_cut(L_SRC, "ob = Kit()", "FELL = "))
 def loft(k, rings, m, n=20, cap=True):
     """A skin over rings: each (centre, across, up, half width, half height, squareness)."""
     v = []
@@ -201,7 +199,124 @@ lt = Kit()                                                   # a drinking gourd
 lt.turn([(0, 0), (.05, .006), (.068, .045), (.055, .09), (.028, .112), (.04, .14), (.036, .168), (.014, .186), (.012, .2), (0, .202)], (0, 0, 0), "gourd", 24), lt.turn([(.016, .195), (.018, .215), (0, .222)], (0, 0, 0), "cord", 10), lt.turn([(.029, .104), (.037, .112), (.029, .12)], (0, 0, 0), "cloth_r", 18)
 plain("gourd", "b5762c", .35)
 GOURD = lt.done("gourd")
-for l_n, l_d in (("helmet", HELM), ("plume", PLUME), ("sword", SWORD), ("bow", BOW), ("quiver", QUIVER), ("pole", POLE), ("flask", FLASK), ("gourd", GOURD), ("plate", PLATE), ("boots", BOOTS), ("pouch", POUCH), ("coffer", COFFER), ("drop", DROP)):
+# what is left of a beaten fighter: a coffer bound with his sash. The lid is apart, hinged at the back (y = .26, z = .36)
+lt = Kit()
+BW, BD, BH = .42, .26, .36
+for e in (-1, 1):
+    for j in range(3):                                       # three boards to a side, with a seam between
+        z0, z1 = .035 + j * .109, .035 + j * .109 + .104
+        lt.box(-BW, e * BD - .012, z0, BW, e * BD + .012, z1, "wood"), lt.box(e * BW - .012, -BD, z0, e * BW + .012, BD, z1, "wood")
+lt.box(-BW, -BD, .03, BW, BD, .05, "dark")
+for x in (-1, 1):
+    for y in (-1, 1):                                        # iron at the corners, and feet
+        px, py = x * BW, y * BD
+        lt.box(px - x * .07, py + y * .010, .02, px + x * .018, py + y * .020, BH, "iron"), lt.box(px + x * .010, py - y * .07, .02, px + x * .020, py + y * .018, BH, "iron")
+        lt.turn([(0, 0), (.026, 0), (.034, .016), (.026, .034), (0, .036)], (px - x * .03, py - y * .03, 0), "gold", 10)
+        for z in (.07, .19, .31):
+            lt.rod((px - x * .045, py + y * .018, z), (px - x * .045, py + y * .028, z), .008, "gold", 8)
+for e in (-1, 1):
+    lt.box(-BW - .016, e * BD - .016 * e, BH - .022, BW + .016, e * BD + .018 * e, BH, "iron")
+lt.box(-.055, -BD - .026, .215, .055, -BD - .012, .335, "gold"), lt.rod((0, -BD - .024, .285), (0, -BD - .034, .285), .014, "iron", 10)
+for x in (-.235, .235):                                      # the sash, twice round
+    for a, b in (((x, -BD - .022, .02), (x, -BD - .022, BH - .02)), ((x, BD + .022, .02), (x, BD + .022, BH - .02))):
+        lt.box(x - .045, a[1] - .004, a[2], x + .045, a[1] + .004, b[2], "cloth_y")
+    lt.box(x - .045, -BD - .02, .010, x + .045, BD + .02, .018, "cloth_y")
+for t in range(5):                                           # what lies in it: a folded cloak, a strap
+    lt.box(-.36 + .03 * t, -.20 + .012 * t, .05 + .030 * t, .10 - .02 * t, .20 - .015 * t, .078 + .030 * t, "cloth_r" if t % 2 == 0 else "leather")
+lt.turn([(0, 0), (.06, 0), (.075, .05), (.055, .12), (.03, .14), (.045, .17), (0, .165)], (.26, .05, .05), "sack", 14)
+COFFER = lt.done("coffer")
+lt = Kit()                                                   # the lid: staves over two arched ends; its hinge at the origin
+n_ = 9
+arch = [(-BD + BD * -math.cos(math.pi * i / n_) * 1.05, .145 * math.sin(math.pi * i / n_)) for i in range(n_ + 1)]
+for i in range(n_):
+    (y0, z0), (y1, z1) = arch[i], arch[i + 1]
+    dy, dz = y1 - y0, z1 - z0
+    l_ = math.hypot(dy, dz)
+    ny, nz = -dz / l_ * .020, dy / l_ * .020
+    g = .015
+    q = [(y0 + dy * g, z0 + dz * g), (y1 - dy * g, z1 - dz * g), (y1 - dy * g + ny, z1 - dz * g + nz), (y0 + dy * g + ny, z0 + dz * g + nz)]
+    lt.add([(x, *p) for x in (-BW - .01, BW + .01) for p in q], [(0, 1, 2, 3)[::-1], (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "wood")
+    for x, wd, m in ((-BW - .004, .022, "iron"), (BW + .004, .022, "iron"), (-.235, .045, "cloth_y"), (.235, .045, "cloth_y")):
+        k0, k1 = (1.25, 1.75) if m == "iron" else (1.1, 1.4)
+        q = [(y0 + ny * k0, z0 + nz * k0), (y1 + ny * k0, z1 + nz * k0), (y1 + ny * k1, z1 + nz * k1), (y0 + ny * k1, z0 + nz * k1)]
+        lt.add([(x + e, *p) for e in (-wd, wd) for p in q], [(0, 1, 2, 3)[::-1], (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], m)
+for x in (-BW, BW):
+    lt.add([(x, y, z) for y, z in arch], [tuple(range(n_ + 1))], "dark")
+for a, b in (((-BW - .015, -2 * BD - .018), (BW + .015, -2 * BD + .008)), ((-BW - .015, -.008), (BW + .015, .018))):
+    lt.box(a[0], a[1], 0, b[0], b[1], .022, "iron")
+lt.box(-.045, -2 * BD - .030, -.045, .045, -2 * BD - .016, .045, "gold")
+for e in (-1, 1):                                            # the knot of the sash, over the lock
+    lt.rod((e * .235, -2 * BD - .020, .035), (e * .02, -2 * BD - .052, .050), .020, "cloth_y", 8)
+    v = [(e * (.02 + .10 * t), -2 * BD - .055 - .02 * math.sin(t * 3), .05 + s_ * .035 * math.sin(math.pi * min(1, t * 1.1 + .05)) + .02) for t in (0, .25, .5, .75, 1) for s_ in (-1, 1)]
+    lt.add(v, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(4)], "cloth_y")
+    v = [(e * (.012 + .05 * t) + q * .026, -2 * BD - .056 - .01 * math.sin(t * 5), .045 - .21 * t) for t in (0, .33, .66, 1) for q in (-1, 1)]
+    lt.add(v, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(3)], "cloth_y")
+lt.rod((-.026, -2 * BD - .058, .05), (.026, -2 * BD - .058, .05), .026, "cloth_y", 10)
+LID = lt.done("coffer_lid")
+# a supply drop: a lacquered chest (its lid apart, hinged at y = .5, z = .74), the paper lantern that bears it down, the same lantern spent
+plain("lamp", "e2452a", .8, 0, 1.1), plain("flame", "ffb347", .6, 0, 7)
+lt = Kit()
+DW, DD, DH = .72, .5, .74
+for e in (-1, 1):
+    lt.box(-DW, e * DD - .02, .08, DW, e * DD + .02, DH, "red"), lt.box(e * DW - .02, -DD, .08, e * DW + .02, DD, DH, "red")
+    for z in (.10, DH - .05):
+        lt.box(-DW - .03, e * DD - .03, z, DW + .03, e * DD + .034 * e, z + .05, "gold"), lt.box(e * DW - .03, -DD - .03, z, e * DW + .034 * e, DD + .03, z + .05, "gold")
+    for x in (-.36, 0, .36):                                 # a gold lozenge on every panel
+        y = e * (DD + .024)
+        lt.add([(x - .10, y, .42), (x, y, .30), (x + .10, y, .42), (x, y, .54), (x, y + e * .018, .42)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], "gold")
+    for x in (-.18, .18):
+        lt.box(x - .018, e * DD - .01, .14, x + .018, e * DD + .030 * e, DH - .04, "gold")
+    lt.turn([(.055, -.010), (.075, 0), (.055, .010)], (0, 0, 0), "gold", 14)     # ring handles at the ends
+    lt.v[-42:] = [(e * (DW + .05) + q[2], q[0], .42 + q[1]) for q in lt.v[-42:]]
+lt.box(-DW, -DD, .07, DW, DD, .10, "dark")
+for x in (-1, 1):
+    for y in (-1, 1):
+        px, py = x * DW, y * DD
+        lt.box(px - .06, py - .06, .0, px + .06, py + .06, DH, "gold"), lt.turn([(0, 0), (.06, 0), (.085, .035), (.06, .075), (0, .08)], (px, py, 0), "gold", 12)
+        lt.turn([(.03, 0), (.05, .02), (.085, .07), (.092, .10), (.075, .10), (.05, .05), (0, .05)], (x * (DW + .13), y * (DD + .10), DH - .10), "gold", 16)    # censers: the smoke comes from these
+        lt.rod((px, py, DH - .06), (x * (DW + .13), y * (DD + .10), DH - .07), .018, "gold", 6), lt.turn([(0, 0), (.06, .0), (.045, .025), (0, .035)], (x * (DW + .13), y * (DD + .10), DH - .045), "flame", 10)
+for t in range(4):                                           # straw and a silk cloth within
+    lt.box(-.62 + .02 * t, -.42 + .015 * t, .10 + .05 * t, .62 - .03 * t, .42 - .02 * t, .145 + .05 * t, "cloth_y" if t == 3 else "rope")
+DROP = lt.done("drop")
+lt = Kit()
+lt.box(-DW - .05, -2 * DD - .05, 0, DW + .05, .05, .07, "dark"), lt.box(-DW + .04, -2 * DD + .05, .07, DW - .04, -.05, .15, "red"), lt.box(-DW + .16, -2 * DD + .17, .15, DW - .16, -.17, .20, "red")
+for z, m_ in ((.07, .0), (.15, .11)):
+    for a, b_ in (((-DW - .01 + m_, -2 * DD - .0 + m_), (DW + .01 - m_, -2 * DD + .03 + m_)), ((-DW - .01 + m_, -.03 - m_), (DW + .01 - m_, -m_)), ((-DW - .01 + m_, -2 * DD + m_), (-DW + .03 + m_, -m_)), ((DW - .03 - m_, -2 * DD + m_), (DW + .01 - m_, -m_))):
+        lt.box(*a, z - .01, *b_, z + .022, "gold")
+lt.turn([(.13, 0), (.14, .02), (.06, .05), (.05, .08), (.09, .12), (.07, .17), (0, .20)], (0, -DD, .20), "gold", 18)
+lt.box(-.08, -2 * DD - .085, -.10, .08, -2 * DD - .045, .06, "gold"), lt.turn([(0, 0), (.03, 0), (.03, .02), (0, .025)], (0, 0, 0), "red", 10)
+lt.v[-40:] = [(q[0], -2 * DD - .085 - q[2], -.02 + q[1]) for q in lt.v[-40:]]
+DROP_LID = lt.done("drop_lid")
+lt = Kit()                                                   # the lantern over it: paper on ribs, a fire in its mouth
+pr = [(.62, 2.45), (.98, 2.75), (1.28, 3.2), (1.42, 3.7), (1.38, 4.2), (1.15, 4.65), (.78, 4.95), (.36, 5.08), (0, 5.10)]
+N_ = 32
+v = [((r_ * (1 + .035 * math.cos(16 * math.tau * i / N_))) * math.cos(math.tau * i / N_), (r_ * (1 + .035 * math.cos(16 * math.tau * i / N_))) * math.sin(math.tau * i / N_), z) for r_, z in pr for i in range(N_)]
+lt.add(v, [(j * N_ + i, j * N_ + (i + 1) % N_, (j + 1) * N_ + (i + 1) % N_, (j + 1) * N_ + i) for j in range(len(pr) - 1) for i in range(N_)], "lamp")
+for i in range(8):
+    a = math.tau * i / 8
+    for (r0, z0), (r1, z1) in zip(pr, pr[1:]):
+        lt.rod((r0 * 1.04 * math.cos(a), r0 * 1.04 * math.sin(a), z0), (r1 * 1.04 * math.cos(a), r1 * 1.04 * math.sin(a), z1), .016, "gold", 5)
+for r_, z in ((.64, 2.45), (1.47, 3.72), (.37, 5.09)):
+    lt.turn([(r_ - .03, z - .03), (r_ + .02, z), (r_ - .03, z + .03)], (0, 0, 0), "gold", 32)
+lt.turn([(0, 2.38), (.16, 2.40), (.22, 2.50), (.18, 2.50), (0, 2.46)], (0, 0, 0), "gold", 16), lt.turn([(.15, 2.48), (.13, 2.62), (.05, 2.82), (0, 2.90)], (0, 0, 0), "flame", 12)
+for i in range(4):
+    a = math.tau * (i + .5) / 4
+    lt.rod((.16 * math.cos(a), .16 * math.sin(a), 2.44), (.62 * math.cos(a), .62 * math.sin(a), 2.45), .012, "gold", 5)
+for x in (-1, 1):
+    for y in (-1, 1):
+        lt.rod((x * DW, y * DD, DH + .05), (x * .46, y * .42, 2.45), .016, "rope", 6)
+for i in range(12):                                          # a fringe round its mouth
+    a = math.tau * (i + .25) / 12
+    lt.rod((.64 * math.cos(a), .64 * math.sin(a), 2.43), (.65 * math.cos(a), .65 * math.sin(a), 2.18), .014, "cloth_y", 5)
+LANTERN = lt.done("drop_lantern")
+lt = Kit()
+exec(l_cut(L_SRC, "v, f = [], []\nfor i in range(49):\n    for j in range(13):", "DROP = dr.done").replace("dr.", "lt."))
+for i in range(6):                                           # its ribs, broken through the paper
+    a = i * 1.05
+    c = V((1.75 + .9 * math.cos(a), .55 + .8 * math.sin(a), .30))
+    lt.rod(c, c + V((.55 * math.cos(a + .8), .55 * math.sin(a + .8), .28 - .05 * i)), .014, "gold", 5)
+SPENT = lt.done("drop_spent")
+for l_n, l_d in (("helmet", HELM), ("plume", PLUME), ("sword", SWORD), ("bow", BOW), ("quiver", QUIVER), ("pole", POLE), ("flask", FLASK), ("gourd", GOURD), ("plate", PLATE), ("boots", BOOTS), ("pouch", POUCH), ("coffer", COFFER), ("coffer_lid", LID), ("drop", DROP), ("drop_lid", DROP_LID), ("drop_lantern", LANTERN), ("drop_spent", SPENT)):
     l_o = bpy.data.objects.new("loot", l_d)
     sc.collection.objects.link(l_o)
     bpy.context.view_layer.update()

@@ -28,6 +28,8 @@
 | المباني والشجر والسفينة والأيقونات | معمولين بسكربتات `tools/` و`prototype3d/tools/` | بتاعتنا |
 | ماب Bellfall: الأرض والبيوت والجرس | `prototype3d/tools/export_war.py` و`war_map2.py` | بتاعتنا، والخامات من Poly Haven CC0 |
 | أشكال اللوت اللي على الأرض | مرسومة بالكود في `prototype3d/tools/export_loot.py` | بتاعتنا |
+| صندوق اللاعب الميت، وصندوق الدروب وفانوسه | مرسومين بالكود في نفس الملف | بتاعتنا |
+| الدخان الأحمر وعمود النور | `shaders/war_smoke.gdshader` و`war_beam.gdshader` | بتاعتنا |
 | صوت الباب والإزاز `door.wav` و`glass.wav` | متولدين بالكود من `prototype3d/tools/war_sounds.py` | بتاعنا |
 | محرك اللعبة | Godot | MIT، لازم نص رخصته يتحط مع اللعبة |
 | أدوات الصنع (مش بتتوزع مع اللعبة) | Blender، MPFB، TripoSG | TripoSG برخصة MIT |

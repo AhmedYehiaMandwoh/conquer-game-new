@@ -17,6 +17,7 @@ func _ready() -> void:
 	for q in a:
 		if q.begins_with("--out="):
 			out = q.trim_prefix("--out=")
+	main.set_process_unhandled_input(false)              # a hand on the mouse does not turn the camera meanwhile
 	await get_tree().create_timer(1.0).timeout
 	for q in a:                                          # --walk runs all, --walk=bell,land only those
 		if q.begins_with("--walk"):
@@ -27,6 +28,10 @@ func _ready() -> void:
 		await shots(out, a)
 	if "--loot" in a:
 		await things(out)
+	if "--drop" in a:
+		await drop_pictures(out)
+	if "--coffer" in a:
+		await coffers(out)
 	if "--rooms" in a:
 		await pictures(out)
 	if "--bench" in a:
@@ -206,6 +211,8 @@ func walk(only: PackedStringArray) -> void:
 		check("a door shut again holds him", shut and (at.affine_inverse() * main.me.position).z > d, "")
 	if only.is_empty() or "loot" in only:
 		await loot()
+	if only.is_empty() or "drop" in only:
+		await drop()
 	if "probe" in only:                                  # what stands before the door of house 41
 		var q: Array = main.war.homes[41]
 		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
@@ -574,6 +581,10 @@ func loot() -> void:
 			loose.append(t.at)
 		kinds[Net.game.catalog.items[t.item].slot] = kinds.get(Net.game.catalog.items[t.item].slot, 0) + 1
 	check("everything lies on a floor", l.lying.size() > 400 and loose.is_empty(), "%d things %s %s" % [l.lying.size(), kinds, loose])
+	for b: Dictionary in l.boxes.values():
+		if b.at.y < main.high_at(b.at.x, b.at.z) - 0.05:
+			loose.append(b.at)
+	check("the coffers stand on the land", l.boxes.size() == 2 and loose.is_empty(), str(loose))
 	check("he begins with a bamboo pole and nothing else", Net.own.gear == {"weapon": "pole_1"} and Net.own.bag.all(func(b: Dictionary) -> bool: return int(b.get("n", 0)) == 0), "")
 	# one of every kind, taken as a player takes it: walk there, look down at it, press the key
 	var took := 0
@@ -657,6 +668,46 @@ func loot() -> void:
 		await get_tree().process_frame
 		l.look_about()
 		check("looking at the %s, the key is for it" % ("thing" if down else "door"), not door.is_empty() and l.first(door) == down, "")
+	# a beaten fighter's coffer: opened by the key, gone through by the wheel, emptied
+	l.gone(by)
+	main._do("talk")
+	for i in Net.own.bag.size():
+		Net.own.bag[i] = {"n": 0}
+	Net.own.gear = {"weapon": "pole_1", "helmet": "helmet_monkey_1"}
+	main.me.position = at * Vector3(0, 0.4, deep + 3.5)
+	main.me.velocity = Vector3.ZERO
+	var id := l.fell("Tester", [{"item": "pole_3", "n": 1, "look": "sword"}, {"item": "helmet_iron", "n": 1}, {"item": "potion_hp", "n": 4}], at * Vector3(0, 0.4, deep + 5.0))
+	var there: Vector3 = l.boxes[id].at - main.me.position
+	main.yaw = atan2(there.x, there.z)
+	main.pitch = -0.5
+	for i in 30:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	l.look_about()
+	check("a shut coffer shows nothing of what is in it", l.box == id and not l.near.any(func(t: Dictionary) -> bool: return t.has("box")), l.says())
+	main._do("talk")
+	check("the key opens it, the best thing first", l.boxes[id].open and l.picked and l._find(l.picked).item == "pole_3", l.says())
+	l.wheel(1)
+	var second: String = l._find(l.picked).item
+	l.wheel(-1)
+	check("the wheel goes through it", second == "potion_hp" and l._find(l.picked).item == "pole_3", second)
+	main._do("talk")
+	check("his old weapon goes into the coffer", Net.own.gear.weapon == "pole_3" and l.boxes[id].things.any(func(t: Dictionary) -> bool: return t.item == "pole_1"), str(Net.own.gear))
+	for i in 6:
+		if l.box == id and l._find(l.picked).item == "helmet_iron":
+			break
+		main._do("talk")
+		if l._find(l.picked).get("item", "") in ["pole_1", "pole_3"]:
+			l.wheel(1)
+	check("the potions go into the bag", Net.session.amount("potion_hp") == 4, "")
+	for t: Dictionary in l.boxes[id].things.duplicate():
+		l.boxes[id].things.erase(t)
+	l.look_about()
+	check("an empty coffer asks for nothing", l.box == 0, "")
+	main.me.position = at * Vector3(1.0, 0.4, deep - 1.6)
+	main.me.velocity = Vector3.ZERO
+	for i in 20:
+		await get_tree().physics_frame
 	for i in Net.own.bag.size():
 		Net.own.bag[i] = {"item": "ring_bone", "n": 1}
 	var more := l.lay("potion_hp", 2, at * Vector3(1.5, 0.4, deep - 1.4))
@@ -720,6 +771,155 @@ func things(out: String) -> void:
 	await snap(out + "/loot_near.png")
 	main.set_process(true)
 	main.ui.visible = true
+
+
+## The coffer in the street: shut, then open.
+func coffers(out: String) -> void:
+	var l: WarLoot = main.loot
+	while not l.done:
+		await get_tree().process_frame
+	for id: int in l.boxes:
+		var b: Dictionary = l.boxes[id]
+		for k in 2:
+			if k:
+				l.open(id)
+			var turn: float = b.node.rotation.y + 0.5
+			main.me.position = b.at + Vector3(sin(turn), 0, cos(turn)) * 1.5 + Vector3(0, 0.1, 0)
+			main.me.velocity = Vector3.ZERO
+			main.me.reset_physics_interpolation()
+			main.yaw = turn + PI - 0.25
+			main.face = turn + PI
+			main.pitch = -0.38
+			main.want = 2.9
+			main.dist = 2.9
+			main._lawn(true)
+			await get_tree().create_timer(1.0).timeout
+			await snap("%s/coffer_%d_%s.png" % [out, l.boxes.keys().find(id) + 1, "open" if k else "shut"])
+		main.ui.visible = false
+		main.set_process(false)
+		main.cam.fov = 42.0
+		main.cam.look_at_from_position(b.node.to_global(Vector3(-0.9, 1.25, 2.0)), b.node.to_global(Vector3(0.12, 0.34, 0)))
+		main.me.position = b.node.to_global(Vector3(-2.2, 0.1, 1.6))
+		main.me.reset_physics_interpolation()
+		await get_tree().create_timer(0.4).timeout
+		await snap("%s/coffer_%d_near.png" % [out, l.boxes.keys().find(id) + 1])
+		main.set_process(true)
+		main.ui.visible = true
+
+
+## A supply drop from the mark on the map to the last thing in it.
+func drop() -> void:
+	var l: WarLoot = main.loot
+	var d: WarDrop = main.drops
+	while not l.done:
+		await get_tree().physics_frame
+	var wrong := []
+	for i in 40:
+		var p := d.place()
+		if not d.open_ground(p.x, p.z):
+			wrong.append(p)
+	check("40 places for drops, all open and dry", wrong.is_empty(), str(wrong))
+	d.clock = WarDrop.TIMES[0] - WarDrop.BEFORE - 0.5
+	for i in 200:
+		await get_tree().physics_frame
+	check("it is announced 20 seconds before", d.drops.size() == 1 and d.drops[0].state == "shown", "%s in %s" % [d.drops[0].at.snappedf(0.1), d.region(d.drops[0].at)] if d.drops else "")
+	var one: Dictionary = d.drops[0]
+	one.left = 0.1
+	await get_tree().create_timer(0.3).timeout
+	check("it hangs high over the place", one.state == "falling" and one.node.position.y > one.at.y + 60.0, "")
+	main.me.position = one.at + Vector3(0.2, 0.1, 0.1)    # he waits right under it
+	main.me.velocity = Vector3.ZERO
+	one.node.position.y = one.at.y + 3.0
+	for i in 2000:
+		await get_tree().physics_frame
+		if one.state == "landed":
+			break
+	for i in 60:
+		await get_tree().physics_frame
+	var away := Vector2(main.me.position.x - one.at.x, main.me.position.z - one.at.z).length()
+	check("it lands and he is not under it", one.state == "landed" and away > 1.0 and absf(one.node.position.y - one.at.y) < 0.01, "%.1f m from it" % away)
+	var to: Vector3 = one.at - main.me.position
+	main.yaw = atan2(to.x, to.z)
+	main.pitch = -0.4
+	for i in 20:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	l.look_about()
+	check("he can open it", l.box == one.box, l.says())
+	main._do("talk")
+	await get_tree().create_timer(2.0).timeout
+	check("after two seconds it is still shut", l.working == one.box and not l.boxes[one.box].open, "%.1f s" % l.worked)
+	main.strike()
+	await get_tree().create_timer(0.3).timeout
+	check("a blow breaks it off", l.working == 0 and not l.boxes[one.box].open, "")
+	await get_tree().create_timer(2.5).timeout
+	l.look_about()
+	main._do("talk")
+	await get_tree().create_timer(4.3).timeout
+	l.look_about()
+	check("four seconds open it", l.boxes[one.box].open and one.opened and l.picked > 0, l.says())
+	for i in 3:
+		main._do("talk")
+		await get_tree().process_frame
+	check("what was in it is his", Net.own.gear.weapon in ["pole_2", "pole_3"] and Net.session.amount("star_iron") >= 8 or Net.session.amount("gourd_fury") == 2, str(Net.own.gear))
+
+
+func drop_pictures(out: String) -> void:
+	var l: WarLoot = main.loot
+	var d: WarDrop = main.drops
+	while not l.done:
+		await get_tree().process_frame
+	var at := Vector3(196.0, 0, 131.0)
+	for i in 300:                                        # open ground nearest the yard of the founders
+		var p := Vector2(196.0, 131.0) + Vector2.from_angle(i * 2.4) * sqrt(i) * 0.9
+		if d.open_ground(p.x, p.y):
+			at = Vector3(p.x, main.high_at(p.x, p.y), p.y)
+			break
+	var look := func(from: Vector2, to: Vector3, pitch_: float, far: float) -> void:
+		main.me.position = Vector3(from.x, main.high_at(from.x, from.y) + 0.1, from.y)
+		main.me.velocity = Vector3.ZERO
+		main.me.reset_physics_interpolation()
+		main.yaw = atan2(to.x - from.x, to.z - from.y)
+		main.face = main.yaw
+		main.pitch = pitch_
+		main.want = far
+		main.dist = far
+		main._lawn(true)
+		await get_tree().create_timer(0.7).timeout
+	var one := d.fall(at, d.contents(), 1.6)
+	var s := Vector2(at.x - 16.0, at.z + 9.0)
+	await look.call(s, at, 0.1, 5.0)
+	await snap(out + "/drop_light.png")
+	await get_tree().create_timer(1.2).timeout
+	one.node.position.y = at.y + 10.0
+	await get_tree().create_timer(1.3).timeout
+	await snap(out + "/drop_falling.png")
+	one.node.position.y = at.y + 0.3
+	one.smoke.preprocess = 13.0
+	one.smoke.restart()
+	await get_tree().create_timer(3.0).timeout
+	await look.call(s, at, 0.16, 5.0)
+	await snap(out + "/drop_smoke.png")
+	var h: Vector2 = Vector2(197, 52)
+	await look.call(h, at, -0.16, 4.5)
+	await get_tree().create_timer(0.5).timeout
+	await snap(out + "/drop_far.png")
+	main.want = 5.0
+	for p: Array in [["beside the smoke", Vector2(at.x - 5.0, at.z + 4.0), 0.1], ["within it", Vector2(at.x + 2.0, at.z + 1.6), 0.5]]:
+		await look.call(p[1], at, p[2], 5.0)
+		var n := 0
+		var t := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t < 3000:
+			await get_tree().process_frame
+			n += 1
+		print("BENCH %s: %d FPS" % [p[0], n / 3])
+	await look.call(Vector2(at.x - 1.5, at.z + 1.4), at, -0.35, 3.6)
+	l.look_about()
+	l.use()
+	await get_tree().create_timer(1.6).timeout
+	await snap(out + "/drop_opening.png")
+	await get_tree().create_timer(3.2).timeout
+	await snap(out + "/drop_open.png")
 
 
 func bench() -> void:

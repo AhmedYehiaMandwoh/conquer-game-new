@@ -1,36 +1,36 @@
 {
- "cord": {
+ "potion": {
   "type": "plain",
-  "color": "c9b78f",
-  "rough": 0.9,
+  "color": "b3201c",
+  "rough": 0.12,
   "metal": 0,
   "emit": 0
  },
- "wood": {
+ "leather": {
+  "type": "plain",
+  "color": "4c2f1d",
+  "rough": 0.7,
+  "metal": 0,
+  "emit": 0
+ },
+ "dark": {
   "scale": 0.8,
-  "tint": "8a5a34",
+  "tint": "4a2c1e",
   "mix": 0.85,
-  "bright": 2.4,
+  "bright": 2.0,
   "bump": 0.5,
   "rough": null,
   "vary": 0.3,
-  "name": "wood",
+  "name": "dark",
   "tex": "dark_wooden_planks",
   "type": "photo"
  },
- "sole": {
+ "lamp": {
   "type": "plain",
-  "color": "241810",
-  "rough": 0.9,
+  "color": "e2452a",
+  "rough": 0.8,
   "metal": 0,
-  "emit": 0
- },
- "cloth_r": {
-  "type": "plain",
-  "color": "a82018",
-  "rough": 0.85,
-  "metal": 0,
-  "emit": 0
+  "emit": 1.1
  },
  "sack": {
   "type": "plain",
@@ -39,31 +39,17 @@
   "metal": 0,
   "emit": 0
  },
- "iron": {
+ "cord": {
   "type": "plain",
-  "color": "9aa0a8",
-  "rough": 0.35,
-  "metal": 0.9,
-  "emit": 0
- },
- "plume": {
-  "type": "plain",
-  "color": "b3241a",
-  "rough": 0.8,
+  "color": "c9b78f",
+  "rough": 0.9,
   "metal": 0,
   "emit": 0
  },
- "gourd": {
+ "sole": {
   "type": "plain",
-  "color": "b5762c",
-  "rough": 0.35,
-  "metal": 0,
-  "emit": 0
- },
- "cloth_y": {
-  "type": "plain",
-  "color": "d99a24",
-  "rough": 0.85,
+  "color": "241810",
+  "rough": 0.9,
   "metal": 0,
   "emit": 0
  },
@@ -79,6 +65,53 @@
   "tex": "dark_wooden_planks",
   "type": "photo"
  },
+ "ore": {
+  "type": "plain",
+  "color": "5f7fb8",
+  "rough": 0.22,
+  "metal": 0.8,
+  "emit": 0.5
+ },
+ "cloth_r": {
+  "type": "plain",
+  "color": "a82018",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "steel": {
+  "type": "plain",
+  "color": "b9bec6",
+  "rough": 0.26,
+  "metal": 1,
+  "emit": 0
+ },
+ "gourd": {
+  "type": "plain",
+  "color": "b5762c",
+  "rough": 0.35,
+  "metal": 0,
+  "emit": 0
+ },
+ "cloth_w": {
+  "type": "plain",
+  "color": "ded5c2",
+  "rough": 0.85,
+  "metal": 0,
+  "emit": 0
+ },
+ "wood": {
+  "scale": 0.8,
+  "tint": "8a5a34",
+  "mix": 0.85,
+  "bright": 2.4,
+  "bump": 0.5,
+  "rough": null,
+  "vary": 0.3,
+  "name": "wood",
+  "tex": "dark_wooden_planks",
+  "type": "photo"
+ },
  "gold": {
   "metal": 1,
   "rough": 0.28,
@@ -91,16 +124,9 @@
   "color": "d09a34",
   "type": "plain"
  },
- "leather": {
+ "cloth_y": {
   "type": "plain",
-  "color": "4c2f1d",
-  "rough": 0.7,
-  "metal": 0,
-  "emit": 0
- },
- "cloth_w": {
-  "type": "plain",
-  "color": "ded5c2",
+  "color": "d99a24",
   "rough": 0.85,
   "metal": 0,
   "emit": 0
@@ -112,37 +138,25 @@
   "metal": 0,
   "emit": 0
  },
- "steel": {
+ "flame": {
   "type": "plain",
-  "color": "b9bec6",
-  "rough": 0.26,
-  "metal": 1,
-  "emit": 0
+  "color": "ffb347",
+  "rough": 0.6,
+  "metal": 0,
+  "emit": 7
  },
- "potion": {
+ "plume": {
   "type": "plain",
-  "color": "b3201c",
-  "rough": 0.12,
+  "color": "b3241a",
+  "rough": 0.8,
   "metal": 0,
   "emit": 0
  },
- "ore": {
+ "iron": {
   "type": "plain",
-  "color": "5f7fb8",
-  "rough": 0.22,
-  "metal": 0.8,
-  "emit": 0.5
- },
- "dark": {
-  "scale": 0.8,
-  "tint": "4a2c1e",
-  "mix": 0.85,
-  "bright": 2.0,
-  "bump": 0.5,
-  "rough": null,
-  "vary": 0.3,
-  "name": "dark",
-  "tex": "dark_wooden_planks",
-  "type": "photo"
+  "color": "9aa0a8",
+  "rough": 0.35,
+  "metal": 0.9,
+  "emit": 0
  }
 }

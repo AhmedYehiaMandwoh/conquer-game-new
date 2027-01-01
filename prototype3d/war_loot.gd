@@ -23,6 +23,11 @@ var lying := {}              ## id -> {id, item, n, look, node, at}
 var near := []               ## what he can reach now, best things first
 var picked := 0              ## the id he looks at
 var done := false
+var boxes := {}              ## what beaten fighters left: id -> {id, name, at, node, lid, open, things}
+var box := 0                 ## the coffer he looks at, or 0
+var working := 0             ## the chest being opened now: a supply drop takes its time
+var worked := 0.0
+var chosen := 0              ## which of the things in it, by id
 var _next := 1
 var _parts := {}
 var _mats := {}
@@ -35,7 +40,7 @@ var _shown := ""
 
 func build() -> void:
 	war.spec.merge(JSON.parse_string(FileAccess.get_file_as_string(A + "materials.json")))
-	for k: String in ["helmet", "plume", "sword", "bow", "quiver", "pole", "flask", "gourd", "plate", "boots", "pouch"]:
+	for k: String in ["helmet", "plume", "sword", "bow", "quiver", "pole", "flask", "gourd", "plate", "boots", "pouch", "coffer", "coffer_lid", "drop", "drop_lid", "drop_lantern", "drop_spent"]:
 		var root: Node = load(A + k + ".glb").instantiate()
 		_parts[k] = []
 		for q: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -58,6 +63,13 @@ func build() -> void:
 		var turn := r.randf() * TAU
 		if _firm(at):
 			lay(got[0], got[1], at, got[2], turn)
+	for f: Array in [[Vector3(war.spot(104, 68.3).x, 4.9, war.spot(104, 68.3).y), 2.6], [Vector3(216.2, 7.3, 161.2), 0.5]]:
+		var had := []                              # nobody falls yet: two coffers stand where the drawing has them
+		for kind: String in WORN:
+			var level := r.randi_range(1, 2)
+			had.append({"item": GEAR[kind][level], "n": 1, "look": ["sword", "bow", "pole"][r.randi() % 3] if kind == "weapon" else ""})
+		had.append_array([{"item": "potion_hp", "n": r.randi_range(2, 5), "look": ""}, {"item": "potion_mp", "n": r.randi_range(1, 3), "look": ""}, {"item": "star_iron", "n": r.randi_range(3, 8), "look": ""}])
+		fell("Fallen Fighter", had, f[0], f[1])
 	done = true
 	print("WAR things on the ground %d" % lying.size())
 
@@ -195,6 +207,7 @@ func _firm(at: Vector3) -> bool:
 
 ## Lays a thing on whatever floor is under this place, along its slope. Returns its id.
 func lay(item: String, n: int, at: Vector3, look := "", turn := 0.0) -> int:
+	at.y = maxf(at.y, war.high_at(at.x, at.z))
 	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at - Vector3(0, 2.5, 0), 1, [war.me.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	var up := Vector3.UP
@@ -217,8 +230,137 @@ func gone(id: int) -> void:
 		_wait = 0.0
 
 
+# ---------------------------------------------------------------- what the beaten leave
+## Somebody fell here: all he had goes into his coffer, and his weapon stands in the ground by it. Returns its id.
+## things: [{item, n, look}]
+func fell(name_: String, things: Array, at: Vector3, turn := 0.0) -> int:
+	at.y = maxf(at.y, war.high_at(at.x, at.z))         # never under the land
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3(0, 0.6, 0), at - Vector3(0, 6.0, 0), 1, [war.me.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var up := Vector3.UP
+	if hit:
+		at = hit.position
+		up = hit.normal if hit.normal.y > 0.5 else Vector3.UP
+	var o := Node3D.new()
+	o.transform = Transform3D(Basis(Quaternion(Vector3.UP, up)) * Basis(Vector3.UP, turn) * Basis.from_scale(Vector3.ONE * SIZE), at)
+	add_child(o)
+	_build("coffer", o, 70.0)
+	var lid := Node3D.new()
+	lid.position = Vector3(0, 0.36, -0.26)
+	o.add_child(lid)
+	_build("coffer_lid", lid, 70.0)
+	var b := {"id": _next, "name": name_, "at": at, "node": o, "lid": lid, "open": false, "things": [], "says": "Open what %s left" % name_, "title": "Left by " + name_, "hold": 0.0, "skip": []}
+	_next += 1
+	for t: Dictionary in things:
+		_into(b, t)
+		if Net.game.catalog.items[t.item].slot == "weapon":
+			var w := Node3D.new()                      # point down; a bow stands on its tip, leaning
+			var look: String = t.look if t.get("look", "") != "" else "pole"
+			var down := Basis(Vector3.BACK, -PI / 2)   # its length along the height
+			w.transform = {"sword": Transform3D(Basis(Vector3.BACK, 0.10) * down, Vector3(0.62, 0.66, 0.05)), "pole": Transform3D(Basis(Vector3.BACK, 0.07) * down, Vector3(0.62, 0.72, 0.05)),
+				"bow": Transform3D(Basis(Vector3.RIGHT, -0.45) * down, Vector3(0.58, 0.66, 0.12))}[look]
+			o.add_child(w)
+			_build(look, w, 70.0)
+			b["stuck"] = [b.things[-1].id, w]
+	boxes[b.id] = b
+	return b.id
+
+
+## A chest of another's making (a supply drop): its own node, lid and body, and the seconds it takes to open.
+func chest(name_: String, things: Array, at: Vector3, node: Node3D, lid: Node3D, body: StaticBody3D, hold: float) -> int:
+	var b := {"id": _next, "name": name_, "at": at, "node": node, "lid": lid, "open": false, "things": [], "says": "Open " + name_, "title": "In " + name_, "hold": hold, "skip": [body.get_rid()]}
+	_next += 1
+	for t: Dictionary in things:
+		_into(b, t)
+	boxes[b.id] = b
+	return b.id
+
+
+func _into(b: Dictionary, t: Dictionary) -> void:
+	b.things.append({"id": _next, "item": t.item, "n": int(t.n), "look": t.get("look", ""), "at": b.at, "box": b.id})
+	_next += 1
+
+
+func _build(k: String, under: Node3D, far: float) -> void:
+	for p: Array in _parts[k]:
+		var m := MeshInstance3D.new()
+		m.mesh = p[0]
+		m.material_override = _mat(p[1])
+		m.visibility_range_end = far
+		under.add_child(m)
+
+
+func open(id: int) -> void:
+	var b: Dictionary = boxes[id]
+	if b.open:
+		return
+	b.open = true
+	var tw := create_tween()
+	tw.tween_property(b.lid, "rotation:x", -1.95, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Sound.play("open", 0.0, -4.0)
+	_wait = 0.0
+
+
+## The wheel goes through what is in the open coffer before him. True if it was for that.
+func wheel(by: int) -> bool:
+	if box == 0 or not boxes[box].open or boxes[box].things.size() < 2:
+		return false
+	var l: Array = boxes[box].things
+	var i := 0
+	for j in l.size():
+		if l[j].id == chosen:
+			i = j
+	chosen = l[posmod(i + by, l.size())].id
+	look_about()
+	return true
+
+
+## The talk key: opens the coffer he looks at, or takes the thing.
+func use() -> void:
+	if box and not boxes[box].open and boxes[box].hold > 0.0:
+		if working != box:
+			working = box
+			worked = 0.0
+			Sound.play("click", 0.0, -4.0)
+	elif box and not boxes[box].open:
+		open(box)
+		look_about()
+	elif picked:
+		take(picked)
+
+
+func says() -> String:
+	if box and not boxes[box].open:
+		return boxes[box].says if working != box else ""
+	return "Take " + named(_find(picked).item) if picked else ""
+
+
+func _find(id: int) -> Dictionary:
+	for t: Dictionary in near:
+		if t.id == id:
+			return t
+	return {}
+
+
+func _reached(at: Vector3, space: PhysicsDirectSpaceState3D, skip: Array[RID] = []) -> bool:
+	var he: Vector3 = war.me.position
+	var q: Vector3 = at - he
+	if absf(q.y) > 1.3 or q.x * q.x + q.z * q.z > REACH * REACH:
+		return false
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(he + Vector3(0, 1.2, 0), at + Vector3(0, 0.25, 0), 1, skip)).is_empty()   # not through a wall, nor through the floor
+
+
 # ---------------------------------------------------------------- within reach
 func _process(dt: float) -> void:
+	if working:                                    # a blow, a leap or a step away breaks it off
+		var he: Vector3 = war.me.position
+		if Vector2(boxes[working].at.x - he.x, boxes[working].at.z - he.z).length() > REACH or war.busy() or not war.me.is_on_floor():
+			working = 0
+		else:
+			worked += dt
+			if worked >= boxes[working].hold:
+				open(working)
+				working = 0
 	_wait -= dt
 	if not done or _wait > 0.0 or war.me == null:
 		return
@@ -227,15 +369,10 @@ func _process(dt: float) -> void:
 
 
 func look_about() -> void:
-	var he: Vector3 = war.me.position
 	near = []
 	var space := get_world_3d().direct_space_state
 	for t: Dictionary in lying.values():
-		var q: Vector3 = t.at - he
-		if absf(q.y) > 1.3 or q.x * q.x + q.z * q.z > REACH * REACH:
-			continue
-		var ray := PhysicsRayQueryParameters3D.create(he + Vector3(0, 1.2, 0), t.at + Vector3(0, 0.25, 0), 1)
-		if space.intersect_ray(ray).is_empty():    # not through a wall, nor through the floor
+		if _reached(t.at, space):
 			near.append(t)
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var x := level_of(a.item)
@@ -249,6 +386,24 @@ func look_about() -> void:
 		if score < least:
 			least = score
 			picked = t.id
+	box = 0
+	for b: Dictionary in boxes.values():
+		if b.things.is_empty() or not _reached(b.at, space, Array(b.skip, TYPE_RID, "", null)):
+			continue
+		var score := _aim(b.at + Vector3(0, 0.3, 0))
+		if score < least:
+			least = score
+			box = b.id
+	if box:
+		picked = 0
+		if boxes[box].open:
+			var l: Array = boxes[box].things
+			l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				return _worth(a.item) > _worth(b.item) if _worth(a.item) != _worth(b.item) else a.id < b.id)
+			if not l.any(func(t: Dictionary) -> bool: return t.id == chosen):
+				chosen = l[0].id                       # the best for him comes first
+			picked = chosen
+			near = l.duplicate() + near
 	_list()
 
 
@@ -260,11 +415,20 @@ func _aim(at: Vector3) -> float:
 
 ## Is a thing to be taken before this door is worked? Whichever of the two he looks at.
 func first(door: Dictionary) -> bool:
-	if picked == 0 or not lying.has(picked):
+	if picked == 0 and box == 0:
 		return false
 	if door.is_empty():
 		return true
-	return _aim(lying[picked].at) < minf(_aim(door.at + Vector3(0, 1.2, 0)), _aim(door.at + Vector3(0, 0.5, 0)))
+	return _aim(boxes[box].at + Vector3(0, 0.3, 0) if box else _find(picked).get("at", Vector3.INF)) < minf(_aim(door.at + Vector3(0, 1.2, 0)), _aim(door.at + Vector3(0, 0.5, 0)))
+
+
+## What is better than what he wears comes before the rest, then what is worn no better goes last.
+func _worth(item: String) -> int:
+	var slot: String = Net.game.catalog.items[item].slot
+	if not slot in WORN:
+		return 10
+	var more := level_of(item) - level_of(Net.own.gear.get(slot, ""))
+	return 20 + more if more > 0 else more
 
 
 func named(item: String) -> String:
@@ -273,15 +437,19 @@ func named(item: String) -> String:
 
 ## Takes one thing off the ground: what is worn goes on, and what he wore lies there instead.
 func take(id: int) -> bool:
-	if not near.any(func(t: Dictionary) -> bool: return t.id == id) or not lying.has(id):
+	var t := _find(id)
+	if t.is_empty():
 		return false
-	var t: Dictionary = lying[id]
+	var from: Dictionary = boxes.get(t.get("box", 0), {})
 	var slot: String = Net.game.catalog.items[t.item].slot
 	if slot in WORN:
 		var old: String = Net.own.gear.get(slot, "")
 		Net.own.gear[slot] = t.item
-		if old != "":
-			lay(old, 1, t.at, Net.own.get("look", "") if slot == "weapon" else "", t.node.rotation.y)
+		var look: String = Net.own.get("look", "") if slot == "weapon" else ""
+		if old != "" and not from.is_empty():
+			_into(from, {"item": old, "n": 1, "look": look})
+		elif old != "":
+			lay(old, 1, t.at, look, t.node.rotation.y)
 		if slot == "weapon":
 			Net.own["look"] = t.look
 		Net.bag_changed()
@@ -292,7 +460,13 @@ func take(id: int) -> bool:
 		Net.bag_changed()
 	Sound.play("equip" if slot in WORN else "pick", 0.0, -4.0)
 	war.hud.say("system", "You took %s%s." % [named(t.item), " x%d" % t.n if t.n > 1 else ""])
-	gone(id)
+	if from.is_empty():
+		gone(id)
+	else:
+		from.things.erase(t)
+		if from.has("stuck") and from.stuck[0] == t.id:   # the weapon that stood by it is his now
+			from.stuck[1].queue_free()
+			from.erase("stuck")
 	look_about()
 	return true
 
@@ -324,7 +498,7 @@ func note(t: Dictionary) -> Array:
 
 
 func _list() -> void:
-	var key := ",".join(near.map(func(t: Dictionary) -> String: return str(t.id))) + "/%d/%s" % [picked, str(Net.own.gear)]
+	var key := ",".join(near.map(func(t: Dictionary) -> String: return str(t.id))) + "/%d/%d/%s" % [picked, box, str(Net.own.gear)]
 	if key == _shown:
 		return
 	_shown = key
@@ -334,12 +508,17 @@ func _list() -> void:
 		c.queue_free()
 	if near.is_empty():
 		return
-	_rows.add_child(UiSkin.label("On the ground", 11, UiSkin.GOLD))
+	if near[0].has("box"):
+		_rows.add_child(UiSkin.label(boxes[box].title, 11, UiSkin.GOLD))
 	var from := 0                                  # the one he looks at is always among the rows shown
 	for i in near.size():
 		if near[i].id == picked:
 			from = clampi(i - ROWS + 1, 0, maxi(0, near.size() - ROWS))
+	var ground := false
 	for t: Dictionary in near.slice(from, from + ROWS):
+		if not t.has("box") and not ground:
+			ground = true
+			_rows.add_child(UiSkin.label("On the ground", 11, UiSkin.GOLD))
 		_rows.add_child(_row(t))
 	if near.size() > ROWS:
 		_rows.add_child(UiSkin.label("and %d more" % (near.size() - ROWS), 9))

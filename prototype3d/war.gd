@@ -27,6 +27,7 @@ var ground: StaticBody3D
 var swims := false
 var houses: WarHouses
 var loot: WarLoot
+var drops: WarDrop
 var _jam := 0.0
 var _tuft: ArrayMesh
 var _blade: ShaderMaterial
@@ -88,6 +89,10 @@ func _ready() -> void:
 	add_child(loot)
 	loot.begin()
 	loot.build()
+	drops = WarDrop.new()
+	drops.war = self
+	add_child(drops)
+	drops.build()
 	_lawn(true)
 	print("WAR ready in %d ms" % (Time.get_ticks_msec() - t0))
 	Sound.hush()
@@ -587,7 +592,7 @@ func _process(dt: float) -> void:
 	if _prompt.text == "" and not hud.windows.any_open():
 		var d := houses.near_door()
 		if loot.first(d):
-			_prompt.text = "%s   Take %s" % [Keys.long("talk"), loot.named(loot.lying[loot.picked].item)]
+			_prompt.text = "%s   %s" % [Keys.long("talk"), loot.says()] if loot.says() != "" else ""
 		elif not d.is_empty():
 			_prompt.text = "%s   %s" % [Keys.long("talk"), "Open the door" if d.shut else "Close the door"]
 		elif houses.can_leap():
@@ -598,12 +603,18 @@ func _do(what: String) -> void:
 	if what == "talk":
 		var d := houses.near_door()
 		if loot.first(d):
-			loot.take(loot.picked)
+			loot.use()
 			return
 		if not d.is_empty():
 			houses.work(d)
 			return
 	super(what)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and loot.wheel(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1):
+		return
+	super(e)
 
 
 func strike() -> void:
