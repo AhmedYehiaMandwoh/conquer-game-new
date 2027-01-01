@@ -51,7 +51,7 @@ func skills() -> Array:
 func amount(name: String) -> int:
 	var n := 0
 	for s: Dictionary in bag.slots:
-		if s.get("item", "") == name:
+		if name != "" and s.get("item", "") == name:      # an empty square is {}
 			n += int(s.n)
 	return n
 

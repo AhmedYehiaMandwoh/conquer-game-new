@@ -360,6 +360,14 @@ func play(out: String) -> void:
 	check("worn, it protects", Net.own.gear.get("armor", "") == "armor_monkey_1" and Net.session.stats.defense > d0, "defense %d to %d" % [d0, Net.session.stats.defense])
 	Net.send("sell", {"npc": w.shop_id, "slot": Net.session.find("potion_hp"), "n": 1})
 	check("and buys", Net.session.amount("potion_hp") == 4)
+	var bottles: Dictionary = Net.own.bag[Net.session.find("potion_hp")].duplicate()
+	var square: int = Net.session.find("potion_hp")
+	Net.take(square, int(bottles.n))                 # he drinks the last one
+	Net.bag_changed()
+	await secs(0.3)
+	check("an empty square holds nothing", Net.session.amount("potion_hp") == 0 and Net.session.amount("") == 0)
+	Net.own.bag[square] = bottles
+	Net.bag_changed()
 	await secs(0.3)
 	await snap("%s/ui_tailor.png" % out)
 	while w.close_top():
