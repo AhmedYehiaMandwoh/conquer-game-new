@@ -1422,14 +1422,23 @@ func _hunt(kind: String) -> void:
 	print("potions used: ", before - s().amount(f1))
 	await wait(0.4)
 	await shot(kind + "_4")
-	if w().me().is_alive() and float(w().me().info.hp) < float(w().me().info.max_hp) - 20.0:
-		await wait(1.7)  # a potion taken a moment ago makes the next one wait 1.5 s
+	# A potion is only drunk when he is short of health: at full health the server answers
+	# "You do not need that now." and nothing changes, which reads exactly like a dead key.
+	# So he is put short of health first, and the numbers asked for are the server's own
+	# (s().stats), not the drawn health, which can differ from what the server decides on.
+	await _hurt()
+	if w().me().is_alive() and float(s().stats.hp) < float(s().stats.max_hp) - 20.0:
+		await until(func() -> bool: return s().cooldown("potion") <= 0.0, 3.0)  # the server's cooldown, not a guess
 		var in_slot := String(hud()._potions[0].what)  # read it as it is pressed: the bag moves about
 		var had := s().amount(in_slot)
-		var hp := float(w().me().info.hp)
+		var hp := float(s().stats.hp)
 		await key(KEY_F1)
-		var drank := await until(func() -> bool: return s().amount(in_slot) < had or float(w().me().info.hp) > hp, 3.0)
-		print("F1 held ", in_slot, " ", had, " now ", s().amount(in_slot), "; hp ", hp, " now ", w().me().info.hp)
+		var drank := await until(func() -> bool: return s().amount(in_slot) < had or float(s().stats.hp) > hp, 3.0)
+		print("F1 held ", in_slot, " ", had, " now ", s().amount(in_slot), "; hp ", hp, " now ", s().stats.hp)
+		if not drank:  # a red run has to say what the server saw, or it explains nothing
+			print("no drink: server hp %s of %s, drawn hp %s of %s, cooldown %.2f, last line: %s" % [
+				s().stats.hp, s().stats.max_hp, w().me().info.hp, w().me().info.max_hp,
+				s().cooldown("potion"), _last_line()])
 		check("F1 drinks the potion in its slot and heals", drank)
 	# Space takes the nearest thing on the ground. The first try is from where the fight ended, since he
 	# was standing over the body; if that is not enough, walk to the drop and try again. Either way the
@@ -1452,6 +1461,29 @@ func _hunt(kind: String) -> void:
 			took = await until(func() -> bool: return not w().drops.has(n), 5.0)
 			print("space after walking: within reach ", close, ", him at ", w().me().tile, ", taken ", took)
 		check("space picks something up off the ground", took)
+
+
+## Puts him short of full health, which is the only state a potion is drunk in: the fight
+## usually leaves him short, and when it does not, the nearest beast is asked to open him
+## up. The wait is bounded, and what happened is printed either way.
+func _hurt(short := 20.0, limit := 20.0) -> void:
+	if float(s().stats.hp) < float(s().stats.max_hp) - short:
+		return
+	var a := foe("grey_wolf")
+	if a == null:
+		print("nothing to open him up: hp %s of %s and no grey_wolf on the map" % [s().stats.hp, s().stats.max_hp])
+		return
+	await travel(a.tile, 12.0)
+	var end := Time.get_ticks_msec() + int(limit * 1000)
+	while Time.get_ticks_msec() < end and float(s().stats.hp) >= float(s().stats.max_hp) - short:
+		await wait(0.5)
+	print("opened him up: hp %s of %s" % [s().stats.hp, s().stats.max_hp])
+
+
+## The last line the client was told, so a failed check can repeat what the server said.
+func _last_line() -> String:
+	var lines := hud()._chat_log.text.split("\n", false)
+	return String(lines[lines.size() - 1]) if lines.size() > 0 else ""
 
 
 ## How many marks the ground holds within reach of a point, for the blood checks.
