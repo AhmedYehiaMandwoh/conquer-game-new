@@ -1173,21 +1173,25 @@ func _deaths() -> void:
 		return
 	var id := int(m.info.id)
 	# a copy's blow: the server sends it as its own message, with the player it belongs to
-	var marks := w()._blood.size()
+	# The mark is asked for by identity: the ground keeps at most BLOOD_MAX marks, so a full
+	# ground never grows a bigger count, and an old mark going away leaves the count as it was.
+	var had := w()._blood.duplicate()
+	var found := {"mark": null}
 	m.set_health(1)
 	w().copy({"id": w().self_id, "by": 0, "target": id, "damage": 9, "hp": 0})
 	check("a copy's blow fells him", await until(func() -> bool: return m._act == "death", 3.0))
-	check("a copy's blow marks the ground", await until(func() -> bool: return w()._blood.size() > marks, 8.0))
+	check("a copy's blow marks the ground", await until(_fresh_mark.bind(m.position, had, found), 8.0))
 	# the same id comes back to life: he must be able to fall and bleed again
 	m.set_health(60)
 	check("he stands up again with the same id", await until(func() -> bool: return m.is_alive() and m._act != "death", 3.0))
 	# the last blow of a chain, which arrives as a run of hits in one message
-	marks = w()._blood.size()
+	had = w()._blood.duplicate()
+	found = {"mark": null}
 	m.set_health(1)
 	w().strike({"id": w().self_id, "skill": "blow", "round": 3, "of": 3,
 		"hits": [{"id": id, "hp": 1, "damage": 2}, {"id": id, "hp": 0, "damage": 3}]})
 	check("the last blow of a chain fells him", await until(func() -> bool: return m._act == "death", 3.0))
-	check("the last blow of a chain marks the ground", await until(func() -> bool: return w()._blood.size() > marks, 8.0))
+	check("the last blow of a chain marks the ground", await until(_fresh_mark.bind(m.position, had, found), 8.0))
 	print("marks after both falls: ", w()._blood.size())
 
 
@@ -1283,9 +1287,10 @@ func _field() -> void:
 	# straw does not bleed
 	var d := _mark()
 	if d:
-		var n := w()._blood.size()
+		# only the ground around the dummy: a beast bleeding across the map is not his doing
+		var n := _blood_near(d.position).size()
 		w().bleed(d)
-		check("a training dummy leaves no blood", w()._blood.size() == n)
+		check("a training dummy leaves no blood", _blood_near(d.position).size() == n)
 
 
 func _blows() -> void:
@@ -1367,7 +1372,10 @@ func _hunt(kind: String) -> void:
 	# walk up to it; it wanders, so aim again until it is close
 	for i in 6:
 		if foe(kind) and foe(kind).tile.distance_to(w().me().tile) > 5.0:
-			await travel(foe(kind).tile, 9.0)
+			# a beast can stand where he cannot walk, and then the path comes back empty and he
+			# never moves: aim at the nearest tile beside it that he can land on
+			var goal := foe(kind).tile
+			await travel(goal if w().can_land(goal) else _landing_beside(goal), 9.0)
 	check("reached " + kind, foe(kind) != null and foe(kind).tile.distance_to(w().me().tile) < 9.0)
 	# Every mark on the ground before the fight starts: the mark for this kill is the one that
 	# is not among them. Taken here because the mark is laid while the body falls, so anything
@@ -1389,7 +1397,7 @@ func _hunt(kind: String) -> void:
 	var before := s().amount(f1)
 	for i in 3:
 		await wait(0.6)
-		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):  # others may have joined in
+		if float(s().stats.hp) < 0.6 * float(s().stats.max_hp):  # others may have joined in
 			await key(KEY_F1)
 		await shot("%s_%d" % [kind, i + 1])
 	var spot: Vector2 = w().actors[id].position if w().actors.has(id) else w().me().position
@@ -1397,7 +1405,7 @@ func _hunt(kind: String) -> void:
 	while _up(id) and w().me().is_alive() and Time.get_ticks_msec() < end:
 		if w().actors.has(id):
 			spot = w().actors[id].position  # where he is now: the last place he stood is where he falls
-		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):
+		if float(s().stats.hp) < 0.6 * float(s().stats.max_hp):
 			await key(KEY_F1)
 		await key([KEY_1, KEY_2, KEY_3][randi() % 3])
 		if w().target_id != id and _up(id):
