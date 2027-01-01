@@ -1397,7 +1397,10 @@ func _hunt(kind: String) -> void:
 	var before := s().amount(f1)
 	for i in 3:
 		await wait(0.6)
-		if float(s().stats.hp) < 0.6 * float(s().stats.max_hp):  # others may have joined in
+		# The server sends no "stats" when a blow lands (harm() only returns the hit), so the
+		# drawn health is the fresher of the two in a fight: it comes from the hit and health
+		# messages, which carry the server's own hp. s().stats can sit stale until the fight ends.
+		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):  # others may have joined in
 			await key(KEY_F1)
 		await shot("%s_%d" % [kind, i + 1])
 	var spot: Vector2 = w().actors[id].position if w().actors.has(id) else w().me().position
@@ -1405,7 +1408,7 @@ func _hunt(kind: String) -> void:
 	while _up(id) and w().me().is_alive() and Time.get_ticks_msec() < end:
 		if w().actors.has(id):
 			spot = w().actors[id].position  # where he is now: the last place he stood is where he falls
-		if float(s().stats.hp) < 0.6 * float(s().stats.max_hp):
+		if float(w().me().info.hp) < 0.6 * float(w().me().info.max_hp):
 			await key(KEY_F1)
 		await key([KEY_1, KEY_2, KEY_3][randi() % 3])
 		if w().target_id != id and _up(id):
@@ -1475,13 +1478,15 @@ func _hunt(kind: String) -> void:
 	# So he is put short of health first, and the numbers asked for are the server's own
 	# (s().stats), not the drawn health, which can differ from what the server decides on.
 	await _hurt()
-	if w().me().is_alive() and float(s().stats.hp) < float(s().stats.max_hp) - 20.0:
+	if w().me().is_alive() and minf(float(s().stats.hp), float(w().me().info.hp)) < float(s().stats.max_hp) - 20.0:
 		await until(func() -> bool: return s().cooldown("potion") <= 0.0, 3.0)  # the server's cooldown, not a guess
 		var in_slot := String(hud()._potions[0].what)  # read it as it is pressed: the bag moves about
 		var had := s().amount(in_slot)
 		var hp := float(s().stats.hp)
+		var drawn := float(w().me().info.hp)
 		await key(KEY_F1)
-		var drank := await until(func() -> bool: return s().amount(in_slot) < had or float(s().stats.hp) > hp, 3.0)
+		var drank := await until(func() -> bool: return s().amount(in_slot) < had \
+			or float(s().stats.hp) > hp or float(w().me().info.hp) > drawn, 3.0)
 		print("F1 held ", in_slot, " ", had, " now ", s().amount(in_slot), "; hp ", hp, " now ", s().stats.hp)
 		if not drank:  # a red run has to say what the server saw, or it explains nothing
 			print("no drink: server hp %s of %s, drawn hp %s of %s, cooldown %.2f, last line: %s" % [
@@ -1505,7 +1510,7 @@ func _landing_beside(at: Vector2) -> Vector2:
 ## usually leaves him short, and when it does not, the nearest beast is asked to open him
 ## up. The wait is bounded, and what happened is printed either way.
 func _hurt(short := 20.0, limit := 20.0) -> void:
-	if float(s().stats.hp) < float(s().stats.max_hp) - short:
+	if minf(float(s().stats.hp), float(w().me().info.hp)) < float(s().stats.max_hp) - short:
 		return
 	var a := foe("grey_wolf")
 	if a == null:
@@ -1513,7 +1518,7 @@ func _hurt(short := 20.0, limit := 20.0) -> void:
 		return
 	await travel(a.tile, 12.0)
 	var end := Time.get_ticks_msec() + int(limit * 1000)
-	while Time.get_ticks_msec() < end and float(s().stats.hp) >= float(s().stats.max_hp) - short:
+	while Time.get_ticks_msec() < end and minf(float(s().stats.hp), float(w().me().info.hp)) >= float(s().stats.max_hp) - short:
 		await wait(0.5)
 	print("opened him up: hp %s of %s" % [s().stats.hp, s().stats.max_hp])
 
