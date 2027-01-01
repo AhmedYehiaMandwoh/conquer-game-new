@@ -28,6 +28,8 @@ var swims := false
 var houses: WarHouses
 var loot: WarLoot
 var drops: WarDrop
+var climb: Climb
+var forge: WarForge
 var _jam := 0.0
 var _tuft: ArrayMesh
 var _blade: ShaderMaterial
@@ -84,6 +86,10 @@ func _ready() -> void:
 	var b: Vector2 = spot(18, 46)
 	set_down(b.x, b.y, atan2(108.0 - b.x, 122.0 - b.y))
 	_screen()
+	climb = Climb.new()
+	climb.war = self
+	add_child(climb)
+	climb.build()
 	loot = WarLoot.new()
 	loot.war = self
 	add_child(loot)
@@ -93,11 +99,19 @@ func _ready() -> void:
 	drops.war = self
 	add_child(drops)
 	drops.build()
+	forge = WarForge.new()
+	forge.war = self
+	add_child(forge)
+	forge.build()
 	_lawn(true)
 	print("WAR ready in %d ms" % (Time.get_ticks_msec() - t0))
 	Sound.hush()
 	if "--trip" in OS.get_cmdline_user_args():
 		pass
+	elif "--climb" in OS.get_cmdline_user_args():
+		var c: Node = load("res://climb_check.gd").new()
+		c.set("main", self)
+		add_child(c)
 	elif OS.get_cmdline_user_args().size() > 0:
 		var t: Node = load("res://war_check.gd").new()
 		t.set("main", self)
@@ -550,6 +564,11 @@ func _physics_process(dt: float) -> void:
 		houses.carry(dt)
 		world.me().tile = Vector2(me.position.x, me.position.z)
 		return
+	if climb.on:
+		climb.carry(dt)
+		world.me().tile = Vector2(me.position.x, me.position.z)
+		world.me().yaw = face
+		return
 	if (hop or _held("jump") > 0.0) and not _sky and stance == 0 and not busy() and houses.leap():
 		hop = false
 		_sky = true
@@ -591,7 +610,14 @@ func _process(dt: float) -> void:
 		cam.global_position.y = maxf(e.y, maxf(high_at(e.x, e.z), wet_at(e.x, e.z)) + 0.55)
 	if _prompt.text == "" and not hud.windows.any_open():
 		var d := houses.near_door()
-		if loot.first(d):
+		var line := climb.near()
+		if climb.on:
+			_prompt.text = "%s / %s   Up, down      %s   Jump off      %s   Let go" % [Keys.long("forward"), Keys.long("back"), Keys.long("jump"), Keys.long("talk")] if climb.over < 0.0 else ""
+		elif forge.first():
+			_prompt.text = forge.says()
+		elif climb.first(line):
+			_prompt.text = "%s   %s" % [Keys.long("talk"), climb.says(line)]
+		elif loot.first(d):
 			_prompt.text = "%s   %s" % [Keys.long("talk"), loot.says()] if loot.says() != "" else ""
 		elif not d.is_empty():
 			_prompt.text = "%s   %s" % [Keys.long("talk"), "Open the door" if d.shut else "Close the door"]
@@ -599,9 +625,24 @@ func _process(dt: float) -> void:
 			_prompt.text = "%s   Leap through the window" % Keys.long("jump")
 
 
+func busy() -> bool:
+	return super() or not climb.on.is_empty()          # both hands are on the rope
+
+
 func _do(what: String) -> void:
+	if climb.on and what in ["talk", "crouch"]:
+		if what == "talk" and climb.over < 0.0:
+			climb.leave()
+		return
 	if what == "talk":
 		var d := houses.near_door()
+		if forge.first():
+			forge.use()
+			return
+		var line := climb.near()
+		if climb.first(line):
+			climb.take(line)
+			return
 		if loot.first(d):
 			loot.use()
 			return

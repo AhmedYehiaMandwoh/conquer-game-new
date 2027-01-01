@@ -221,6 +221,8 @@ func _things() -> void:
 			by[q[0]] = []
 		by[q[0]].append(t)
 	for n: String in by:
+		if n == "rope1":                             # climb.gd twists these itself, strand by strand
+			continue
 		var got := _load("thing_" + n)
 		for t: Transform3D in by[n]:
 			var body: StaticBody3D = null

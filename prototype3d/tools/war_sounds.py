@@ -23,3 +23,8 @@ k = np.exp(-((np.arange(400) / 90.) ** 1)) * np.sin(np.arange(400) * .16)
 creak = np.convolve(creak * (1 + .5 * r.normal(size=t.size)), k)[:t.size] * np.sin(np.pi * t / .75) ** .6
 u = np.clip(t - .55, 0, 9)
 save("door", creak / np.abs(creak).max() * .5 + np.where(t > .55, np.sin(2 * np.pi * 92 * u) * np.exp(-u * 30) + r.normal(size=t.size) * np.exp(-u * 90) * .4, 0))
+t = np.arange(int(S * 1.3)) / S                                                        # a hammer on an anvil: a bar of steel rings out of tune with itself
+a = r.normal(size=t.size) * np.exp(-t * 220) * .8 + np.sin(2 * np.pi * 150 * t) * np.exp(-t * 55) * .9
+for f, k, q in ((1180, .55, 7), (1196, .35, 6), (2490, .5, 9), (3270, .22, 12), (4710, .30, 15), (6930, .16, 24), (9150, .08, 34)):
+    a += np.sin(2 * np.pi * f * t + f) * k * np.exp(-t * q)
+save("anvil", a * np.clip((1.3 - t) * 8, 0, 1))

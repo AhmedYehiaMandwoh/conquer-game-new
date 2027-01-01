@@ -30,6 +30,8 @@ func _ready() -> void:
 		await things(out)
 	if "--drop" in a:
 		await drop_pictures(out)
+	if "--forge" in a:
+		await forge_pictures(out)
 	if "--coffer" in a:
 		await coffers(out)
 	if "--rooms" in a:
@@ -213,6 +215,8 @@ func walk(only: PackedStringArray) -> void:
 		await loot()
 	if only.is_empty() or "drop" in only:
 		await drop()
+	if only.is_empty() or "forge" in only:
+		await forge()
 	if "probe" in only:                                  # what stands before the door of house 41
 		var q: Array = main.war.homes[41]
 		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
@@ -920,6 +924,120 @@ func drop_pictures(out: String) -> void:
 	await snap(out + "/drop_opening.png")
 	await get_tree().create_timer(3.2).timeout
 	await snap(out + "/drop_open.png")
+
+
+## Before the anvil of a place, looking at it.
+func at_anvil(i: int, far := 1.75, pitch_ := -0.35) -> void:
+	var p: Dictionary = main.forge.places[i]
+	var s: Vector3 = p.at + Basis(Vector3.UP, p.turn) * Vector3(0, 0, far)
+	main.me.position = Vector3(s.x, main.high_at(s.x, s.z) + 0.1, s.z)
+	main.me.velocity = Vector3.ZERO
+	main.me.reset_physics_interpolation()
+	main.yaw = p.turn + PI
+	main.face = main.yaw
+	main.pitch = pitch_
+	for k in 20:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	main.loot.look_about()
+
+
+## The three anvils: iron goes in, the weapon comes out better; nothing is lost when it is broken off.
+func forge() -> void:
+	var f: WarForge = main.forge
+	while not main.loot.done:
+		await get_tree().physics_frame
+	check("three anvils", f.places.size() == 3, "")
+	for i in 3:
+		await at_anvil(i, 5.0)
+		var s := here()
+		var to := Vector2(f.places[i].at.x, f.places[i].at.z)
+		await go([s + (to - s) * 0.66], 4.0)
+		for k in 5:
+			await get_tree().process_frame
+		check("he walks up to anvil %d" % (i + 1), f.here == i and f.first(), "%.1f m, %s" % [here().distance_to(to), f.says()])
+	await at_anvil(0)
+	check("without iron it says what is missing", f.says() == "You need 2 Star Iron, you have 0", f.says())
+	main._do("talk")
+	await get_tree().process_frame
+	check("and does not begin", f.working < 0 and Net.own.forge == 0, "")
+	Net.add("star_iron", 99)
+	Net.add("star_iron", 21)
+	Net.bag_changed()
+	var was: int = Net.session.stats.attack
+	main._do("talk")
+	await get_tree().create_timer(1.5).timeout
+	check("it takes its time", f.working == 0 and Net.own.forge == 0 and f.have() == 120, "%.1f s" % f.worked)
+	main.hop = true
+	main._act = ""
+	await get_tree().create_timer(0.3).timeout
+	check("a leap breaks it off and nothing is lost", f.working < 0 and f.have() == 120 and Net.own.forge == 0, "")
+	main.hop = false
+	await get_tree().create_timer(1.5).timeout
+	await at_anvil(0)
+	main._do("talk")
+	await get_tree().create_timer(4.0).timeout
+	check("then it is done: +1 for 2 iron", Net.own.forge == 1 and f.have() == 118 and f._struck == 3, "attack %d to %d" % [was, Net.session.stats.attack])
+	check("and the blow is stronger", Net.session.stats.attack > was, "")
+	var thing: int = main.loot.lay("potion_hp", 1, main.me.position + Basis(Vector3.UP, main.yaw) * Vector3(0.9, 0.0, 0.2))
+	var d: Vector3 = main.loot.lying[thing].at - main.me.position
+	var straight: float = main.yaw
+	main.yaw = atan2(d.x, d.z)
+	main.pitch = -0.9
+	for k in 30:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	main.loot.look_about()
+	var low: bool = f.first()
+	main.yaw = straight
+	main.pitch = -0.2
+	for k in 30:
+		await get_tree().physics_frame
+	await get_tree().process_frame
+	main.loot.look_about()
+	check("a thing beside the anvil: the key is for what he looks at", not low and f.first(), "")
+	main.loot.gone(thing)
+	var up := 1
+	while f.temper():
+		up += 1
+	check("nine steps, all the iron counted", up == 9 and f.have() == 120 - 82 and f.cost() == 0, "+%d, %d left, attack %d; %s" % [up, f.have(), Net.session.stats.attack, f.says()])
+	main._do("talk")
+	check("no tenth", f.working < 0 and Net.own.forge == 9, "")
+
+
+func forge_pictures(out: String) -> void:
+	var f: WarForge = main.forge
+	while not main.loot.done:
+		await get_tree().process_frame
+	Net.add("star_iron", 14)
+	Net.bag_changed()
+	for i in 3:
+		await at_anvil(i, 7.0, 0.04)
+		main.yaw += 0.35
+		main.want = 5.0
+		main.dist = 5.0
+		main._lawn(true)
+		await get_tree().create_timer(0.8).timeout
+		await snap("%s/forge_%d.png" % [out, i + 1])
+	await at_anvil(0, 1.75, -0.3)
+	main.yaw -= 0.75
+	main.want = 3.6
+	main.dist = 3.6
+	await get_tree().create_timer(0.7).timeout
+	await snap(out + "/forge_card.png")
+	main._do("talk")
+	await get_tree().create_timer(0.15 + WarForge.LANDS + 0.1).timeout
+	await snap(out + "/forge_blow.png")
+	var n := 0
+	var t := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t < 3200:
+		await get_tree().process_frame
+		n += 1
+	print("BENCH at the anvil, working: %d FPS" % (n / 3.2))
+	main.hud.windows.toggle("map")
+	await get_tree().create_timer(0.5).timeout
+	await snap(out + "/forge_map.png")
+	main.hud.windows.toggle("map")
 
 
 func bench() -> void:
