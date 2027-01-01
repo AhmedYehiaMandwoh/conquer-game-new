@@ -1449,11 +1449,17 @@ func _hunt(kind: String) -> void:
 		var took := await until(func() -> bool: return not w().drops.has(n), 3.0)
 		print("space where he stood: drop ", n, " at ", at, ", him at ", w().me().tile, ", taken ", took)
 		if not took:
-			w().request_move(at)
-			var close := await until(func() -> bool: return w().me().tile.distance_to(at) < 1.0, 10.0)
+			# A drop lies where the body fell, and that tile need not be one he can stand on:
+			# FindPath then answers with nothing, he never moves, and the check fails with him
+			# standing still. So he walks to the drop's own tile when he can land on it, and to
+			# the first of its eight neighbours that he can when he cannot.
+			var to := at if w().can_land(at) else _landing_beside(at)
+			w().request_move(to)
+			var close := await until(func() -> bool: return w().me().tile.distance_to(to) < 1.0, 10.0)
 			await key(KEY_SPACE)
 			took = await until(func() -> bool: return not w().drops.has(n), 5.0)
-			print("space after walking: within reach ", close, ", him at ", w().me().tile, ", taken ", took)
+			print("space after walking: drop at ", at, " (he can stand there ", w().can_land(at),
+				"), walked to ", to, ", within reach ", close, ", him at ", w().me().tile, ", taken ", took)
 		check("space picks something up off the ground", took)
 
 	# A potion is only drunk when he is short of health: at full health the server answers
@@ -1474,6 +1480,17 @@ func _hunt(kind: String) -> void:
 				s().stats.hp, s().stats.max_hp, w().me().info.hp, w().me().info.max_hp,
 				s().cooldown("potion"), _last_line()])
 		check("F1 drinks the potion in its slot and heals", drank)
+
+
+## The first tile beside a point he can stand on, for a drop that fell where nobody can walk.
+## The four sides come before the corners, since a corner is further from the drop than the
+## reach the pickup allows. The order is fixed, so a red run can be repeated.
+func _landing_beside(at: Vector2) -> Vector2:
+	for step: Vector2 in [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0),
+			Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+		if w().can_land(at + step):
+			return at + step
+	return at
 
 
 ## Puts him short of full health, which is the only state a potion is drunk in: the fight
