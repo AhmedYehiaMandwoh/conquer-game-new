@@ -27,7 +27,12 @@ Map, houses with doors and stairs, the flying ship, characters, moves, icons, pi
 
 `prototype3d/ui/` and `prototype3d/main.gd` are touched by both. Say so in the relay before changing one of them, and keep each change small. The places of the HUD and of everything in the city are approved and stay as they are.
 
+## Decided by Ahmed, 1 January 2027
+
+Everybody starts a match from zero and equal. The city's shops sell looks only: nothing bought, worn, tempered or levelled in the city changes any number inside a match. Strength comes only from loot and the upgrade places on the map. The server enforces this when it makes the match's copy of the character.
+
+The traders in `prototype3d` still sell items with attack and defence, and the smith still tempers: that is left from the old game and has to become looks.
+
 ## Waiting for Ahmed's word (do not build yet)
 
-- Whether anything bought in the city enters the match.
 - What starts the count, and how many players a match holds: the written design starts at 20, he speaks of 100.
