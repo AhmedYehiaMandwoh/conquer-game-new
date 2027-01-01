@@ -1,6 +1,6 @@
 # Credits
 
-Everything below is CC0 (public domain dedication); attribution is a courtesy.
+Everything in the table is CC0 (public domain dedication); attribution is a courtesy. What is still unsettled is in `RIGHTS.md`.
 
 | Used for | Source |
 |---|---|
