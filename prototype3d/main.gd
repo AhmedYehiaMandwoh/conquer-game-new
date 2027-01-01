@@ -11,6 +11,8 @@ const CRAWL := 0.9
 const TWICE := 0.4        ## seconds between two presses of the crouch key that lay him down
 const TALL := [2.2, 1.5, 0.78]   ## his height standing, crouching, lying
 const EYES := [2.05, 1.45, 0.75]
+const GATE := Vector2(46, 31)      ## the blue gate of the city, where the map put it: the way to the war map
+const HOME := Vector2(43.2, 33.6)  ## beside it, where nobody stands: here he comes back
 const BIG := 1.2374  ## a character against a tile, as in the game's sprites
 
 var map: Dictionary
@@ -75,8 +77,19 @@ func _ready() -> void:
 	Net.world = world
 	_people()
 	_player()
+	Net.leave_match()
 	_screen()
-	if OS.get_cmdline_user_args().size() > 0:
+	if Trip.by_gate:
+		Trip.by_gate = false
+		me.position = Vector3(HOME.x, 0, HOME.y)
+		me.reset_physics_interpolation()
+		yaw = -PI / 2.0
+		face = yaw
+	if "--trip" in OS.get_cmdline_user_args():
+		Sound.music("city", true)
+		if not get_tree().root.has_node("TripCheck"):
+			get_tree().root.add_child.call_deferred(load("res://trip_check.gd").new())
+	elif OS.get_cmdline_user_args().size() > 0:
 		var t: Node = load("res://check.gd").new()
 		t.set("main", self)
 		add_child(t)
@@ -657,10 +670,16 @@ func _do(what: String) -> void:
 		"hide": ui.visible = not ui.visible
 		"talk":
 			var a := world.near_npc(4.5)
-			if a:
+			if at_gate():
+				Trip.go("war")
+			elif a:
 				Net.send("talk", {"id": a.info.id})
 		"crouch": crouch()
 		_: hud.act(what)
+
+
+func at_gate() -> bool:
+	return map.id == "twin_city" and Vector2(me.position.x, me.position.z).distance_to(GATE) < 2.9
 
 
 ## Once: down on his haunches, or up again. Twice quickly: flat on the ground.
@@ -969,4 +988,6 @@ func _process(dt: float) -> void:
 	_help.visible = not hud.windows.any_open()
 	var who := world.near_npc(4.5)
 	_prompt.text = "%s   %s" % [Keys.long("talk"), ("Trade with " if who.info.npc.role == "shop" else "Talk to ") + who.info.name] if who and not hud.windows.any_open() else ""
+	if at_gate() and not hud.windows.any_open():
+		_prompt.text = "%s   Enter Bellfall" % Keys.long("talk")
 	fps.text = "%d FPS" % Engine.get_frames_per_second()

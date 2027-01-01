@@ -21,6 +21,6 @@ Read only what the task needs:
 | War map | `docs/WAR_MAP.md`, `prototype3d/tools/war_map2.py` |
 | Rights | `docs/RIGHTS.md` |
 | Run Blender | `prototype3d/tools/run_bl.sh NAME SCRIPT ARGS` |
-| Check the game | `prototype3d/check.gd`: `--walk`, `--play`, `--hero`, `--bench` |
+| Check the game | `prototype3d/check.gd`: `--walk`, `--play`, `--hero`, `--bench`; all of them with `tools/all.sh`. City to war map and back: `tools/trip.sh` |
 
 To spend less: look at one joined sheet of pictures instead of many, print only the lines of a log that matter, and start a new session for a new big task.

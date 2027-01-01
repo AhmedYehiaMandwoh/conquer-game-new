@@ -75,6 +75,7 @@ func _ready() -> void:
 	add_child(world)
 	Net.world = world
 	_player()
+	Net.enter_match()
 	me.floor_max_angle = deg_to_rad(STEEP)
 	me.floor_snap_length = 0.5
 	me.collision_mask = 1 | 8
@@ -89,7 +90,10 @@ func _ready() -> void:
 	loot.build()
 	_lawn(true)
 	print("WAR ready in %d ms" % (Time.get_ticks_msec() - t0))
-	if OS.get_cmdline_user_args().size() > 0:
+	Sound.hush()
+	if "--trip" in OS.get_cmdline_user_args():
+		pass
+	elif OS.get_cmdline_user_args().size() > 0:
 		var t: Node = load("res://war_check.gd").new()
 		t.set("main", self)
 		add_child(t)

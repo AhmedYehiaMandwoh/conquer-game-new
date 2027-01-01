@@ -542,6 +542,10 @@ func _system() -> void:
 	w.body.add_child(UiSkin.button("Full screen or window", func() -> void:
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)))
+	if Net.match_on:
+		w.body.add_child(UiSkin.button("Return to the city", func() -> void:
+			w.shut()
+			Trip.go("city")))
 	w.body.add_child(UiSkin.button("Leave the game", func() -> void: get_tree().quit()))
 
 

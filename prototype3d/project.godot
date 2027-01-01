@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 Keys="*res://ui/keys.gd"
 Sound="*res://ui/sound.gd"
 Net="*res://ui/net.gd"
+Trip="*res://ui/trip.gd"
 
 [display]
 window/size/viewport_width=1920

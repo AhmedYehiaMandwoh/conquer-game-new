@@ -131,6 +131,17 @@ func music(track: String, birds := false) -> void:
 	_fade.tween_property(_music, "volume_db", 0.0, 1.5)
 
 
+## The music fades away; the birds may stay.
+func hush(birds := true) -> void:
+	music(_track, birds)
+	_track = ""
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	_fade.tween_property(_music, "volume_db", -50.0, 1.2)
+	_fade.tween_callback(_music.stop)
+
+
 ## A short click for every button below a node.
 func dress(b: BaseButton) -> void:
 	b.pressed.connect(play.bind("click", 0.0, -6.0))

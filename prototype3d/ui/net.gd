@@ -16,6 +16,25 @@ var mp := 0.0
 var buffs := {}  ## skill or item -> end in ms
 var reach := 2.2
 var _trading := 0
+var match_on := false         ## in a match he has the match's things, and nothing of it is written to his save
+var home := {}                ## what he owns in the city, kept aside until he is back
+var keep := OS.get_cmdline_user_args().is_empty()
+var file := SAVE
+
+
+func enter_match() -> void:
+	if match_on:
+		return
+	_store()
+	home = own.duplicate(true)
+	match_on = true
+	buffs.clear()
+
+
+func leave_match() -> void:
+	if match_on:
+		match_on = false
+		buffs.clear()
 
 
 func begin() -> Session:
@@ -27,8 +46,13 @@ func begin() -> Session:
 	for i in own.items.size():
 		bag[i] = {"item": own.items[i][0], "n": own.items[i][1]}
 	own.bag = bag
-	if OS.get_cmdline_user_args().is_empty() and FileAccess.file_exists(SAVE):
-		var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if match_on:
+		pass                                       # everyone starts a match the same
+	elif not home.is_empty():
+		own = home
+		home = {}
+	elif keep and FileAccess.file_exists(file):
+		var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
 		if old is Dictionary and old.has("bag") and old.bag.size() == 36:
 			own = old
 	var s := _stats()
@@ -98,8 +122,8 @@ func refit() -> void:
 
 
 func _store() -> void:
-	if OS.get_cmdline_user_args().is_empty():
-		var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if keep and not match_on and not own.is_empty():
+		var f := FileAccess.open(file, FileAccess.WRITE)
 		f.store_string(JSON.stringify(own))
 
 
