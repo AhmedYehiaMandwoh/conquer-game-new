@@ -34,6 +34,7 @@ for n, poly in P.items():
         k &= ~nd.binary_opening(red, iterations=1)
     l, c = nd.label(nd.binary_opening(k, iterations=3))
     k = nd.binary_fill_holes(nd.binary_dilation(l == 1 + np.argmax(nd.sum(k, l, range(1, c + 1))), iterations=1) & k)
+    Image.fromarray((k * 255).astype("uint8")).save(R + f"pm_{n}.png")
     ys, xs = np.where(k)
     b = [int(v) for v in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
     s = max(b[2] - b[0], b[3] - b[1]) * 1.16
