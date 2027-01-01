@@ -1434,24 +1434,6 @@ func _hunt(kind: String) -> void:
 	print("potions used: ", before - s().amount(f1))
 	await wait(0.4)
 	await shot(kind + "_4")
-	# A potion is only drunk when he is short of health: at full health the server answers
-	# "You do not need that now." and nothing changes, which reads exactly like a dead key.
-	# So he is put short of health first, and the numbers asked for are the server's own
-	# (s().stats), not the drawn health, which can differ from what the server decides on.
-	await _hurt()
-	if w().me().is_alive() and float(s().stats.hp) < float(s().stats.max_hp) - 20.0:
-		await until(func() -> bool: return s().cooldown("potion") <= 0.0, 3.0)  # the server's cooldown, not a guess
-		var in_slot := String(hud()._potions[0].what)  # read it as it is pressed: the bag moves about
-		var had := s().amount(in_slot)
-		var hp := float(s().stats.hp)
-		await key(KEY_F1)
-		var drank := await until(func() -> bool: return s().amount(in_slot) < had or float(s().stats.hp) > hp, 3.0)
-		print("F1 held ", in_slot, " ", had, " now ", s().amount(in_slot), "; hp ", hp, " now ", s().stats.hp)
-		if not drank:  # a red run has to say what the server saw, or it explains nothing
-			print("no drink: server hp %s of %s, drawn hp %s of %s, cooldown %.2f, last line: %s" % [
-				s().stats.hp, s().stats.max_hp, w().me().info.hp, w().me().info.max_hp,
-				s().cooldown("potion"), _last_line()])
-		check("F1 drinks the potion in its slot and heals", drank)
 	# Space takes the nearest thing on the ground. The first try is from where the fight ended, since he
 	# was standing over the body; if that is not enough, walk to the drop and try again. Either way the
 	# answer is that this drop's own id has gone, so a second beast falling cannot fail it.
@@ -1473,6 +1455,25 @@ func _hunt(kind: String) -> void:
 			took = await until(func() -> bool: return not w().drops.has(n), 5.0)
 			print("space after walking: within reach ", close, ", him at ", w().me().tile, ", taken ", took)
 		check("space picks something up off the ground", took)
+
+	# A potion is only drunk when he is short of health: at full health the server answers
+	# "You do not need that now." and nothing changes, which reads exactly like a dead key.
+	# So he is put short of health first, and the numbers asked for are the server's own
+	# (s().stats), not the drawn health, which can differ from what the server decides on.
+	await _hurt()
+	if w().me().is_alive() and float(s().stats.hp) < float(s().stats.max_hp) - 20.0:
+		await until(func() -> bool: return s().cooldown("potion") <= 0.0, 3.0)  # the server's cooldown, not a guess
+		var in_slot := String(hud()._potions[0].what)  # read it as it is pressed: the bag moves about
+		var had := s().amount(in_slot)
+		var hp := float(s().stats.hp)
+		await key(KEY_F1)
+		var drank := await until(func() -> bool: return s().amount(in_slot) < had or float(s().stats.hp) > hp, 3.0)
+		print("F1 held ", in_slot, " ", had, " now ", s().amount(in_slot), "; hp ", hp, " now ", s().stats.hp)
+		if not drank:  # a red run has to say what the server saw, or it explains nothing
+			print("no drink: server hp %s of %s, drawn hp %s of %s, cooldown %.2f, last line: %s" % [
+				s().stats.hp, s().stats.max_hp, w().me().info.hp, w().me().info.max_hp,
+				s().cooldown("potion"), _last_line()])
+		check("F1 drinks the potion in its slot and heals", drank)
 
 
 ## Puts him short of full health, which is the only state a potion is drunk in: the fight
