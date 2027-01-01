@@ -13,7 +13,7 @@ Branch: `last-banner-3d`. Ahmed's vision is section 0 of `docs/BATTLE_ROYALE.md`
 
 1. Merge `feat/last-banner-account-separation` into `last-banner-3d`.
 2. Real connection for the 3D client: login, character, and `prototype3d/ui/net.gd` replaced by the real protocol. The server decides; the client only asks.
-3. Movement in 3D on the server: height, jump, walk, run, crouch, prone, with speed checks. Today's speeds are in `main.gd`: walk 2.4, run 5.6, sneak 1.7, crawl 0.9 tiles a second.
+3. Movement in 3D on the server: height, jump, walk, run, crouch, prone, with speed checks. Today's speeds are in `main.gd`: walk 2.4, run 6.2, sneak 1.7, crawl 0.9 tiles a second.
 4. Players see each other in the city: position, height, facing, stance, current move.
 5. The waiting count, sent by the server: 1 to 100 on everybody's screen, then everyone moves to the match. The client plays the sound of the last 10.
 6. The match: players hit players, kill count, last one standing, the circle, drops, loot tables with helmet and armour levels 1 to 3, weapon upgrade places.
