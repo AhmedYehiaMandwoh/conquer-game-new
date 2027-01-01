@@ -15,6 +15,8 @@ col = sc.collection
 SPEC = json.load(open(P + "data/materials.json"))
 SPEC.update(json.load(open(P + "assets/city/materials_hall.json")))
 SPEC.update(json.load(open(P + "assets/city/materials_tree.json")))
+for k_, c_ in (("leaf_r", "4f7a2c"), ("leaf_r2", "5f8a30"), ("blossom_r", "f0a8c0")):
+    SPEC[k_] = dict(type="plain", color=c_, rough=.7)
 HAZE = (.42, .57, .78, 1)
 L, BEAM, AFT = 26.0, 6.6, -11.5             # half length, half width, where the high stern begins
 ALT = 120.0                                 # how high it flies
