@@ -31,6 +31,7 @@ var tolled := 0                    ## how often the bell has rung, for the check
 var _last := 0.0                   ## his life a moment ago
 var _tick := 0.0                   ## Net's clock a moment ago
 var _beat := 0.0
+var _sore := 0.0               ## seconds until his wounds begin to close again
 var _out := 0.0
 var _pain := 0.0
 var _rings := []                   ## seconds to each toll still to come
@@ -248,14 +249,16 @@ func bites() -> bool:
 
 func _process(dt: float) -> void:
 	_ringing(dt)
-	if not on or war.me == null or not war.loot.done:
+	if war.me == null or not war.loot.done:
+		return
+	_bite(dt)
+	if not on:
 		return
 	_count(dt)
 	_wall.visible = r > 0.05
 	_wall.transform = Transform3D(Basis.from_scale(Vector3(maxf(r, 0.05), TALL, maxf(r, 0.05))), Vector3(at.x, LOW + TALL / 2.0, at.y))
 	_look.set_shader_parameter("wide", maxf(r, 0.05))
 	_look.set_shader_parameter("haste", move_toward(float(_look.get_shader_parameter("haste") if _look.get_shader_parameter("haste") != null else 0.0), 1.0 if closing else 0.0, dt * 0.7))
-	_bite(dt)
 	_show(dt)
 
 
@@ -295,7 +298,7 @@ func _ringing(dt: float) -> void:
 		_bell.play()
 
 
-## Outside, his wounds do not close by themselves, and once a second the circle takes its part.
+## Outside, and for five seconds after any wound, his life does not come back by itself; once a second the circle takes its part.
 func _bite(dt: float) -> void:
 	if down:
 		if Net.hp > 0.0:                               # Net heals whoever is hurt: not the fallen
@@ -303,9 +306,11 @@ func _bite(dt: float) -> void:
 			Net.refit()
 		return
 	var full := float(Net.session.stats.max_hp)
-	if outside() > 0.0 and bites():
-		if Net._tick < _tick and Net.hp > _last:      # Net has just healed him: that much is taken back
-			Net.hp -= minf(Net.hp - _last, full * 0.02)
+	_sore = maxf(0.0, _sore - dt)
+	var burns := outside() > 0.0 and bites()
+	if (burns or _sore > 0.0) and Net._tick < _tick and Net.hp > _last:      # Net has just healed him: that much is taken back
+		Net.hp -= minf(Net.hp - _last, full * 0.02)
+	if burns:
 		_beat += dt
 		if _beat >= 1.0:
 			_beat -= 1.0
@@ -320,7 +325,9 @@ func hurt(n: float) -> void:
 	if down:
 		return
 	Net.hp = maxf(0.0, Net.hp - n)
+	_last = Net.hp
 	_pain = 1.0
+	_sore = float(Net.game.combat.regen_delay_s)
 	war._number(war.me.position + Vector3(randf_range(-0.3, 0.3), 2.3, 0), str(maxi(1, roundi(n))), false)
 	Sound.any("hurt", 0.0, -6.0)
 	Net.refit()

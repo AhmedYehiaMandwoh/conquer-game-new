@@ -32,6 +32,8 @@ func _ready() -> void:
 		await drop_pictures(out)
 	if "--forge" in a:
 		await forge_pictures(out)
+	if "--fall" in a:
+		await fall_pictures(out)
 	if "--bag" in a:
 		await bag_pictures(out)
 	if "--swim" in a:
@@ -225,6 +227,8 @@ func walk(only: PackedStringArray) -> void:
 		await forge()
 	if only.is_empty() or "stroke" in only:
 		await stroke()
+	if only.is_empty() or "fall" in only:
+		await fall()
 	if only.is_empty() or "ring" in only:
 		await ring()
 	if "probe" in only:                                  # what stands before the door of house 41
@@ -1130,7 +1134,9 @@ func ring() -> void:
 	await put(g.to)
 	check("he comes inside", g.outside() == 0.0, "")
 	was = Net.hp
-	await secs(2.2)
+	await secs(3.0)
+	check("for five seconds the wound stays", Net.hp <= was + 0.01, "")
+	await secs(4.2)
 	check("inside he heals again", Net.hp > was, "%.0f to %.0f" % [was, Net.hp])
 	var r := g.r
 	await secs(2.0)
@@ -1341,3 +1347,104 @@ func bag_pictures(out: String) -> void:
 	await secs(1.0)
 	await snap(out + "/bag.png")
 	main.hud.windows.toggle("inventory")
+
+
+## Falls: what each height costs, that a leap costs nothing, and that water catches him.
+func fall() -> void:
+	var f: WarFall = main.falls
+	while not main.loot.done:
+		await get_tree().physics_frame
+	var full := float(Net.session.stats.max_hp)
+	var at := Vector2(190.0, 131.0)
+	for q: Array in [[2.0, 0.0, 0.001], [5.0, 0.08, 0.17], [6.8, 0.2, 0.31], [11.0, 0.6, 0.8]]:
+		await put(at)
+		Net.hp = full
+		main.me.position.y += 0.1
+		f.rest()
+		main.me.position.y += q[0]
+		f.rest()
+		await secs(2.0)
+		check("a fall of %.1f m" % q[0], f.fell > q[0] - 0.7 and f.fell < q[0] + 0.5 and f.took >= q[1] and f.took <= q[2] and absf(full - Net.hp - full * f.took) < 1.0, "landed as from %.1f m, lost %d in 100" % [f.fell, roundi(f.took * 100.0)])
+		check("then he can go on", main._act == "" and not main.ring.down, "")
+	var healed := 0                                      # wounded at every moment between two of Net's beats
+	for i in 12:
+		Net.hp = full
+		main.ring.hurt(50.0)
+		await secs(0.55 + 0.045 * i)
+		healed += int(Net.hp > full - 49.5)
+	check("a wound does not close at once", healed == 0, "%d of 12 did" % healed)
+	Net.hp = full
+	f.fell = 0.0
+	await put(at)
+	await secs(0.3)
+	main.hop = true
+	await secs(1.5)
+	check("a leap on level ground costs nothing", f.fell > 1.5 and f.took == 0.0 and Net.hp == full, "%.1f m" % f.fell)
+	main.fast = true
+	for w: Array in [[main.spot(135, 70), main.spot(65, 70)], [Vector2(207.5, 42.2), Vector2(188, 54.5)], [Vector2(150, 150), Vector2(174, 177)]]:
+		await put(w[0])
+		await go([w[1]], 25.0)
+	check("running over the land, down the hill's stair, costs nothing", Net.hp == full, "")
+	var lake: Vector2 = main.spot(60.0, 30.0)
+	main.me.position = Vector3(lake.x, main.war.lake[1] + 13.0, lake.y)
+	main.me.velocity = Vector3.ZERO
+	f.rest()
+	await secs(3.0)
+	check("deep water catches him", main.swims and Net.hp == full, "")
+	var most := 0.0                                      # out of the upper windows of some houses
+	var least := 99.0
+	var leapt := 0
+	for i in range(0, main.war.homes.size(), 3):
+		var q: Array = main.war.homes[i]
+		var k: Dictionary = main.war.kinds[q[0]]
+		if k.size[2] < 2 or leapt == 5:
+			continue
+		Net.hp = full
+		var xf := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
+		f.highest = 0.0
+		var upper: Array = k.windows.filter(func(v: Dictionary) -> bool: return v.at[1] > 3.0)
+		if upper.is_empty():
+			continue
+		var c := Vector3(upper[0].at[0], upper[0].at[1], upper[0].at[2])
+		main.me.position = xf * (c - (Vector3(0, 0, signf(c.z)) if upper[0].along == "x" else Vector3(signf(c.x), 0, 0)) * 1.1 - Vector3(0, 0.7, 0))      # upstairs, by the window
+		main.me.velocity = Vector3.ZERO
+		f.rest()
+		await secs(0.6)
+		f.highest = 0.0
+		if await out_by(xf, k, func(v: Dictionary) -> bool: return v.at[1] > 3.0):
+			await secs(1.2)
+			leapt += 1
+			most = maxf(most, f.highest)
+			least = minf(least, f.highest)
+	check("out of an upper window he loses a little, never much", leapt > 2 and WarFall.share(most) < 0.2, "%d houses, as from %.1f to %.1f m, at most %d in 100" % [leapt, least, most, roundi(WarFall.share(most) * 100.0)])
+	await put(at)
+	Net.hp = full
+	main.me.position.y += 16.0
+	main.me.velocity = Vector3.ZERO
+	f.rest()
+	await secs(2.5)
+	check("from sixteen metres he does not rise", main.ring.down and Net.hp == 0.0, "")
+
+
+func fall_pictures(out: String) -> void:
+	while not main.loot.done:
+		await get_tree().process_frame
+	main.ring.begin()
+	main.ring.circle(0, Vector2(150, 110), 70.0, Vector2(150, 110), 47.5, 80.0)
+	var at := Vector2(190.0, 131.0)
+	main.set_down(at.x, at.y, 2.4)
+	main._lawn(true)
+	main.pitch = -0.1
+	main.want = 4.5
+	await secs(1.0)
+	main.yaw = main.face + 2.4
+	main.me.position.y += 6.8
+	main.falls.rest()
+	await secs(0.5)
+	await snap(out + "/fall_air.png")
+	while main._act != "land":
+		await get_tree().process_frame
+	await secs(0.13)
+	await snap(out + "/fall_land.png")
+	await secs(1.5)
+	await snap(out + "/fall_after.png")

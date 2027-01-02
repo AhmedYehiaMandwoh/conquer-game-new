@@ -32,6 +32,7 @@ var climb: Climb
 var forge: WarForge
 var ring: WarRing
 var swim: Swim
+var falls: WarFall
 var _jam := 0.0
 var _tuft: ArrayMesh
 var _blade: ShaderMaterial
@@ -95,6 +96,9 @@ func _ready() -> void:
 	swim = Swim.new()
 	swim.war = self
 	swim.build()
+	falls = WarFall.new()
+	falls.war = self
+	add_child(falls)
 	loot = WarLoot.new()
 	loot.war = self
 	add_child(loot)
@@ -571,10 +575,12 @@ func _physics_process(dt: float) -> void:
 		return
 	if houses.leaping >= 0.0:
 		houses.carry(dt)
+		falls.rest()
 		world.me().tile = Vector2(me.position.x, me.position.z)
 		return
 	if climb.on:
 		climb.carry(dt)
+		falls.rest()
 		world.me().tile = Vector2(me.position.x, me.position.z)
 		world.me().yaw = face
 		return
@@ -603,6 +609,7 @@ func _physics_process(dt: float) -> void:
 		air = -1.0
 	var was := me.position
 	super(dt)
+	falls.step(dt, level - me.position.y)
 	_jam = _jam + dt if not me.is_on_floor() and me.position.distance_to(was) < 0.002 else 0.0
 	if _jam > 0.3:                                 # wedged in the air between two stones: lifted free of them
 		me.position += Vector3(0, 0.12, 0) + me.get_wall_normal() * 0.06
