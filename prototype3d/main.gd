@@ -374,8 +374,6 @@ func _solid(t: String, at: Vector3) -> void:
 		_box(at + Vector3(0, 4, 0), Vector3(f[0], 12, f[1]), 1)       # nobody walks through
 		var h := 4.9 if t.begins_with("wall") else 5.2
 		_box(at + Vector3(0, h / 2, 0), Vector3(f[0] - 0.6, h, f[1] - 0.6), 2)  # nor does the camera
-	elif t == "pond":
-		_box(at + Vector3(0, 4, 0), Vector3(9.4, 12, 9.4), 1)
 	elif t == "portal":
 		_box(at + Vector3(0, 0.15, 0), Vector3(3.6, 0.3, 3.6), 1)
 	elif t.begins_with("stall") or t in ["trade_table", "crate", "barrel"]:

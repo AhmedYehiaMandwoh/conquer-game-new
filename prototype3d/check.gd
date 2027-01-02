@@ -98,7 +98,7 @@ func walk() -> void:
 	check("the run clip plays", clip == "run", clip)
 	place(24.0, 32.0, 0.0)
 	b = await go(Vector3(1, 0, 0), 2.0)
-	check("the pond's rail stops him", b.x < 26.4, "x %.2f" % b.x)
+	check("nothing stands in the middle of the plaza", b.x > 33.0, "x %.2f" % b.x)
 	place(23.5, 13.0, 0.0)
 	b = await go(Vector3(-1, 0, 0), 2.0)
 	check("the temple stops him", b.x > 19.9, "x %.2f" % b.x)
@@ -617,7 +617,7 @@ func play(out: String) -> void:
 	await secs(0.3)
 	main.world.request_move(Vector2(24.0, 24.5))
 	await secs(4.5)
-	check("a click on the map walks him round the pond", main.world.me().tile.distance_to(Vector2(24.0, 24.5)) < 1.5, str(main.world.me().tile))
+	check("a click on the map walks him across the plaza", main.world.me().tile.distance_to(Vector2(24.0, 24.5)) < 1.5, str(main.world.me().tile))
 	# feet, cape and staff
 	place(37.0, 31.0, 0.0)
 	await secs(0.8)
