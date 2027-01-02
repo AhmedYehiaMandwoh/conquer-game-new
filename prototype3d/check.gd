@@ -37,6 +37,8 @@ func _ready() -> void:
 		await load("res://strike_check.gd").new().run(self, out)
 	if "--stow" in a:
 		await load("res://stow_check.gd").new().run(self, out)
+	if "--arms" in a:
+		await load("res://arms_check.gd").new().run(self, out)
 	if "--says" in a:
 		await load("res://says_check.gd").new().run(self, out)
 	if "--feats" in a:

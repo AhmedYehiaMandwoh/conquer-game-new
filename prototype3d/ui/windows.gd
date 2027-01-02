@@ -180,6 +180,17 @@ func _character() -> void:
 			Hero.dress(k, Hero.off.has(k))
 			b.modulate.a = 1.0 if Hero.shows(k) else 0.4)
 		rack.add_child(b)
+	if Prize.has():
+		var b := UiSkin.button(Prize.NAME, func() -> void: pass)
+		b.name = "Won"
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		b.custom_minimum_size = Vector2(0, 32)
+		b.add_theme_font_size_override("font_size", 13)
+		b.modulate.a = 1.0 if Prize.worn() else 0.4
+		b.pressed.connect(func() -> void:
+			Prize.wear(not Prize.worn())
+			b.modulate.a = 1.0 if Prize.worn() else 0.4)
+		rack.add_child(b)
 	w.body.add_child(UiSkin.label("Attributes   %d free points" % int(s.points), 11.5, UiSkin.GOLD))
 	for k: String in ["strength", "agility", "vitality", "spirit"]:
 		var line := HBoxContainer.new()

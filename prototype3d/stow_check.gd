@@ -41,7 +41,7 @@ func run(c: Node, out: String) -> void:
 	st.away = true
 	await tree.create_timer(0.8).timeout
 	main.strike()
-	await tree.create_timer(Blows.lands(hero.kind, "attack1")).timeout
+	await tree.create_timer(Blows.lands(hero.style(), "attack1")).timeout
 	c.check("a blow draws it in time", st.w == 0.0 and not st.away, "%.2f" % st.w)
 	await tree.create_timer(1.0).timeout
 	await cloth(c)

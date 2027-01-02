@@ -18,6 +18,10 @@ const GIVES := {"weapon": [{"attack": 4}, {"attack": 16, "crit": 0.03}, {"attack
 	"helmet": [{"defense": 6, "hp": 20, "attack": 1}, {"defense": 13, "hp": 50, "attack": 5}, {"defense": 22, "hp": 90, "attack": 10}],
 	"armor": [{"defense": 9, "hp": 30, "attack": 1}, {"defense": 19, "hp": 75, "attack": 5}, {"defense": 32, "hp": 130, "attack": 10}],
 	"boots": [{"defense": 3, "speed": 0.03}, {"defense": 7, "speed": 0.06, "attack": 2}, {"defense": 12, "speed": 0.12, "attack": 5}]}
+## The swords: quicker than a staff and surer, but he has to come nearer.
+const SWORDS := {"sword_2": {"name": "Bellguard Sword", "slot": "weapon", "price": 420, "level": 2, "text": "Straight steel from the watch of Bellfall.", "classes": ["monkey_king"], "attack": 15, "crit": 0.08, "reach": 0.7},
+	"sword_3": {"name": "Cloudrift Sword", "slot": "weapon", "price": 1900, "level": 3, "text": "Dark steel, with clouds of gold let into it.", "classes": ["monkey_king"], "attack": 30, "crit": 0.14, "reach": 1.1}}
+const LAID := Transform3D(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(-0.35, 0.035, 0))      ## a sword flat on the ground
 const GOURDS := ["gourd_tiger", "gourd_stone", "gourd_wind", "gourd_hawk", "gourd_fury"]
 const WORN := ["weapon", "helmet", "armor", "boots"]
 ## what each level of armour is made of, in place of steel and gold
@@ -46,12 +50,14 @@ var _worn := []              ## the squares over the bag that show what he wears
 
 func build() -> void:
 	war.spec.merge(JSON.parse_string(FileAccess.get_file_as_string(A + "materials.json")))
-	for k: String in ["helmet", "plume", "sword", "bow", "quiver", "pole", "flask", "gourd", "plate", "boots", "pouch", "coffer", "coffer_lid", "drop", "drop_lid", "drop_lantern", "drop_spent"]:
+	for k: String in ["helmet", "plume", "bow", "quiver", "pole", "flask", "gourd", "plate", "boots", "pouch", "coffer", "coffer_lid", "drop", "drop_lid", "drop_lantern", "drop_spent"]:
 		var root: Node = load(A + k + ".glb").instantiate()
 		_parts[k] = []
 		for q: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 			_parts[k].append([q.mesh, q.mesh.surface_get_material(0).resource_name.trim_prefix("x_")])
 		root.free()
+	for k: String in SWORDS:
+		_parts[k] = [[Arms.shape(k)[0], k]]
 	war.spec["old"] = {"type": "plain", "color": "8a7460", "rough": 0.5, "metal": 0.3}   # the first level: boiled leather and old iron
 	war.spec["blued"] = {"type": "plain", "color": "1f3f86", "rough": 0.45}                  # the second: clean steel and blue
 	war.spec["leather"] = {"type": "plain", "color": "7d4b2a", "rough": 0.6}
@@ -75,7 +81,7 @@ func build() -> void:
 		var had := []                              # nobody falls yet: two coffers stand where the drawing has them
 		for kind: String in WORN:
 			var level := r.randi_range(1, 2)
-			had.append({"item": GEAR[kind][level], "n": 1, "look": ["sword", "bow", "pole"][r.randi() % 3] if kind == "weapon" else ""})
+			had.append({"item": GEAR[kind][level], "n": 1, "look": ""} if kind != "weapon" else arm(level, r))
 		had.append_array([{"item": "potion_hp", "n": r.randi_range(2, 5), "look": ""}, {"item": "potion_mp", "n": r.randi_range(1, 3), "look": ""}, {"item": "star_iron", "n": r.randi_range(3, 8), "look": ""}])
 		fell("Fallen Fighter", had, f[0], f[1])
 	done = true
@@ -91,6 +97,8 @@ func begin() -> void:
 				i.erase(what)
 			i.merge(GIVES[slot][k], true)
 			i.level = k + 1
+	for k: String in SWORDS:
+		Net.game.catalog.items[k] = SWORDS[k].duplicate()
 	Net.own.gear = {"weapon": "pole_1"}
 	Net.own.forge = 0
 	Net.own["look"] = ""
@@ -116,14 +124,25 @@ func roll(r: RandomNumberGenerator, strength: int) -> Array:
 		var level := 0 if d < c[0] else 1 if d < c[0] + c[1] else 2
 		if kind == "weapon":                       # a bare pole he has: a weapon found is always a better one
 			level = maxi(level, 1)
-		return [GEAR[kind][level], 1, ["sword", "bow", "pole"][r.randi() % 3] if kind == "weapon" else ""]
+		if kind == "weapon":
+			var a := arm(level, r)
+			return [a.item, 1, a.look]
+		return [GEAR[kind][level], 1, ""]
 	match kind:
 		"gourd": return [GOURDS[r.randi() % GOURDS.size()], 1, ""]
 		"star_iron": return [kind, r.randi_range(2, 5), ""]
 	return [kind, r.randi_range(1, 3), ""]
 
 
+## A weapon of this level (1 or 2, the middling and the strong): a sword, or a staff, which may look like a bow.
+static func arm(level: int, r: RandomNumberGenerator) -> Dictionary:
+	var what: String = ["sword", "bow", "pole"][r.randi() % 3]
+	return {"item": "sword_%d" % (level + 1) if what == "sword" else GEAR.weapon[level], "n": 1, "look": "" if what == "sword" else what}
+
+
 func level_of(item: String) -> int:
+	if SWORDS.has(item):
+		return int(SWORDS[item].level)
 	for k: String in GEAR:
 		if item in GEAR[k]:
 			return GEAR[k].find(item) + 1
@@ -132,6 +151,8 @@ func level_of(item: String) -> int:
 
 # ---------------------------------------------------------------- on the ground
 func _mat(name_: String) -> Material:
+	if SWORDS.has(name_):
+		return Arms.shape(name_)[1]
 	if name_ in ["potion_hp", "potion_mp"]:
 		if not _mats.has(name_):
 			var m := StandardMaterial3D.new()
@@ -163,7 +184,7 @@ func _shape(item: String, n: int, look: String) -> Node3D:
 	var slot: String = Net.game.catalog.items[item].slot
 	match slot:
 		"weapon":
-			put.call(look if look != "" else "pole", at)
+			put.call(item if SWORDS.has(item) else look if look != "" else "pole", LAID if SWORDS.has(item) else at)
 			if look == "bow":
 				put.call("quiver", Transform3D(Basis(Vector3.UP, 0.3), Vector3(-0.3, 0, 0.28)))
 		"helmet":
@@ -270,9 +291,10 @@ func fell(name_: String, things: Array, at: Vector3, turn := 0.0) -> int:
 		_into(b, t)
 		if Net.game.catalog.items[t.item].slot == "weapon":
 			var w := Node3D.new()                      # point down; a bow stands on its tip, leaning
-			var look: String = t.look if t.get("look", "") != "" else "pole"
+			var look: String = t.item if SWORDS.has(t.item) else t.look if t.get("look", "") != "" else "pole"
 			var down := Basis(Vector3.BACK, -PI / 2)   # its length along the height
-			w.transform = {"sword": Transform3D(Basis(Vector3.BACK, 0.10) * down, Vector3(0.62, 0.66, 0.05)), "pole": Transform3D(Basis(Vector3.BACK, 0.07) * down, Vector3(0.62, 0.72, 0.05)),
+			var stuck := Transform3D(Basis(Vector3.BACK, 0.10) * Basis(Vector3.BACK, PI), Vector3(0.62, 0.84, 0.05))
+			w.transform = {"sword_2": stuck, "sword_3": stuck, "pole": Transform3D(Basis(Vector3.BACK, 0.07) * down, Vector3(0.62, 0.72, 0.05)),
 				"bow": Transform3D(Basis(Vector3.RIGHT, -0.45) * down, Vector3(0.58, 0.66, 0.12))}[look]
 			o.add_child(w)
 			_build(look, w, 70.0)

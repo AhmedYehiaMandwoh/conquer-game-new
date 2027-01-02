@@ -31,7 +31,7 @@ func _ready() -> void:
 	for bone: String in hero.reach.ends:
 		if hero.skel.find_bone(bone) < 0:
 			continue
-		var body: MeshInstance3D = hero.parts.get("staff" if hero.parts.has("staff") else "t_sabre_r" if bone == "pole" else "t_sabre_l")
+		var body: MeshInstance3D = hero.parts.get("sword" if hero.arm == "sword" else "staff" if hero.parts.has("staff") else "t_sabre_r" if bone == "pole" else "t_sabre_l")
 		if body == null:
 			continue
 		var heat := _fire(2)
@@ -53,6 +53,7 @@ func _fire(what: int) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/fire.gdshader")
 	m.set_shader_parameter("what", what)
+	m.set_shader_parameter("thin", 1.0 if hero.arm else 0.0)
 	m.set_shader_parameter("noise", load("res://assets/fire/noise.png"))
 	return m
 
@@ -70,17 +71,18 @@ func _shape(mesh: Mesh, mat: Material) -> MeshInstance3D:
 
 func _end(bone: String, e: float) -> Dictionary:
 	var c := CapsuleMesh.new()
-	c.radius = 0.075
-	c.height = minf(0.46, absf(e) * 0.42)
+	var sword := hero.arm != ""
+	c.radius = 0.05 if sword else 0.075
+	c.height = 0.80 if sword else minf(0.46, absf(e) * 0.42)
 	c.radial_segments = 28
 	c.rings = 24
 	var skin := _fire(1)
 	return {"bone": bone, "e": e, "trail": [], "way": 0.0, "skin": skin, "flame": _shape(c, skin), "ribbon": _shape(ImmediateMesh.new(), _fire(0)),
-		"tongues": _puffs(40, 0.42, 0.18, 1.5), "sparks": _puffs(12, 0.7, 0.011, 1.9), "long": c.height}
+		"tongues": _puffs(26, 0.36, 0.10, 1.1, 0.34) if sword else _puffs(40, 0.42, 0.18, 1.5), "sparks": _puffs(12, 0.7, 0.011, 1.9), "long": c.height}
 
 
 ## Tongues that leave the flame, and embers: the same puff, big or small.
-func _puffs(n: int, life: float, big: float, up: float) -> GPUParticles3D:
+func _puffs(n: int, life: float, big: float, up: float, along := 0.17) -> GPUParticles3D:
 	var p := GPUParticles3D.new()
 	p.amount = n
 	p.lifetime = life
@@ -93,7 +95,7 @@ func _puffs(n: int, life: float, big: float, up: float) -> GPUParticles3D:
 	p.visibility_aabb = AABB(Vector3.ONE * -3.0, Vector3.ONE * 6.0)
 	var m := ParticleProcessMaterial.new()
 	m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	m.emission_box_extents = Vector3(0.03, 0.17, 0.03)
+	m.emission_box_extents = Vector3(0.03, along, 0.03)
 	m.direction = Vector3.UP
 	m.spread = 25.0
 	m.initial_velocity_min = up * 0.4
@@ -186,12 +188,12 @@ func _follow() -> void:
 		var side := line.cross(Vector3.UP if absf(line.y) < 0.95 else Vector3.RIGHT).normalized()
 		var frame := Basis(side, line, side.cross(line))
 		var left := minf(1.0, (tip - p.origin).length() / (float(n.long) + 0.05))       # a wall may have drawn the staff in
-		n.flame.global_transform = Transform3D(frame.scaled_local(Vector3(1, left, 1)), tip - line * float(n.long) * 0.38 * left)
+		n.flame.global_transform = Transform3D(frame.scaled_local(Vector3(1, left, 1)), tip - line * float(n.long) * (0.47 if hero.arm else 0.38) * left)
 		n.drag = (n.get("drag", Vector3.ZERO) as Vector3).lerp((v * -0.035).limit_length(0.3), minf(1.0, dt * 18.0))
 		n.skin.set_shader_parameter("drag", n.drag)
 		n.skin.set_shader_parameter("burn", burn)
 		for q: GPUParticles3D in [n.tongues, n.sparks]:
-			q.global_transform = Transform3D(frame, tip - line * 0.15 * left)
+			q.global_transform = Transform3D(frame, tip - line * (0.36 if hero.arm else 0.15) * left)
 		n.tongues.amount_ratio = clampf(1.0 - hard * 1.3, 0.02, 1.0)      # in a blow the ribbon is the flame; lone tongues would hang in the air
 		_ribbon(n, root, tip, hard, now)
 	_lamp.global_position = (_ends[0].flame as Node3D).global_position.lerp((_ends[-1].flame as Node3D).global_position, 0.75) + Vector3(0, 0.15, 0)

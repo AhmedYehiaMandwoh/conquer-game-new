@@ -55,7 +55,7 @@ func _process_modification_with_delta(_dt: float) -> void:
 	var now := s.get_bone_global_pose(pole)
 	var size := now.basis.get_scale()
 	var on := s.get_bone_global_pose(_bone("spine_03"))
-	on = Transform3D(on.basis.orthonormalized() * s.get_bone_global_rest(_bone("spine_03")).basis.orthonormalized().inverse(), on.origin) * BACK
+	on = Transform3D(on.basis.orthonormalized() * s.get_bone_global_rest(_bone("spine_03")).basis.orthonormalized().inverse(), on.origin) * (Arms.HANG if Arms.held() else BACK)
 	var q := now.basis.orthonormalized().get_rotation_quaternion().slerp(on.basis.orthonormalized().get_rotation_quaternion(), w)
 	s.set_bone_global_pose(pole, Transform3D(Basis(q).scaled_local(size), now.origin.lerp(on.origin, w)))
 

@@ -142,9 +142,14 @@ func fall(at: Vector3, things: Array, after := BEFORE) -> Dictionary:
 	return d
 
 
+## The match is over: nothing more is told.
+func hush() -> void:
+	_note.visible = false
+
+
 func contents() -> Array:
-	var weapon := "pole_3" if _r.randf() < 0.6 else "pole_2"
-	return [{"item": weapon, "n": 1, "look": ["sword", "bow", "pole"][_r.randi() % 3]}, {"item": "star_iron", "n": _r.randi_range(8, 12), "look": ""}, {"item": "gourd_fury", "n": 2, "look": ""}]
+	var weapon := WarLoot.arm(2 if _r.randf() < 0.6 else 1, _r)
+	return [weapon, {"item": "star_iron", "n": _r.randi_range(8, 12), "look": ""}, {"item": "gourd_fury", "n": 2, "look": ""}]
 
 
 func _process(dt: float) -> void:

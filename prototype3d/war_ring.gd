@@ -26,7 +26,10 @@ var from := Vector2.ZERO           ## the circle when this closing began
 var wide := FIRST
 var to := Vector2.ZERO             ## the next one
 var small := 0.0
-var down := false                  ## he has fallen
+var down := false                  ## he is out of the fight: fallen, or
+var won := false                   ## the only one left
+var victory: WarWin
+var lasted := 0.0                  ## s since the circle was drawn
 var tolled := 0                    ## how often the bell has rung, for the check
 var _last := 0.0                   ## his life a moment ago
 var _tick := 0.0                   ## Net's clock a moment ago
@@ -183,6 +186,7 @@ func begin() -> void:
 		if dry(at, r) > 0.7:
 			break
 	on = true
+	lasted = 0.0
 	_last = Net.hp
 	_tick = Net._tick
 	_start(0)
@@ -256,7 +260,10 @@ func _process(dt: float) -> void:
 	_bite(dt)
 	if not on:
 		return
+	lasted += 0.0 if down else dt
 	_count(dt)
+	if won:
+		return
 	_wall.visible = r > 0.05
 	_wall.transform = Transform3D(Basis.from_scale(Vector3(maxf(r, 0.05), TALL, maxf(r, 0.05))), Vector3(at.x, LOW + TALL / 2.0, at.y))
 	_look.set_shader_parameter("wide", maxf(r, 0.05))
@@ -288,6 +295,8 @@ func _count(dt: float) -> void:
 		else:
 			stage += 1
 			left = 0.0
+			if not down:                              # the trial has no other fighters: who outlives the last circle has won
+				win()
 
 
 func _ringing(dt: float) -> void:
@@ -303,7 +312,7 @@ func _ringing(dt: float) -> void:
 ## Outside, and for five seconds after any wound, his life does not come back by itself; once a second the circle takes its part.
 func _bite(dt: float) -> void:
 	if down:
-		if Net.hp > 0.0:                               # Net heals whoever is hurt: not the fallen
+		if Net.hp > 0.0 and not won:                               # Net heals whoever is hurt: not the fallen
 			Net.hp = 0.0
 			Net.refit()
 		return
@@ -335,6 +344,36 @@ func hurt(n: float) -> void:
 	Net.refit()
 	if Net.hp < 1.0:
 		fall()
+
+
+## How many others still stand, told by the server when a match has others in it. None: he has won.
+func others(n: int) -> void:
+	if n <= 0 and on and not down:
+		win()
+
+
+## He is the only one left. Nothing hurts him any more, the curtain goes, and he gets his gift.
+func win() -> void:
+	if down:
+		return
+	down = true
+	won = true
+	on = false
+	_rings.clear()
+	_wall.visible = false
+	_veil.visible = false
+	_card.visible = false
+	if not war.climb.on.is_empty():
+		war.climb.leave()
+	war.steer = Vector3.ZERO
+	war.path.clear()
+	while war.hud.windows.close_top():
+		pass
+	war.set_stance(0)
+	var hand: String = Net.own.gear.get("weapon", "")
+	victory = WarWin.new()
+	victory.start(war, [["Time", "%d:%02d" % [int(lasted) / 60, int(lasted) % 60]], ["Health left", "%d%%" % ceili(Net.hp / float(Net.session.stats.max_hp) * 100.0)],
+		["Weapon in hand", war.loot.named(hand) if hand else "None"]])
 
 
 ## He lies down for good; what he had is left in a box beside him.

@@ -120,7 +120,7 @@ func _process(dt: float) -> void:
 	_fell = 0.0
 	w = move_toward(w, 1.0 if on else 0.0, dt / (0.45 if on else 0.3))
 	go = move_toward(go, 1.0 if v > 0.45 else 0.0, dt / 0.55)
-	if war.ring.down:
+	if war.ring.down and not war.ring.won:
 		go = move_toward(go, 1.0, dt * 2.0)            # he drifts, face down
 	elif w > 0.0:
 		p += dt * (STROKE + QUICKER * v)
@@ -129,7 +129,7 @@ func _process(dt: float) -> void:
 		_rings[i].visible = age < 1.7
 		if age < 1.7:
 			_rings[i].set_instance_shader_parameter("age", age / 1.7)
-	if w > 0.6 and not war.ring.down:
+	if w > 0.6 and (war.ring.won or not war.ring.down):
 		_wake -= dt * (1.0 + v)
 		if _wake <= 0.0:
 			_wake = 1.15
@@ -180,7 +180,7 @@ func _process_modification_with_delta(_dt: float) -> void:
 	var xf := me.get_global_transform_interpolated() * (me.global_transform.affine_inverse() * s.global_transform)
 	var inv := xf.affine_inverse()
 	var top: float = (inv * Vector3(xf.origin.x, level, xf.origin.z)).y
-	var dead: bool = war.ring.down
+	var dead: bool = war.ring.down and not war.ring.won
 	var a := p * TAU
 	for n: String in ["spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r"]:     # whatever he did on land fades
 		var b := _bone(n)
@@ -245,5 +245,5 @@ func _carry_staff(s: Skeleton3D, k: float) -> void:
 	var pole := _bone("pole")
 	var now := s.get_bone_global_pose(pole)
 	var on_ := s.get_bone_global_pose(_bone("spine_03"))
-	on_ = Transform3D(on_.basis.orthonormalized() * s.get_bone_global_rest(_bone("spine_03")).basis.orthonormalized().inverse(), on_.origin) * BACK
+	on_ = Transform3D(on_.basis.orthonormalized() * s.get_bone_global_rest(_bone("spine_03")).basis.orthonormalized().inverse(), on_.origin) * (Arms.HANG if Arms.held() else BACK)
 	s.set_bone_global_pose(pole, Transform3D(_mixed(now.basis, on_.basis, k).scaled_local(now.basis.get_scale()), now.origin.lerp(on_.origin, k)))

@@ -8,7 +8,7 @@ const HIGH := ["slam", "pillar", "heaven"]       ## his feet leave the ground in
 
 
 static func knows(hero: Hero, name: String) -> bool:
-	return CLIP.has(name) and hero.anim.has_animation(CLIP[name])
+	return CLIP.has(name) and (hero.style() == "sword" or hero.anim.has_animation(CLIP[name]))
 
 
 ## Waits for this moment of the clip itself, so a blow that hangs in what it hit stays in step. False when he was broken off.
@@ -32,6 +32,9 @@ static func _front(main: Node3D, far: float) -> Vector3:
 
 static func run(main: Node3D, name: String, s: Dictionary) -> void:
 	var hero: Hero = main.hero
+	if hero.style() == "sword":
+		await _sword(main, name, s)
+		return
 	main._play(CLIP[name], 0.5)
 	var mine: int = main._blow
 	Sound.any("swing")
@@ -59,7 +62,7 @@ static func run(main: Node3D, name: String, s: Dictionary) -> void:
 			if not await _at(main, mine, 0.95):
 				return
 			Sound.play("leap")
-			if not await _at(main, mine, Blows.lands(hero.kind, "pillar")):
+			if not await _at(main, mine, Blows.lands(hero.style(), "pillar")):
 				return
 			Quake.strike(main, _front(main, 1.9), float(s.radius))
 			main._ring(s.radius, Color(1.0, 0.75, 0.3))
@@ -70,7 +73,7 @@ static func run(main: Node3D, name: String, s: Dictionary) -> void:
 				return
 			Sound.play("leap")
 			Sound.play("buff")
-			if not await _at(main, mine, Blows.lands(hero.kind, "heaven")):
+			if not await _at(main, mine, Blows.lands(hero.style(), "heaven")):
 				return
 			for i in 3:                                # the whole length of it comes down
 				Quake.strike(main, _front(main, 1.2 + 2.0 * i), float(s.radius) * [0.55, 0.75, 1.0][i], i == 2)
@@ -78,7 +81,7 @@ static func run(main: Node3D, name: String, s: Dictionary) -> void:
 			main.shake(6.0)
 			main._hit(s.radius, 360.0, s.power)
 		_:
-			if not await _at(main, mine, Blows.lands(hero.kind, "plant")):
+			if not await _at(main, mine, Blows.lands(hero.style(), "plant")):
 				return
 			Sound.play("buff")
 			Quake.strike(main, _front(main, 0.5), 1.4, false)
@@ -96,3 +99,44 @@ static func run(main: Node3D, name: String, s: Dictionary) -> void:
 		await main.get_tree().process_frame
 	if is_instance_valid(hero) and Net.buffs.has("staff_grow"):
 		hero.grow(1.45)                                # the clip carried the staff's size itself
+
+
+## The same places of the bar with a sword in his fist: he cannot stand on it, so he leaps, and the ground breaks under the blade.
+static func _sword(main: Node3D, name: String, s: Dictionary) -> void:
+	var hero: Hero = main.hero
+	var clip: String = {"staff_jab": "jab", "sweeping_staff": "sweep", "pillar_slam": "slam", "heaven_pillar": "slam"}.get(name, "raise")
+	main._play(clip, 0.5)
+	var mine: int = main._blow
+	Sound.any("swing")
+	if clip == "slam":
+		Sound.play("leap")
+		hero.grow(2.6 if name == "heaven_pillar" else 1.5)
+	if await _at(main, mine, Blows.lands("sword", clip)):
+		match clip:
+			"jab":
+				main._hit(Net.reach + 1.0, 50.0, s.power)
+				main.shake(1.0)
+			"sweep":
+				main._ring(s.radius, Color(1.0, 0.8, 0.4))
+				main._hit(s.radius, 360.0, s.power)
+				main.shake(1.2)
+			"slam":
+				var big := name == "heaven_pillar"
+				for i in (2 if big else 1):
+					Quake.strike(main, _front(main, 1.4 + 1.9 * i), float(s.radius) * (0.7 + 0.3 * i), i == 0)
+				main._ring(s.radius, Color(1.0, 0.75, 0.3))
+				main.shake(5.0 if big else 3.5)
+				main._hit(s.radius, 360.0, s.power)
+			_:
+				Sound.play("buff")
+				main._ring(1.6, Color(1.0, 0.9, 0.55))
+				if name == "clone_call":
+					main.hud.say("system", "The copies themselves are not in this 3D trial yet.")
+	while is_instance_valid(main) and main._blow == mine and main._act != "":
+		await main.get_tree().process_frame
+	if is_instance_valid(hero):
+		hero.grow(1.45 if Net.buffs.has("staff_grow") else 1.0)
+	if name == "staff_grow":
+		await main.get_tree().create_timer(float(s.duration_s)).timeout
+		if is_instance_valid(hero) and not Net.buffs.has("staff_grow"):
+			hero.grow(1.0)

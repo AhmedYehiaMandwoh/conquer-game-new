@@ -10,7 +10,22 @@ func run(c: Node, out: String) -> void:
 	var tree := c.get_tree()
 	var skills: Dictionary = Net.game.catalog.skills
 	var pole := s.find_bone("pole")
-	for name: String in NAMES:
+	for name: String in ([] if hero.style() != "sword" else NAMES):      # with a sword, or two, he has other moves for the same places
+		c.place(37.0, 30.0, 0.0)
+		await tree.create_timer(0.4).timeout
+		var broke := 0
+		var t0 := Time.get_ticks_msec()
+		main.perform(name, skills[name])
+		await tree.process_frame
+		var went: String = main._act
+		while main._act != "" and Time.get_ticks_msec() - t0 < 5000:
+			broke = maxi(broke, main.get_children().filter(func(q: Node) -> bool: return q is Quake).size())
+			await tree.process_frame
+		c.check("%s: a blow of the sword, to its end" % name, went != "" and main._act == "" and main.me.is_on_floor(), went)
+		if went == "slam":
+			c.check("%s breaks the ground" % name, broke > 0, "%d" % broke)
+		await tree.create_timer(0.3).timeout
+	for name: String in ([] if hero.style() == "sword" else NAMES):
 		c.check("%s is drawn" % name, Feats.knows(hero, name), "")
 		c.place(37.0, 30.0, 0.0)
 		await tree.create_timer(0.4).timeout
@@ -63,7 +78,7 @@ func run(c: Node, out: String) -> void:
 		c.check("%s holds the ground while he goes over it" % n, still[n] / all > 0.3 and still[n] / all < 0.8, "%d%% of the time" % roundi(100.0 * still[n] / all))
 	main.steer = Vector3.ZERO
 	main.set_stance(0)
-	if DisplayServer.get_name() == "headless":
+	if DisplayServer.get_name() == "headless" or hero.style() == "sword":
 		return
 	Net.own.gear.merge({"helmet": "helmet_monkey_2", "armor": "armor_monkey_2", "boots": "boots_monkey_2"}, true)
 	var cam := Camera3D.new()

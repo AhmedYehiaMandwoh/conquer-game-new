@@ -93,8 +93,11 @@ func _ready() -> void:
 		Sound.birds(true)
 		if not get_tree().root.has_node("TripCheck"):
 			get_tree().root.add_child.call_deferred(load("res://trip_check.gd").new())
-	elif ["--climb", "--swim", "--forge", "--court", "--warbench"].any(func(k: String) -> bool: return k in OS.get_cmdline_user_args()):
+	elif ["--climb", "--swim", "--forge", "--court", "--warbench", "--win"].any(func(k: String) -> bool: return k in OS.get_cmdline_user_args()):
 		get_tree().change_scene_to_file.call_deferred("res://war.tscn")
+	elif "--motions" in OS.get_cmdline_user_args():
+		await Motions.pictures(self, OS.get_cmdline_user_args()[0].trim_prefix("--out="))
+		get_tree().quit()
 	elif OS.get_cmdline_user_args().size() > 0:
 		var t: Node = load("res://check.gd").new()
 		t.set("main", self)
@@ -773,7 +776,7 @@ func strike() -> void:
 	_play("attack%d" % (_combo + 1), [0.5, 0.5, 0.6][_combo])
 	Sound.any("swing", 0.0, -6.0)
 	var mine := _blow
-	await get_tree().create_timer(Blows.lands(hero.kind, _act)).timeout
+	await get_tree().create_timer(Blows.lands(hero.style(), _act)).timeout
 	if mine != _blow:
 		return
 	_hit(Net.reach, 100.0, 1.0)
@@ -804,7 +807,7 @@ func rising() -> void:
 	_play("sweep", 0.5)
 	Sound.any("swing")
 	var mine := _blow
-	await get_tree().create_timer(Blows.lands(hero.kind, "sweep")).timeout
+	await get_tree().create_timer(Blows.lands(hero.style(), "sweep")).timeout
 	if mine == _blow:
 		_ring(dodge.say.rising_reach, Color(1.0, 0.8, 0.4))
 		_hit(dodge.say.rising_reach, 360.0, dodge.say.rising_power)
@@ -877,14 +880,14 @@ func perform(name: String, s: Dictionary) -> void:
 		"staff_jab":
 			_play("jab", 0.35)
 			Sound.any("swing")
-			await get_tree().create_timer(Blows.lands(hero.kind, "jab")).timeout
+			await get_tree().create_timer(Blows.lands(hero.style(), "jab")).timeout
 			if mine != _blow:
 				return
 			_hit(Net.reach + 0.8, 50.0, s.power)
 		"sweeping_staff":
 			_play("sweep", 0.5)
 			Sound.any("swing")
-			await get_tree().create_timer(Blows.lands(hero.kind, "sweep")).timeout
+			await get_tree().create_timer(Blows.lands(hero.style(), "sweep")).timeout
 			if mine != _blow:
 				return
 			_ring(s.radius, Color(1.0, 0.8, 0.4))
@@ -892,7 +895,7 @@ func perform(name: String, s: Dictionary) -> void:
 		"reaping_arc":
 			_play("attack2", 0.5)
 			Sound.any("swing")
-			await get_tree().create_timer(Blows.lands(hero.kind, "attack2")).timeout
+			await get_tree().create_timer(Blows.lands(hero.style(), "attack2")).timeout
 			if mine != _blow:
 				return
 			_hit(Net.reach + 0.5, s.angle, s.power)
@@ -903,7 +906,7 @@ func perform(name: String, s: Dictionary) -> void:
 				hero.grow(1.5)
 			_play("slam", 0.55)
 			Sound.play("leap")
-			await get_tree().create_timer(Blows.lands(hero.kind, "slam")).timeout
+			await get_tree().create_timer(Blows.lands(hero.style(), "slam")).timeout
 			_ring(s.radius, Color(1.0, 0.75, 0.3))
 			Sound.any("clash")
 			_hit(s.radius, 360.0, s.power)
@@ -1019,6 +1022,7 @@ func _held(action: String) -> float:
 var steer := Vector3.ZERO  ## the check drives the player through these
 var hop := false
 var fast := false
+var gone := false               ## his life has run out
 
 
 func _physics_process(dt: float) -> void:
@@ -1083,6 +1087,11 @@ func _physics_process(dt: float) -> void:
 	mine.yaw = face
 	if _act != "":
 		return
+	if gone:                                       # he goes down once, and stays there
+		if hero and anim.assigned_animation != Collapse.CLIP:
+			anim.speed_scale = 1.0
+			anim.play(Collapse.CLIP, 0.12)
+		return
 	var clip := "idle"
 	var rate := 1.0
 	if stance == 2:
@@ -1103,6 +1112,8 @@ func _physics_process(dt: float) -> void:
 		clip = "idle"
 	if anim.current_animation != clip:
 		anim.play(clip, 0.3 if stance or clip == "idle" else -1.0)
+	if clip == "jump" and hero:                    # where he is in it follows how fast he rises or falls
+		rate = clampf((Leap.at(me.velocity.y) - anim.current_animation_position) * 12.0, -4.0, 4.0)
 	anim.speed_scale = rate
 	if air == 0.0 and real > 0.6 and stance != 2:
 		_step += dt * (3.1 if clip == "run" else 1.9)

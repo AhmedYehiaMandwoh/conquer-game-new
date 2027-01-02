@@ -1,6 +1,7 @@
 # pack.py IN.glb OUT.glb : keeps only the bones and the six blows of a whole hero file, so the game's hero.glb stays as it is
 import sys,json,struct,numpy as np
 KEEP=("attack1","attack2","attack3","jab","sweep","slam","pillar","whirl","thrust","heaven","plant","crawl")
+if len(sys.argv)>3: KEEP=tuple(sys.argv[3].split(","))          # another list of moves, for another weapon
 d=open(sys.argv[1],"rb").read(); n=struct.unpack("<I",d[12:16])[0]; J=json.loads(d[20:20+n]); B=d[28+n:]
 blob=bytearray(); views=[]; acc=[]; seen={}
 def take(i):

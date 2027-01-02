@@ -233,3 +233,35 @@ func fallen(mine: String) -> void:
 	await secs(1.5)
 	check("and he walks", here().me.position.distance_to(was) > 1.0)
 	await snap("home_again")
+	# the last trip: he wins, and the gift is his at home
+	var gold := int(Net.own.gold)
+	here().world.request_move(Vector2(44.5, 29.5))
+	for i in 200:
+		await secs(0.05)
+		if here().path.is_empty():
+			break
+	await secs(0.3)
+	await press(KEY_E)
+	await secs(0.5)
+	await arrive(JSON.parse_string(FileAccess.get_file_as_string("res://assets/war/war.json")).id)
+	check("he goes in to win", here().map.id != "twin_city")
+	if here().map.id == "twin_city":
+		return
+	while not here().loot.done:
+		await get_tree().process_frame
+	here().ring.begin()
+	await secs(0.5)
+	here().ring.others(0)
+	for i in 60:
+		await secs(0.2)
+		if here().ring.victory.ready_:
+			break
+	check("he has won, and the mouse is out", here().ring.won and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	await snap("won")
+	for b: Button in here().ring.victory.find_children("*", "Button", true, false):
+		await click(b.get_global_rect().get_center())
+	await arrive("twin_city")
+	await secs(0.5)
+	check("the gold is in his purse at home", here().map.id == "twin_city" and int(Net.own.gold) == gold + Prize.GOLD, "%d to %d" % [gold, int(Net.own.gold)])
+	check("the cape is on his back at home", Prize.worn() and here().hero.cape_cloth != null and here().hero.parts.a_cape.visible)
+	await snap("won_home")

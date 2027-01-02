@@ -44,6 +44,8 @@ func _ready() -> void:
 		await swim_pictures(out)
 	if "--ring" in a:
 		await ring_pictures(out)
+	if "--win" in a:
+		await win_pictures(out)
 	if "--coffer" in a:
 		await coffers(out)
 	if "--rooms" in a:
@@ -245,6 +247,8 @@ func walk(only: PackedStringArray) -> void:
 		await fall()
 	if only.is_empty() or "ring" in only:
 		await ring()
+	if only.is_empty() or "win" in only:
+		await win()
 	if "probe" in only:                                  # what stands before the door of house 41
 		var q: Array = main.war.homes[41]
 		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
@@ -726,7 +730,7 @@ func loot() -> void:
 	Net.own.gear = {"weapon": "pole_1", "helmet": "helmet_monkey_1"}
 	main.me.position = at * Vector3(0, 0.4, deep + 3.5)
 	main.me.velocity = Vector3.ZERO
-	var id := l.fell("Tester", [{"item": "pole_3", "n": 1, "look": "sword"}, {"item": "helmet_iron", "n": 1}, {"item": "potion_hp", "n": 4}], at * Vector3(0, 0.4, deep + 5.0))
+	var id := l.fell("Tester", [{"item": "sword_3", "n": 1}, {"item": "helmet_iron", "n": 1}, {"item": "potion_hp", "n": 4}], at * Vector3(0, 0.4, deep + 5.0))
 	var there: Vector3 = l.boxes[id].at - main.me.position
 	main.yaw = atan2(there.x, there.z)
 	main.pitch = -0.5
@@ -736,18 +740,18 @@ func loot() -> void:
 	l.look_about()
 	check("a shut coffer shows nothing of what is in it", l.box == id and not l.near.any(func(t: Dictionary) -> bool: return t.has("box")), l.says())
 	main._do("talk")
-	check("the key opens it, the best thing first", l.boxes[id].open and l.picked and l._find(l.picked).item == "pole_3", l.says())
+	check("the key opens it, the best thing first", l.boxes[id].open and l.picked and l._find(l.picked).item == "sword_3", l.says())
 	l.wheel(1)
 	var second: String = l._find(l.picked).item
 	l.wheel(-1)
-	check("the wheel goes through it", second == "potion_hp" and l._find(l.picked).item == "pole_3", second)
+	check("the wheel goes through it", second == "potion_hp" and l._find(l.picked).item == "sword_3", second)
 	main._do("talk")
-	check("his old weapon goes into the bag", Net.own.gear.weapon == "pole_3" and Net.session.amount("pole_1") == 1, str(Net.own.gear))
+	check("his old weapon goes into the bag", Net.own.gear.weapon == "sword_3" and Net.session.amount("pole_1") == 1, str(Net.own.gear))
 	for i in 6:
 		if l.box == id and l._find(l.picked).item == "helmet_iron":
 			break
 		main._do("talk")
-		if l._find(l.picked).get("item", "") in ["pole_1", "pole_3"]:
+		if l._find(l.picked).get("item", "") in ["pole_1", "sword_3"]:
 			l.wheel(1)
 	check("the potions go into the bag", Net.session.amount("potion_hp") == 4, "")
 	for t: Dictionary in l.boxes[id].things.duplicate():
@@ -805,7 +809,7 @@ func things(out: String) -> void:
 	var c := Vector2(206, 121)
 	var f := Vector3(c.x, main.high_at(c.x, c.y), c.y)
 	var row := [["helmet_iron", 1, ""], ["helmet_monkey_1", 1, ""], ["helmet_monkey_2", 1, ""], ["armor_padded", 1, ""], ["armor_monkey_1", 1, ""], ["armor_monkey_2", 1, ""], ["boots_hide", 1, ""], ["boots_monkey_1", 1, ""], ["boots_monkey_2", 1, ""],
-		["pole_2", 1, "sword"], ["pole_3", 1, "bow"], ["pole_2", 1, "pole"], ["potion_hp", 3, ""], ["potion_mp", 2, ""], ["gourd_tiger", 1, ""], ["star_iron", 4, ""]]
+		["sword_2", 1, ""], ["pole_3", 1, "bow"], ["pole_2", 1, "pole"], ["potion_hp", 3, ""], ["potion_mp", 2, ""], ["gourd_tiger", 1, ""], ["star_iron", 4, ""]]
 	for i in row.size():
 		var q: Array = row[i]
 		l.lay(q[0], q[1], f + Vector3(-0.6 + 0.62 * (i % 6), 0.1, -0.9 - 0.85 * (i / 6)), q[2], 0.35)
@@ -911,7 +915,7 @@ func drop() -> void:
 	for i in 3:
 		main._do("talk")
 		await get_tree().process_frame
-	check("what was in it is his", Net.own.gear.weapon in ["pole_2", "pole_3"] and Net.session.amount("star_iron") >= 8 or Net.session.amount("gourd_fury") == 2, str(Net.own.gear))
+	check("what was in it is his", Net.own.gear.weapon in ["pole_2", "pole_3", "sword_2", "sword_3"] and Net.session.amount("star_iron") >= 8 or Net.session.amount("gourd_fury") == 2, str(Net.own.gear))
 
 
 func drop_pictures(out: String) -> void:
@@ -1167,17 +1171,17 @@ func ring() -> void:
 			lost.append(p)
 	check("drops come down in the next circle", lost.is_empty(), str(lost))
 	g.circle(4, g.at, 9.0, g.at, 0.0, 0.1)               # the last one closes on him
-	await put(g.at)
+	await put(g.at + Vector2(12.0, 0.0))                 # and he stays outside
 	Net.hp = full
 	Net.refit()
-	await secs(31.0)
-	check("at the end no ground is safe", g.stage == 5 and g.r == 0.0, "")
 	var boxes: int = main.loot.boxes.size()
 	for i in 40:
 		await secs(0.5)
 		if g.down:
 			break
-	check("his life runs out and he falls", g.down and int(main.world.me().info.hp) == 0 and main.stance == 2, "")
+	check("his life runs out and he falls", g.down and not g.won and int(main.world.me().info.hp) == 0 and main.stance == 2, "")
+	await secs(1.6)
+	check("his knees give and he lies on his face", main.gone and main.anim.assigned_animation == Collapse.CLIP and _low("head") < 0.42 and _low("pelvis") < 0.42, "head %.2f m, hips %.2f m over the ground" % [_low("head"), _low("pelvis")])
 	check("what he had is in a box", main.loot.boxes.size() == boxes + 1, "")
 	var lay: Vector3 = main.me.position
 	main._do("talk")
@@ -1357,7 +1361,7 @@ func bag_pictures(out: String) -> void:
 		print("BAG %s %s" % [i, l.take(id)])
 	l.lay("armor_monkey_2", 1, main.me.position + Vector3(0.5, 0.0, 1.2))
 	l.lay("helmet_iron", 1, main.me.position + Vector3(-0.3, 0.0, 1.3))
-	l.lay("pole_3", 1, main.me.position + Vector3(0.1, 0.0, 1.6), "sword")
+	l.lay("sword_3", 1, main.me.position + Vector3(0.1, 0.0, 1.6))
 	main.pitch = -0.5
 	main.hud.windows.toggle("inventory")
 	await secs(1.0)
@@ -1588,6 +1592,96 @@ func cliff_pictures(out: String) -> void:
 				n += 1
 			had.append(n * 1000 / 1500)
 		print("BENCH cliff %s: without, with, without, with: %s FPS" % [q[0], had])
+
+
+## How high a bone of his is over the ground he lies on.
+func _low(bone: String) -> float:
+	var s: Skeleton3D = main.hero.skel
+	return (s.global_transform * s.get_bone_global_pose(s.find_bone(bone))).origin.y - main.me.position.y
+
+
+## The last one standing: he wins once, nothing hurts him any more, and the gift goes to what he owns in the city.
+func win() -> void:
+	var g: WarRing = main.ring
+	while not main.loot.done:
+		await get_tree().physics_frame
+	if Net.home.is_empty():                            # the check comes straight into the match
+		Net.home = Net.own.duplicate(true)
+	var home := Net.home.duplicate(true)
+	var gold := int(Net.home.gold)
+	var power: float = Net.session.stats.attack
+	g.begin()
+	g.others(3)
+	check("with others alive he has not won", not g.won and g.on)
+	g.circle(4, Vector2(main.me.position.x, main.me.position.z), 9.0, Vector2(main.me.position.x, main.me.position.z), 0.0, 0.1)
+	await secs(0.3)
+	g.left = minf(g.left, 1.2)                         # the last circle is nearly shut
+	await secs(0.5)
+	check("not before the circle has closed", not g.won)
+	await secs(1.2)
+	check("he who outlives the last circle has won", g.won and g.down and not g.on and g.victory != null)
+	var life := Net.hp
+	g.win()
+	g.others(0)
+	check("and wins once", int(Net.home.get("wins", 0)) == int(home.get("wins", 0)) + 1, "%d" % int(Net.home.get("wins", 0)))
+	check("gold for the city", int(Net.home.gold) == gold + Prize.GOLD, "%d" % int(Net.home.gold))
+	check("and the cape, on his back", Prize.worn() and main.hero.cape_cloth != null)
+	var from: Vector3 = main.me.position
+	for t in 30:
+		await secs(0.2)
+		if g.victory.ready_:
+			break
+	check("the words and the button come", g.victory.ready_)
+	check("nothing hurts him and he stays", Net.hp >= life and main.me.position.distance_to(from) < 0.5 and not main.hud.visible and not main.gone)
+	check("time runs as it did", Engine.time_scale == 3.0)
+	Prize.wear(false)
+	check("he can take it off", main.hero.cape_cloth == null and not Prize.worn())
+	Prize.wear(true)
+	await secs(3.0)
+	check("and on, and his moves go on", main.hero.cape_cloth != null and main.anim.speed_scale == 1.0)
+	var second := Prize.give()
+	check("the cape is given once", not second.cape and Net.home.looks.count(Prize.ITEM) == 1)
+	check("no strength in it", Net.home.gear == home.gear and Net.home.bag == home.bag and power > 0.0)
+	Net.home = home
+
+
+func win_pictures(out: String) -> void:
+	var g: WarRing = main.ring
+	while not main.loot.done:
+		await get_tree().process_frame
+	if "--fallen" in OS.get_cmdline_user_args():           # the other end of a match: how he goes down
+		main.set_down(190.0, 131.0, 2.4)
+		main._lawn(true)
+		main.want = 4.5
+		main.pitch = -0.25
+		await secs(1.0)
+		main.yaw = main.face + 1.9
+		await secs(0.3)
+		g.hurt(99999.0)
+		for i in 8:
+			await secs(0.2)
+			await snap("%s/fallen%d.png" % [out, i])
+		return
+	main.set_down(190.0, 131.0, 2.4)
+	main._lawn(true)
+	for i in 2:
+		main.loot.lay(["sword_2", "sword_3"][i], 1, main.me.position + Vector3(0.9 + 0.5 * i, 0.1, 0.3), "", 0.3)
+	Net.own.gear.weapon = "sword_3"
+	await secs(1.0)
+	var eye := Camera3D.new()
+	main.add_child(eye)
+	eye.fov = 45.0
+	eye.look_at_from_position(main.me.position + Vector3(1.15, 1.7, 1.7), main.me.position + Vector3(1.15, 0.0, 0.3))
+	eye.make_current()
+	await secs(0.5)
+	await snap(out + "/win_ground.png")
+	main.cam.make_current()
+	g.begin()
+	g.lasted = 522.0
+	g.win()
+	for i in 6:
+		await secs([0.5, 1.5, 2.0, 2.0, 2.0, 2.5][i])
+		await snap("%s/win%d.png" % [out, i])
 
 
 ## The new land in the east: the ways to the court, into its bowl and up on its gallery, and what rings there.

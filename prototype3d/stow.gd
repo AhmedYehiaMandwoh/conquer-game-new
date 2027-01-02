@@ -48,17 +48,9 @@ func _ready() -> void:
 		if not hero._back.is_empty():                # the sabres: where their copies hang
 			var fist := s.get_bone_global_rest(s.find_bone(n)).orthonormalized()
 			hang = Transform3D(Basis.IDENTITY, -chest.origin) * chest * hero._back[_sides.size()].transform * fist
-		_sides.append([n, "_r" if n == "pole" else "_l", hang])
+		_sides.append([n, "_r" if n == "pole" else "_l", hang, ALONG])
 	if _sides.is_empty():
 		return
-	# it lies along the weapons, a little before the nearest of them; what it lets through is on the side of its Y
-	var along: Vector3 = (_sides[0][2] as Transform3D).basis.y.normalized()
-	var near := -9.0
-	for q: Array in _sides:
-		near = maxf(near, (q[2] as Transform3D).origin.z)
-	var out := (Vector3.BACK - along * along.z).normalized() if _sides.size() == 1 else Vector3.BACK
-	var mid: Vector3 = (_sides[0][2] as Transform3D).origin
-	_at = Transform3D(Basis(Quaternion(Vector3.UP, out)), Vector3(mid.x, mid.y, near) + out * ROOM)
 	_fence = SpringBoneCollisionPlane3D.new()
 	hero.springs.add_child(_fence)
 	_fence.set_bone_name("spine_03")
@@ -66,7 +58,19 @@ func _ready() -> void:
 		if q is SpringBoneCollisionCapsule3D and q.bone_name == "pole":
 			_rod = q
 			_thick = q.radius
-	_stand(0.0)
+	_lay()
+
+
+## It lies along the weapons, a little before the nearest of them; what it lets through is on the side of its Y.
+func _lay() -> void:
+	var along: Vector3 = (_sides[0][2] as Transform3D).basis.y.normalized()
+	var near := -9.0
+	for q: Array in _sides:
+		near = maxf(near, (q[2] as Transform3D).origin.z)
+	var out := (Vector3.BACK - along * along.z).normalized() if _sides.size() == 1 else Vector3.BACK
+	var mid: Vector3 = (_sides[0][2] as Transform3D).origin
+	_at = Transform3D(Basis(Quaternion(Vector3.UP, out)), Vector3(mid.x, mid.y, near) + out * ROOM)
+	_stand(smoothstep(0.45, 1.0, w))
 
 
 ## When he bends low his back is round: the fence gives way to it, or it would push the cape into him.
@@ -89,6 +93,17 @@ func _stand(k: float) -> void:
 	if _rod:
 		_rod.radius = lerpf(_thick, 0.02, k)      # on his back the fence does this work, and the wide berth of a swung staff would press the cape into him
 	_fence.set_rotation_offset(here.basis.get_rotation_quaternion())
+
+
+## Where a weapon hangs, for one that is changed (arms.gd).
+func hang(i: int) -> Transform3D:
+	return _sides[i][2]
+
+
+func hangs(i: int, at: Transform3D, along: float) -> void:
+	_sides[i][2] = at
+	_sides[i][3] = along
+	_lay()
 
 
 ## The key.
@@ -133,7 +148,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		hand.basis = hand.basis.orthonormalized()
 		var rel := pole.affine_inverse() * hand
 		var hang: Transform3D = chest * (q[2] as Transform3D)
-		var top := hang * Transform3D(Basis.IDENTITY, Vector3(0, ALONG if hero._back.is_empty() else 0.0, 0))
+		var top := hang * Transform3D(Basis.IDENTITY, Vector3(0, q[3] if hero._back.is_empty() else 0.0, 0))
 		var goal := top * rel
 		goal.origin += chest.basis * Vector3(out * 0.22, 0.05, 0.12) * sin(PI * lift)      # round the shoulder, not through it
 		short[i] = _reach(s, ["upperarm" + q[1], "lowerarm" + q[1], "hand" + q[1]], goal, chest.basis * Vector3(out * 0.9, 0.55, 0.35), lift)

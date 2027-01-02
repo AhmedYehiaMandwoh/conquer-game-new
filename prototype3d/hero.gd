@@ -46,8 +46,11 @@ const ONCE := ["attack1", "attack2", "attack3", "jab", "sweep", "slam", "raise",
 
 static var who := "monkey"     ## the one the player chose
 var kind := ""                  ## and the one this is
+var arm := ""                   ## "sword" when he holds one (arms.gd)
 var _back: Array[Node3D] = []   ## his sabres as they hang on his back while his hands are busy
 var anim: AnimationPlayer
+var fire: Blaze
+var cape_cloth: ShaderMaterial      ## the cape he won, when he wears it
 var stow: Stow                 ## his weapon on his back
 var reach: Reach               ## keeps him and his weapon out of walls
 var skel: Skeleton3D
@@ -95,6 +98,14 @@ func _init() -> void:
 	show_wear()
 
 
+func _learn() -> void:                      # poses are worked out on his bones, and those stand still outside the tree
+	var now := anim.current_animation
+	Leap.give(anim, skel)
+	Collapse.give(anim, skel)
+	if now:
+		anim.play(now)
+
+
 func _stuff(kind: String, slot := "") -> ShaderMaterial:
 	if mats.has(kind + slot):
 		return mats[kind + slot]
@@ -131,8 +142,9 @@ func show_wear() -> void:
 	var on := {}
 	for k: String in WEAR:
 		on[k] = shows(k)
-	var cape: bool = on.cape and on.armor
-	var see := {"a_head": on.helmet, "b_head": not on.helmet, "a_plume": on.plume and on.helmet, "a_body": on.armor, "a_cowl": on.armor, "b_body": not on.armor,
+	var won := Prize.worn()                        # the cape he won goes over whatever he wears
+	var cape: bool = on.cape and on.armor or won
+	var see := {"a_head": on.helmet, "b_head": not on.helmet, "a_plume": on.plume and on.helmet, "a_body": on.armor, "a_cowl": on.armor or won, "b_body": not on.armor,
 		"a_boot": on.boots, "b_boot": not on.boots, "b_knee": on.armor and not on.boots, "a_cape": cape, "a_tail": cape, "b_tail": not cape}
 	for k: String in see:
 		parts[k].visible = see[k]
@@ -161,6 +173,22 @@ func _rank(slot: String) -> void:
 			var tw := create_tween()
 			tw.tween_method(func(q: float) -> void: m.set_shader_parameter("flash", Color(c.r * q, c.g * q, c.b * q)), 1.0, 0.0, 0.7).set_ease(Tween.EASE_IN)
 	_rank_was[slot] = n
+
+
+## The cape he won (prize.gd) in the place of his own, or his own again.
+func drape() -> void:
+	show_wear()
+	var c: MeshInstance3D = parts.get("a_cape", parts.get("t_cape"))
+	if c == null or Prize.worn() == (cape_cloth != null):
+		return
+	if cape_cloth:
+		cape_cloth = null
+		c.set_surface_override_material(0, c.get_meta("own"))
+		return
+	c.set_meta("own", c.get_surface_override_material(0))
+	c.mesh = Prize.cut(c.mesh, kind)
+	cape_cloth = Prize.cloth(c.get_meta("own"))
+	c.set_surface_override_material(0, cape_cloth)
 
 
 ## His picture in the corner of the screen: as he looks now.
@@ -208,6 +236,7 @@ static func _remember() -> void:
 
 
 func _ready() -> void:
+	_learn()
 	reach = Reach.new()
 	skel.add_child(reach)
 	steps = Feet.new()
@@ -247,9 +276,26 @@ func _ready() -> void:
 	_sheath()
 	stow = Stow.to(self)              # after _sheath: the sabres hang where it put them
 	_feet()
-	var fire := Blaze.new()
+	kindle()
+	Arms.to(self)
+	drape()
+
+
+## The fire of his weapon, made for the weapon he holds now.
+func kindle() -> void:
+	if fire:
+		fire.queue_free()
+		for k: String in ["staff", "sword"]:
+			if parts.has(k):
+				parts[k].material_overlay = null
+	fire = Blaze.new()
 	fire.hero = self
 	add_child(fire)
+
+
+## Whose blows these are: his own, or those of the sword.
+func style() -> String:
+	return "sword" if arm or kind == "trojan" else kind
 
 
 ## The two sabres once more, crossed on his back. They are seen only while his hands hold a rope or push water.

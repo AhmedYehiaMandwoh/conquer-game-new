@@ -647,6 +647,9 @@ func _physics_process(dt: float) -> void:
 		air = -1.0
 	if (_lift > 0.0 or (level > -90.0 and deep > -0.7) or cliff.holds(me.position)) and _balked(dt):
 		return
+	if ring.down and not ring.won and not gone:
+		gone = true
+		_act = ""                                  # whatever he was at ends here
 	var was := me.position
 	super(dt)
 	falls.step(dt, level - me.position.y)

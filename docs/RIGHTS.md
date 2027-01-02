@@ -38,6 +38,9 @@
 | ساحة الرنين: الشكل والشوكة والألواح وصوتها `chime.wav` و`fork.wav` | `prototype3d/war_court.gd` و`prototype3d/tools/court_sounds.py` و`prototype3d/tools/war_wider.py` | بتاعتنا |
 | ضربات القرد الست ونار العصاية | `assets/hero3/blows.glb` و`shaders/fire.gdshader` و`prototype3d/blaze.gd` و`assets/fire/noise.png`، كلهم من `prototype3d/tools/blows/` | بتاعتنا. طريقة القتال اتدرست من فيديوهات، ومن غير ما ناخد حركة ولا مجسم ولا صورة |
 | المهارات والزحف وتكسير الأرض وصوت الجو | حركات `tools/blows/skills.py` و`crawl.py`، الشقوق والجمر وصوت الخبطة `tools/blows/quake.py`، التراب `shaders/dust.gdshader`، وكل `assets/air` من `tools/air_sounds.py` | بتاعتنا |
+| سيف Bellguard وسيف Cloudrift: الشكل والخامات والضربات | `assets/arms` من `prototype3d/tools/arms/swords.py` و`sword_moves.py` | بتاعتنا |
+| عباية الفوز الكحلي وشاشة الفوز | `assets/win/cape.png` من `prototype3d/tools/win/cape.py`، و`war_win.gd` و`shaders/cape.gdshader` | بتاعتنا |
+| النطة وحركة السقوط | `prototype3d/leap.gd` و`collapse.gd`، بالكود فوق أوضاع البطل | بتاعتنا |
 | حبال التسلق | مفتولة بالكود في `prototype3d/climb.gd` | بتاعتنا |
 | صوت الباب والإزاز والسندان ودقة الجرس `door.wav` و`glass.wav` و`anvil.wav` و`toll.wav` | متولدين بالكود من `prototype3d/tools/war_sounds.py` | بتاعنا |
 | محرك اللعبة | Godot | MIT، لازم نص رخصته يتحط مع اللعبة |

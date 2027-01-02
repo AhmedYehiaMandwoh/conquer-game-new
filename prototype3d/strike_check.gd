@@ -11,7 +11,7 @@ func run(c: Node, out: String) -> void:
 	var own: bool = Blows.FILE.has(hero.kind)
 	for clip: String in CLIPS:
 		var a := hero.anim.get_animation(clip)
-		c.check("%s lands inside its clip" % clip, Blows.lands(hero.kind, clip) < a.length - 0.1, "%.2f of %.2f s" % [Blows.lands(hero.kind, clip), a.length])
+		c.check("%s lands inside its clip" % clip, Blows.lands(hero.style(), clip) < a.length - 0.1, "%.2f of %.2f s" % [Blows.lands(hero.style(), clip), a.length])
 		c.check("%s moves the bones of %s" % [clip, hero.kind], range(a.get_track_count()).all(func(i: int) -> bool: return hero.skel.find_bone(a.track_get_path(i).get_subname(0)) >= 0 and hero.anim.get_node(hero.anim.root_node).get_node_or_null(NodePath(a.track_get_path(i).get_concatenated_names())) == hero.skel), "%d tracks" % a.get_track_count())
 	var gear: Dictionary = Net.own.gear.duplicate()
 	c.place(37.0, 30.0, 0.0)
@@ -28,7 +28,7 @@ func run(c: Node, out: String) -> void:
 		var top := 0.0
 		var when := 0.0
 		var trail := 0
-		var land := Blows.lands(hero.kind, clip)
+		var land := Blows.lands(hero.style(), clip)
 		main._play(clip, 0.5)
 		while main._act == clip:
 			await hero.skel.skeleton_updated
@@ -49,7 +49,7 @@ func run(c: Node, out: String) -> void:
 		cam.fov = 45.0
 		cam.make_current()
 		for clip: String in ["idle"] + CLIPS:
-			var land := Blows.lands(hero.kind, clip)
+			var land := Blows.lands(hero.style(), clip)
 			for i in 3:
 				c.place(37.0, 30.0, 0.0)
 				cam.position = main.me.position + [Vector3(4.6, 1.7, 3.4), Vector3(4.6, 1.7, 3.4), Vector3(0.6, 2.3, -5.2)][i] if clip == "idle" else main.me.position + Vector3(4.9, 1.9, 2.9)
