@@ -32,6 +32,7 @@
 | الدخان الأحمر وعمود النور | `shaders/war_smoke.gdshader` و`war_beam.gdshader` | بتاعتنا |
 | النار والجمر عند السندان | `shaders/war_flame.gdshader` و`war_coals.gdshader` | بتاعتنا |
 | ستارة الدايرة ولون الشاشة براها | `shaders/war_ring.gdshader` و`war_outside.gdshader` | بتاعتنا |
+| السباحة: الحركة والدواير على المية وصوتها `stroke.wav` و`plunge.wav` | `prototype3d/swim.gd` و`shaders/war_ripple.gdshader` و`prototype3d/tools/swim_sounds.py` | بتاعتنا |
 | حبال التسلق | مفتولة بالكود في `prototype3d/climb.gd` | بتاعتنا |
 | صوت الباب والإزاز والسندان ودقة الجرس `door.wav` و`glass.wav` و`anvil.wav` و`toll.wav` | متولدين بالكود من `prototype3d/tools/war_sounds.py` | بتاعنا |
 | محرك اللعبة | Godot | MIT، لازم نص رخصته يتحط مع اللعبة |

@@ -13,6 +13,11 @@ const CHANCE := {1: [70, 27, 3], 2: [55, 35, 10], 3: [30, 45, 25]}              
 const KINDS := [["weapon", 16], ["helmet", 13], ["armor", 13], ["boots", 10], ["potion_hp", 20], ["potion_mp", 10], ["gourd", 8], ["star_iron", 10]]
 const GEAR := {"weapon": ["pole_1", "pole_2", "pole_3"], "helmet": ["helmet_iron", "helmet_monkey_1", "helmet_monkey_2"],
 	"armor": ["armor_padded", "armor_monkey_1", "armor_monkey_2"], "boots": ["boots_hide", "boots_monkey_1", "boots_monkey_2"]}
+## What each level gives in a match: 1 weak, 2 middling, 3 strong. The city's own numbers are in content.json and stay as they are.
+const GIVES := {"weapon": [{"attack": 4}, {"attack": 16, "crit": 0.03}, {"attack": 32, "crit": 0.06}],
+	"helmet": [{"defense": 6, "hp": 20, "attack": 1}, {"defense": 13, "hp": 50, "attack": 5}, {"defense": 22, "hp": 90, "attack": 10}],
+	"armor": [{"defense": 9, "hp": 30, "attack": 1}, {"defense": 19, "hp": 75, "attack": 5}, {"defense": 32, "hp": 130, "attack": 10}],
+	"boots": [{"defense": 3, "speed": 0.03}, {"defense": 7, "speed": 0.06, "attack": 2}, {"defense": 12, "speed": 0.12, "attack": 5}]}
 const GOURDS := ["gourd_tiger", "gourd_stone", "gourd_wind", "gourd_hawk", "gourd_fury"]
 const WORN := ["weapon", "helmet", "armor", "boots"]
 ## what each level of armour is made of, in place of steel and gold
@@ -36,6 +41,7 @@ var _wait := 0.0
 var _panel: PanelContainer
 var _rows: VBoxContainer
 var _shown := ""
+var _worn := []              ## the squares over the bag that show what he wears
 
 
 func build() -> void:
@@ -49,6 +55,7 @@ func build() -> void:
 	war.spec["old"] = {"type": "plain", "color": "8a7460", "rough": 0.5, "metal": 0.3}   # the first level: boiled leather and old iron
 	war.spec["leather"] = {"type": "plain", "color": "7d4b2a", "rough": 0.6}
 	_screen()
+	_wardrobe()
 	for i in 2:                                    # the floors must stand before things are laid on them
 		await get_tree().physics_frame
 	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/war/server.json"))
@@ -76,6 +83,13 @@ func build() -> void:
 
 ## Everyone begins with nothing but a bamboo pole. It stays in the match: main game's own bag is not read here.
 func begin() -> void:
+	for slot: String in GEAR:
+		for k in 3:
+			var i: Dictionary = Net.game.catalog.items[GEAR[slot][k]]
+			for what: String in ["attack", "defense", "hp", "crit"]:
+				i.erase(what)
+			i.merge(GIVES[slot][k], true)
+			i.level = k + 1
 	Net.own.gear = {"weapon": "pole_1"}
 	Net.own.forge = 0
 	Net.own["look"] = ""
@@ -444,11 +458,18 @@ func take(id: int) -> bool:
 	var slot: String = Net.game.catalog.items[t.item].slot
 	if slot in WORN:
 		var old: String = Net.own.gear.get(slot, "")
+		if old != "" and level_of(t.item) <= level_of(old):      # no better than his own: it is kept in the bag
+			if not _stow(t.item, t.look):
+				return false
+			_took(t, id, from, "%s is in your bag." % named(t.item), "pick")
+			return true
 		Net.own.gear[slot] = t.item
 		var look: String = Net.own.get("look", "") if slot == "weapon" else ""
-		if old != "" and not from.is_empty():
+		if old == "" or _stow(old, look):                 # the old one goes into the bag; there is none to spare: it is left here
+			pass
+		elif not from.is_empty():
 			_into(from, {"item": old, "n": 1, "look": look})
-		elif old != "":
+		else:
 			lay(old, 1, t.at, look, t.node.rotation.y)
 		if slot == "weapon":
 			Net.own["look"] = t.look
@@ -457,9 +478,27 @@ func take(id: int) -> bool:
 		if not Net.add(t.item, t.n):
 			war.hud.say("system", "Your bag is full.")
 			return false
-		Net.bag_changed()
-	Sound.play("equip" if slot in WORN else "pick", 0.0, -4.0)
-	war.hud.say("system", "You took %s%s." % [named(t.item), " x%d" % t.n if t.n > 1 else ""])
+	_took(t, id, from, "You put on %s, level %d." % [named(t.item), level_of(t.item)] if slot in WORN else "You took %s%s." % [named(t.item), " x%d" % t.n if t.n > 1 else ""], "equip" if slot in WORN else "pick")
+	return true
+
+
+## One piece of armour or a weapon into the bag.
+func _stow(item: String, look: String) -> bool:
+	if not Net.add(item, 1):
+		war.hud.say("system", "Your bag is full.")
+		return false
+	if look != "":
+		for b: Dictionary in Net.own.bag:
+			if b.get("item", "") == item and not b.has("look"):
+				b["look"] = look
+				break
+	return true
+
+
+func _took(t: Dictionary, id: int, from: Dictionary, text: String, sound: String) -> void:
+	Net.bag_changed()
+	Sound.play(sound, 0.0, -4.0)
+	war.hud.say("system", text)
 	if from.is_empty():
 		gone(id)
 	else:
@@ -468,7 +507,47 @@ func take(id: int) -> bool:
 			from.stuck[1].queue_free()
 			from.erase("stuck")
 	look_about()
-	return true
+
+
+## Over the squares of the bag: what he wears, and on every piece its level.
+func _wardrobe() -> void:
+	var body: Control = war.hud.windows._win.inventory.body
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	for slot: String in WORN:
+		var s := Slot.make(war.hud, "gear", ["helmet", "armor", "boots", "weapon"].find(slot), 66)
+		s.gear = slot
+		s.hint = slot.capitalize()
+		row.add_child(s)
+		_worn.append(s)
+	var said := VBoxContainer.new()
+	said.alignment = BoxContainer.ALIGNMENT_CENTER
+	said.name = "Said"
+	for c: Color in [Color("ffb070"), Color("9fd0ff")]:
+		said.add_child(UiSkin.label("", 10.5, c))
+	row.add_child(said)
+	body.add_child(row)
+	body.move_child(row, 0)
+	Net.session.changed.connect(func(what: String) -> void:
+		if what in ["bag", "stats"]:
+			_wear())
+	_wear()
+
+
+func _wear() -> void:
+	for s: Slot in _worn:
+		var item: String = Net.own.gear.get(s.gear, "")
+		s.show_item(item)
+		s.caption = "Lv.%d" % level_of(item) if item != "" else ""
+		s.queue_redraw()
+	var bag: Array = war.hud.windows._bag
+	for i in bag.size():
+		var level := level_of(Net.own.bag[i].get("item", "")) if int(Net.own.bag[i].get("n", 0)) > 0 else 0
+		bag[i].caption = "Lv.%d" % level if level else ""
+		bag[i].queue_redraw()
+	var said: Node = _worn[0].get_parent().get_node("Said")
+	said.get_child(0).text = " Attack %d" % int(Net.session.stats.attack)
+	said.get_child(1).text = " Defense %d" % int(Net.session.stats.defense)
 
 
 # ---------------------------------------------------------------- the list
@@ -494,10 +573,17 @@ func note(t: Dictionary) -> Array:
 		return ["", UiSkin.PALE]
 	var mine := level_of(Net.own.gear.get(i.slot, ""))
 	var his := level_of(t.item)
-	return ["Level %d" % his + ("   better than yours" if his > mine else "   like yours" if his == mine else "   worse than yours"), Color("9be07a") if his > mine else Color("b8ab98")]
+	var gives := "Level %d" % his
+	for q: Array in [["defense", "defense"], ["attack", "attack"]]:
+		if i.has(q[0]):
+			gives += "   +%d %s" % [i[q[0]], q[1]]
+	return [gives if his > mine else gives + "   to the bag", Color("9be07a") if his > mine else Color("b8ab98")]
 
 
 func _list() -> void:
+	var left: bool = war.hud.windows._win.inventory.visible      # never over the open bag
+	_panel.offset_left = -590 if left else 250
+	_panel.offset_right = -250 if left else 590
 	var key := ",".join(near.map(func(t: Dictionary) -> String: return str(t.id))) + "/%d/%d/%s" % [picked, box, str(Net.own.gear)]
 	if key == _shown:
 		return

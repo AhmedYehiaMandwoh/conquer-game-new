@@ -32,6 +32,10 @@ func _ready() -> void:
 		await drop_pictures(out)
 	if "--forge" in a:
 		await forge_pictures(out)
+	if "--bag" in a:
+		await bag_pictures(out)
+	if "--swim" in a:
+		await swim_pictures(out)
 	if "--ring" in a:
 		await ring_pictures(out)
 	if "--coffer" in a:
@@ -219,6 +223,8 @@ func walk(only: PackedStringArray) -> void:
 		await drop()
 	if only.is_empty() or "forge" in only:
 		await forge()
+	if only.is_empty() or "stroke" in only:
+		await stroke()
 	if only.is_empty() or "ring" in only:
 		await ring()
 	if "probe" in only:                                  # what stands before the door of house 41
@@ -661,7 +667,22 @@ func loot() -> void:
 	var wall := l.lay("armor_monkey_2", 1, at * Vector3(1.0, 0.4, deep + 0.6))
 	l.look_about()
 	check("nothing is reached through a wall", l.near.size() == 1 and not l.take(wall), "%d in reach" % l.near.size())
-	check("the better helmet goes on, the old one lies there", l.take(best) and Net.own.gear.helmet == "helmet_monkey_2" and l.near.size() == 1 and l.near[0].item == "helmet_iron", "")
+	check("the better helmet goes on, the old one into the bag", l.take(best) and Net.own.gear.helmet == "helmet_monkey_2" and Net.session.amount("helmet_iron") > 0 and l.near.is_empty(), "")
+	var poor := l.lay("helmet_monkey_1", 1, at * Vector3(2.0, 0.4, deep - 1.6))
+	l.look_about()
+	var had := Net.session.amount("helmet_monkey_1")
+	check("a poorer one goes into the bag, he keeps his own", l.take(poor) and Net.own.gear.helmet == "helmet_monkey_2" and Net.session.amount("helmet_monkey_1") == had + 1 and not l.lying.has(poor), "")
+	var power := []
+	for k in 3:                                      # each level is plainly stronger than the one before
+		Net.own.gear = {}
+		for q: String in WarLoot.WORN:
+			Net.own.gear[q] = WarLoot.GEAR[q][k]
+		Net.refit()
+		power.append([int(Net.session.stats.attack), int(Net.session.stats.defense), int(Net.session.stats.max_hp)])
+	check("every level gives more attack, defense and life", range(2).all(func(k: int) -> bool: return range(3).all(func(j: int) -> bool: return power[k + 1][j] > power[k][j] * 1.15)), "attack, defense, life: %s" % str(power))
+	check("the bag shows what he wears, and its level", l._worn[1].what == "helmet_monkey_2" and l._worn[1].caption == "Lv.3", "")
+	Net.own.gear = {"weapon": "pole_1", "helmet": "helmet_monkey_2"}
+	Net.bag_changed()
 	var dr: Vector3 = at * Vector3(0, 0, deep)           # a thing beside the door: the key does what he looks at
 	main.me.position = at * Vector3(0, 0.4, deep - 1.6)
 	main.me.velocity = Vector3.ZERO
@@ -701,7 +722,7 @@ func loot() -> void:
 	l.wheel(-1)
 	check("the wheel goes through it", second == "potion_hp" and l._find(l.picked).item == "pole_3", second)
 	main._do("talk")
-	check("his old weapon goes into the coffer", Net.own.gear.weapon == "pole_3" and l.boxes[id].things.any(func(t: Dictionary) -> bool: return t.item == "pole_1"), str(Net.own.gear))
+	check("his old weapon goes into the bag", Net.own.gear.weapon == "pole_3" and Net.session.amount("pole_1") == 1, str(Net.own.gear))
 	for i in 6:
 		if l.box == id and l._find(l.picked).item == "helmet_iron":
 			break
@@ -1197,3 +1218,126 @@ func ring_pictures(out: String) -> void:
 	g.hurt(9999.0)
 	await secs(2.6)
 	await snap(out + "/ring_fallen.png")
+
+
+## How he swims: lying on the water under way, upright at rest, his hands in their turn, dry again on the shore.
+func stroke() -> void:
+	var s: Swim = main.swim
+	var sk: Skeleton3D = main.hero.skel
+	var bone := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+	await put(main.spot(60.0, 44.0))
+	check("on land he walks as ever", s.w == 0.0, "")
+	main.me.position = Vector3(main.spot(60.0, 30.0).x, main.war.lake[1] + 3.0, main.spot(60.0, 30.0).y)
+	main.me.velocity = Vector3.ZERO
+	await secs(3.0)
+	check("he falls in, and it splashes", main.swims and s.splashes >= 1, "%d" % s.splashes)
+	var level: float = s.level
+	check("at rest he treads water, upright", s.w == 1.0 and s.go == 0.0 and bone.call("head").y > level - 0.05 and bone.call("pelvis").y < level - 0.4, "head %.2f, hips %.2f from the surface" % [bone.call("head").y - level, bone.call("pelvis").y - level])
+	main.strike()
+	await secs(0.2)
+	check("no blows in the water", main._act == "", "")
+	var n := s.splashes
+	var seen := {"low": 9.0, "high": -9.0, "hips": 0.0, "head": 9.0, "miss": 0.0, "jump": 0.0, "foot": -9.0}
+	var old := [Vector3.ZERO]
+	var watch := func() -> void:
+		if s.go < 1.0:
+			return
+		var h: Vector3 = bone.call("hand_l")
+		var mine: Vector3 = sk.global_transform.affine_inverse() * h
+		seen.low = minf(seen.low, h.y - level)
+		seen.high = maxf(seen.high, h.y - level)
+		seen.hips = bone.call("pelvis").y - level
+		seen.head = minf(seen.head, bone.call("head").y - level)
+		seen.foot = maxf(seen.foot, bone.call("foot_l").y - level)
+		seen.miss = maxf(seen.miss, maxf(s.short[0], s.short[1]))
+		if old[0] != Vector3.ZERO:
+			seen.jump = maxf(seen.jump, mine.distance_to(old[0]))
+		old[0] = mine
+	sk.skeleton_updated.connect(watch)
+	main.fast = true
+	for i in 1100:
+		var to: Vector2 = main.spot(60.0 + i * 0.12, 30.0) - here()
+		main.steer = Vector3(to.x, 0, to.y)
+		await get_tree().physics_frame
+	sk.skeleton_updated.disconnect(watch)
+	check("under way he lies on the water", seen.hips > -0.35 and seen.hips < 0.0 and seen.head > -0.02, "hips %.2f, head %.2f" % [seen.hips, seen.head])
+	check("his hand goes down before him and comes back over the water", seen.low < -0.35 and seen.high > 0.03, "%.2f to %.2f" % [seen.low, seen.high])
+	check("no hand is asked further than it reaches, none jumps", seen.miss < 0.12 and seen.jump < 0.35, "%.2f m, %.2f m" % [seen.miss, seen.jump])
+	check("each hand that enters splashes", s.splashes - n >= 4, "%d" % (s.splashes - n))
+	main.steer = Vector3.ZERO
+	await secs(1.5)
+	check("he stops and treads again", s.go == 0.0, "")
+	check("out on the shore", await go([main.spot(130.0, 43.0)], 40.0), "%s" % here())
+	await secs(1.0)
+	check("and stands as ever", s.w == 0.0 and not main.busy(), "")
+
+
+func swim_pictures(out: String) -> void:
+	while not main.loot.done:
+		await get_tree().process_frame
+	var s: Swim = main.swim
+	var eye := func(turn: float, pitch_: float, far: float) -> void:
+		main.yaw = main.face + turn
+		main.pitch = pitch_
+		main.want = far
+		main.dist = far
+	var at: Vector2 = main.spot(40.0, 30.0)
+	main.set_down(at.x, at.y, 0.0)
+	main._lawn(true)
+	await secs(1.5)
+	eye.call(2.5, -0.2, 3.4)
+	await secs(0.3)
+	await snap(out + "/swim_tread.png")
+	main.fast = true
+	for q: Array in [["side1", 1.57, -0.12, 3.4, 0.0], ["side2", 1.57, -0.12, 3.4, 0.25], ["side3", 1.57, -0.12, 3.4, 0.5], ["front", 2.7, -0.25, 3.6, 0.1], ["back", 0.0, -0.35, 4.5, 0.35], ["top", 0.5, -0.9, 4.0, 0.6]]:
+		var gone := 0.0
+		while gone < 1.6 or absf(fposmod(s.p - q[4], 1.0)) > 0.04:
+			var d: Vector2 = here() - Vector2(108, 122)
+			main.steer = Vector3(d.y, 0, -d.x).normalized() - Vector3(d.x, 0, d.y).normalized() * (d.length() - 30.0) * 0.2
+			eye.call(q[1], q[2], q[3])
+			await get_tree().process_frame
+			gone += get_process_delta_time()
+		await snap(out + "/swim_%s.png" % q[0])
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var mid: Vector2 = main.spot(40.0, 30.0)
+	for q: String in ["swimming", "the same place without it", "swimming again", "without it again"]:
+		main.set_down(mid.x, mid.y, 0.0)
+		main.steer = Vector3(1, 0, 0.3) * (0.01 if q.contains("without") else 1.0)
+		s.active = not q.contains("without")
+		main.yaw = 2.2
+		main.pitch = -0.2
+		main._lawn(true)
+		await secs(0.8)
+		var n := 0
+		var t := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t < 2500:
+			main.set_down(mid.x, mid.y, 2.2) if here().distance_to(mid) > 1.5 else null
+			await get_tree().process_frame
+			n += 1
+		print("BENCH %s: %d FPS" % [q, n * 1000 / 2500])
+	s.active = true
+	main.steer = Vector3.ZERO
+
+
+func bag_pictures(out: String) -> void:
+	var l: WarLoot = main.loot
+	while not l.done:
+		await get_tree().process_frame
+	var at := Vector2(190.0, 131.0)
+	main.set_down(at.x, at.y, 0.0)
+	main._lawn(true)
+	for i: String in ["helmet_monkey_1", "helmet_monkey_2", "armor_monkey_1", "boots_hide", "helmet_iron", "pole_2", "potion_hp", "star_iron", "armor_monkey_2"]:
+		await secs(0.3)
+		if i == "armor_monkey_2":
+			break
+		var id := l.lay(i, 3 if i in ["potion_hp", "star_iron"] else 1, main.me.position + Vector3(0.4, 0.1, 0.9), "pole" if i == "pole_2" else "")
+		l.look_about()
+		print("BAG %s %s" % [i, l.take(id)])
+	l.lay("armor_monkey_2", 1, main.me.position + Vector3(0.5, 0.0, 1.2))
+	l.lay("helmet_iron", 1, main.me.position + Vector3(-0.3, 0.0, 1.3))
+	l.lay("pole_3", 1, main.me.position + Vector3(0.1, 0.0, 1.6), "sword")
+	main.pitch = -0.5
+	main.hud.windows.toggle("inventory")
+	await secs(1.0)
+	await snap(out + "/bag.png")
+	main.hud.windows.toggle("inventory")

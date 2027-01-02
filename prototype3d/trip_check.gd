@@ -4,6 +4,7 @@ extends Node
 const FILE := "user://trip_test.json"
 
 var bad := 0
+var _book := {}      ## what every thing gives in the city, and what he is there
 var out := "."
 var hands := 0       ## what a real hand did to this window meanwhile
 
@@ -22,6 +23,20 @@ func _input(e: InputEvent) -> void:
 	if e.device != MINE and (e is InputEventKey or e is InputEventMouse):
 		hands += 1
 		get_viewport().set_input_as_handled()
+
+
+func _numbers() -> Dictionary:
+	return JSON.parse_string(JSON.stringify({"items": Net.game.catalog.items, "stats": {"he": Net.session.stats}}))
+
+
+func _changed() -> String:
+	var now := _numbers()
+	var s := ""
+	for part: String in _book:
+		for k: String in _book[part]:
+			if now[part][k] != _book[part][k]:
+				s += "%s: %s is now %s  " % [k, _book[part][k], now[part][k]]
+	return s
 
 
 func here() -> Node:
@@ -100,6 +115,7 @@ func _ready() -> void:
 	Net.add("star_iron", 7)
 	Net.bag_changed()
 	var mine := JSON.stringify(Net.own)
+	_book = _numbers()
 	var nodes := []
 	var video := []
 	var speed := []
@@ -129,6 +145,7 @@ func _ready() -> void:
 		await secs(0.8)
 		await secs(0.8)
 		check("the city's music is gone", not Sound._music.playing)
+		check("and the match's own numbers", _changed() != "")
 		check("with the match's things only", Net.own.gear == {"weapon": "pole_1"} and int(Net.own.gold) == 0 and Net.session.amount("star_iron") == 0 and Net.session.amount("potion_hp") == 0)
 		if turn == 1:
 			await snap("bellfall")
@@ -152,6 +169,7 @@ func _ready() -> void:
 		check("he is home", here().map.id == "twin_city", "%.1f s" % t)
 		await secs(0.5)
 		check("before the gate, on free ground", here().me.position.distance_to(Vector3(here().HOME.x, 0, here().HOME.y)) < 0.5, str(here().me.position))
+		check("things give what they gave before", _changed() == "", _changed())
 		check("with all that was his", JSON.stringify(JSON.parse_string(JSON.stringify(Net.own))) == JSON.stringify(JSON.parse_string(mine)))
 		if turn == 1:
 			await snap("home")
@@ -208,6 +226,7 @@ func fallen(mine: String) -> void:
 	check("the button brings him home", here().map.id == "twin_city")
 	await secs(0.5)
 	check("alive and whole", Net.hp >= float(Net.session.stats.max_hp) - 0.5, "%.0f of %.0f" % [Net.hp, Net.session.stats.max_hp])
+	check("things give what they gave before the fall", _changed() == "", _changed())
 	check("with all that was his again", JSON.stringify(JSON.parse_string(JSON.stringify(Net.own))) == JSON.stringify(JSON.parse_string(mine)))
 	var was: Vector3 = here().me.position
 	here().world.request_move(Vector2(44.5, 29.5))

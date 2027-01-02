@@ -31,6 +31,7 @@ var drops: WarDrop
 var climb: Climb
 var forge: WarForge
 var ring: WarRing
+var swim: Swim
 var _jam := 0.0
 var _tuft: ArrayMesh
 var _blade: ShaderMaterial
@@ -91,6 +92,9 @@ func _ready() -> void:
 	climb.war = self
 	add_child(climb)
 	climb.build()
+	swim = Swim.new()
+	swim.war = self
+	swim.build()
 	loot = WarLoot.new()
 	loot.war = self
 	add_child(loot)
@@ -581,6 +585,7 @@ func _physics_process(dt: float) -> void:
 	var level := wet_at(me.position.x, me.position.z)
 	var deep := level - me.position.y
 	swims = level > -90.0 and level - high_at(me.position.x, me.position.z) > SWIM and deep > SWIM - 0.25
+	swim.tell(swims, level, -me.velocity.y)
 	if deep > WADE:
 		if stance and not ring.down:
 			set_stance(0)
@@ -593,7 +598,7 @@ func _physics_process(dt: float) -> void:
 		if swims:
 			me.velocity.y = clampf((deep - SWIM + 0.1) * 5.0, -2.5, 3.0) + GRAVITY * dt
 			air = -1.0                         # he is not falling: no leaping clip
-	if level > -90.0 and deep > -0.7 and me.is_on_wall() and busy() == false and (steer != Vector3.ZERO or _held("forward") + _held("back") + _held("left") + _held("right") > 0.0):
+	if level > -90.0 and deep > -0.7 and me.is_on_wall() and _act == "" and (steer != Vector3.ZERO or _held("forward") + _held("back") + _held("left") + _held("right") > 0.0):
 		me.velocity.y = maxf(me.velocity.y, 2.6 + GRAVITY * dt)   # a steep bank: he hauls himself out
 		air = -1.0
 	var was := me.position
@@ -631,7 +636,7 @@ func _process(dt: float) -> void:
 
 
 func busy() -> bool:
-	return super() or not climb.on.is_empty() or ring.down          # both hands are on the rope
+	return super() or not climb.on.is_empty() or ring.down or swims          # his hands are on the rope, or in the water
 
 
 func _held(action: String) -> float:
