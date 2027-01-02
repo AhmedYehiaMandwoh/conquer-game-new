@@ -1,3 +1,16 @@
+# The hero now (2027-01-02)
+
+Made from three files Ahmed downloaded from Tripo: the Monkey King in armour, the same in plain cloth (`default.glb`), and one that holds the staff. Everyone starts in plain cloth. What he wears decides how he looks: helmet, armour and boots show from level 1, feathers and cape come with level 3 (`WEAR` in `hero.gd`).
+
+Order of the scripts in `tools/hero3/` (they work in a folder of their own beside the big files, `C:/Work/tripo` here):
+1. `make.py` : both bodies on the old skeleton and its moves -> `out/hero.glb`, copied to `hero_raw.glb`
+2. `seg.py`, `fit.py` : the closed fist of the third file, and our hand bent until it is the same -> `grip.json`
+3. `wand.py` : its staff -> `wand.npz`, `staff_*.png`
+4. `grip.py IN OUT` : staff and grip into every move
+5. `moves.py IN OUT` : adds roll, rollback, dive, slipl, slipr
+
+What follows is about the heroes before this one.
+
 # الـ Monkey King الجديد: اللي اتغير وإزاي ترجع
 
 المدينة وترتيبها والـHUD ما اتلمسوش في الشغل ده. اللعبة الأصلية (`client/` و`builds/windows`) ما اتلمستش خالص.

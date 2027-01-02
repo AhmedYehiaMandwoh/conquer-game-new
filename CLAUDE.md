@@ -17,10 +17,11 @@ Read only what the task needs:
 |---|---|
 | What the game is | `docs/BATTLE_ROYALE.md`, section 0 |
 | Who builds what | `docs/LAST_BANNER_3D.md` |
-| The hero | `prototype3d/HERO.md`, `prototype3d/tools/hero*.py` |
+| The hero | `prototype3d/HERO.md`, `prototype3d/tools/hero3/`, pictures `tools/hero3_look.py`, `tools/hero_shots.sh` |
+| Fighting | `prototype3d/dodge.gd`, numbers in `prototype3d/data/dodge.json`. No blocking in this game, only getting out of the way |
 | War map | `docs/WAR_MAP.md`, `prototype3d/tools/war_map2.py` |
 | Rights | `docs/RIGHTS.md` |
 | Run Blender | `prototype3d/tools/run_bl.sh NAME SCRIPT ARGS` |
-| Check the game | `prototype3d/check.gd`: `--walk`, `--play`, `--hero`, `--bench`; all of them with `tools/all.sh`. City to war map and back: `tools/trip.sh` |
+| Check the game | `prototype3d/check.gd`: `--walk`, `--play`, `--hero`, `--dodge`, `--bench`; all of them with `tools/all.sh`. City to war map and back: `tools/trip.sh` |
 
 To spend less: look at one joined sheet of pictures instead of many, print only the lines of a log that matter, and start a new session for a new big task.

@@ -25,6 +25,8 @@ func _ready() -> void:
 		await play(out)
 	if "--hero" in a:
 		await hero(out)
+	if "--dodge" in a:
+		await dodge(out)
 	if "--cape" in a:
 		await cape(out)
 	if "--bench" in a:
@@ -201,6 +203,12 @@ func hero(out: String) -> void:
 	c.look_at(at + Vector3(-0.35, 1.15, 0.1))
 	await get_tree().create_timer(0.7).timeout
 	await snap("%s/hero_hand.png" % out)
+	for v: Array in [["down1", 1, 0.7], ["down2", 2, 0.10], ["down3", 2, 0.06], ["up", 1, 0.1], ["stood", 0, 0.9]]:      # down on his belly and up again, near the ground
+		main.set_stance(v[1])
+		c.position = at + Vector3(4.2, 0.7, 1.6)
+		c.look_at(at + Vector3(0, 0.5, 0.2))
+		await get_tree().create_timer(v[2]).timeout
+		await snap("%s/hero_%s.png" % [out, v[0]])
 	for v: Array in [["crouch", 1], ["prone", 2]]:
 		main.set_stance(v[1])
 		c.position = at + Vector3(3.6, 1.5, 3.4)
@@ -216,7 +224,32 @@ func hero(out: String) -> void:
 		await get_tree().create_timer(v[1]).timeout
 		await snap("%s/hero_%s.png" % [out, v[0]])
 		await get_tree().create_timer(0.9).timeout
-	for v: Array in [["nocape", ["cape"]], ["plain", Hero.WEAR.keys()]]:
+	var gear: Dictionary = Net.own.gear.duplicate()
+	Net.own.gear.merge({"helmet": "helmet_monkey_2", "armor": "armor_monkey_2", "boots": "boots_monkey_2"}, true)
+	for turn in 2:                                           # running with the cape, from behind and from the side
+		place(24.0, 35.5, 1.57)
+		main.fast = true
+		main.steer = Vector3(1, 0, 0)
+		await get_tree().create_timer(0.9).timeout
+		at = main.me.position
+		c.position = at + [Vector3(-4.6, 1.5, 1.2), Vector3(0.2, 1.3, 4.8)][turn]
+		c.look_at(at + Vector3(0.3, 1.1, 0))
+		await snap("%s/hero_caperun%d.png" % [out, turn])
+		main.steer = Vector3.ZERO
+		main.fast = false
+		await get_tree().create_timer(0.5).timeout
+	place(37.0, 30.0, 0.0)
+	main.face = 0.0
+	at = main.me.position
+	for v: Array in [["capecrouch", 1], ["capeprone", 2]]:
+		main.set_stance(v[1])
+		c.position = at + Vector3(3.0, 1.9, -3.9)
+		c.look_at(at + Vector3(0, 0.6, 0))
+		await get_tree().create_timer(1.0).timeout
+		await snap("%s/hero_%s.png" % [out, v[0]])
+	main.set_stance(0)
+	await get_tree().create_timer(0.6).timeout
+	for v: Array in [["full", []], ["nocape", ["cape"]], ["plain", Hero.WEAR.keys()]]:
 		for k: String in v[1]:
 			Hero.dress(k, false)
 		for s: Array in [["", 0.3], ["_back", 2.9]]:
@@ -226,6 +259,13 @@ func hero(out: String) -> void:
 			await snap("%s/hero_%s%s.png" % [out, v[0], s[0]])
 	for k: String in Hero.WEAR:
 		Hero.dress(k, true)
+	for v: Array in [["one", "helmet_iron", "armor_padded", "boots_hide"], ["two", "helmet_monkey_1", "armor_monkey_1", "boots_monkey_1"]]:
+		Net.own.gear.merge({"helmet": v[1], "armor": v[2], "boots": v[3]}, true)
+		c.position = at + Vector3(1.8, 1.4, 5.9)
+		c.look_at(at + Vector3(0, 1.2, 0))
+		await get_tree().create_timer(0.5).timeout
+		await snap("%s/hero_%s.png" % [out, v[0]])
+	Net.own.gear = gear
 	main.me.position = Vector3(AWNING.x, 4.2, AWNING.y)      # on the cloth of a stall
 	main.me.velocity = Vector3.ZERO
 	await get_tree().create_timer(1.3).timeout
@@ -376,6 +416,25 @@ func play(out: String) -> void:
 	await secs(0.8)
 	await snap("%s/ui_character.png" % out)
 	var wrong := ""
+	var wears: Dictionary = Net.own.gear.duplicate()
+	var p: Dictionary = main.hero.parts
+	Net.own.gear = {"weapon": "pole_1"}
+	await secs(0.2)
+	check("he begins in his plain cloth", p.b_head.visible and p.b_body.visible and p.b_boot.visible and p.b_tail.visible and not p.a_head.visible and not p.a_body.visible and not p.a_boot.visible and not p.a_cape.visible)
+	for v: Array in [["helmet", "helmet_iron", "a_head", "b_head"], ["armor", "armor_padded", "a_body", "b_body"], ["boots", "boots_hide", "a_boot", "b_boot"]]:
+		Net.own.gear[v[0]] = v[1]
+		await secs(0.1)
+		if not p[v[2]].visible or p[v[3]].visible:
+			wrong += v[0] + " "
+	if p.a_plume.visible or p.a_cape.visible:
+		wrong += "feathers too early "
+	check("each thing he puts on shows at once, and it alone", wrong == "", wrong)
+	wrong = ""
+	Net.own.gear = {"weapon": "pole_1", "helmet": "helmet_monkey_2", "armor": "armor_monkey_2", "boots": "boots_monkey_2"}
+	Net.bag_changed()
+	await secs(0.3)
+	check("the best brings feathers and a cape", p.a_plume.visible and p.a_cape.visible and p.a_tail.visible and not p.b_tail.visible)
+	var shown := {"helmet": ["a_head", "b_head"], "plume": ["a_plume", ""], "armor": ["a_body", "b_body"], "cape": ["a_cape", "b_tail"], "boots": ["a_boot", "b_boot"]}
 	for k: String in Hero.WEAR:                              # every piece alone, off and on again, by a real click
 		for on in [false, true]:
 			var knob: Control = null                              # the window draws itself anew when his numbers change
@@ -386,12 +445,11 @@ func play(out: String) -> void:
 				wrong += "no button %s " % k
 				continue
 			await click(center(knob))
-			var p: Dictionary = main.hero.parts
-			if p["g_" + k].visible != on or not p.b_tail.visible or not p.b_head.visible:
+			if p[shown[k][0]].visible != on or (shown[k][1] != "" and p[shown[k][1]].visible == on) or p.a_tail.visible == p.b_tail.visible:
 				wrong += k + " "
-			for under: String in Hero.WEAR[k][1]:
-				if p[under].visible == on:
-					wrong += under + " "
+	await snap("%s/ui_character_full.png" % out)
+	Net.own.gear = wears
+	Net.bag_changed()
 	check("each piece comes off and goes on alone, the tail stays", wrong == "", wrong)
 	w.close_top()
 	# a blow
@@ -486,6 +544,144 @@ func cape(out: String) -> void:
 		main.steer = Vector3.ZERO
 		print("CAPE astray %.0f gust %.1f: nearest %.2f at frame %d, later %.2f, rise %.0f, behind %.2f, %s" % [v[0], v[1], near, when, late, high, cape_behind(), who])
 	main.fast = false
+
+
+## Out of the way of a blow: every move alone, three in a row, a blow broken off, the borrowed wind, the blow out of a roll,
+## and the dummies that strike back.
+func dodge(out: String) -> void:
+	var d: Dodge = main.dodge
+	var c := Camera3D.new()
+	c.fov = 40.0
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	main.add_child(c)
+	var sheet := "--pictures" in OS.get_cmdline_user_args()
+	for v: Array in [["slipl", ["left"], 2.5, Vector3(1, 0, 0)], ["slipr", ["right"], 2.5, Vector3(-1, 0, 0)], ["roll", ["forward"], 3.6, Vector3(0, 0, 1)], ["rollback", ["back"], 3.1, Vector3(0, 0, -1)], ["rollback", [], 3.1, Vector3(0, 0, -1)], ["dive", ["forward", "run"], 5.0, Vector3(0, 0, 1)]]:
+		place(39.5, 30.0, 0.0)
+		await secs(0.5)
+		for k: String in v[1]:
+			await press(Keys.now[k])
+		if "run" in v[1]:
+			await secs(0.3)
+		var from: Vector3 = main.me.position
+		await press(Keys.now.dodge)
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var got := d.on
+		var low := 9.0
+		var deep := 0.0
+		if sheet:
+			main.ui.visible = false
+			c.make_current()
+		var n := 0
+		while d.on != "":
+			var h := seen("head").origin
+			low = minf(low, h.y)
+			for q: String in ["head", "pelvis", "foot_l", "foot_r", "hand_l", "hand_r", "spine_03"]:
+				deep = minf(deep, seen(q).origin.y)
+			if sheet and v[1] != []:
+				var at: Vector3 = main.me.get_global_transform_interpolated().origin
+				c.position = at + (Vector3(4.6, 1.5, 0) if not got.begins_with("slip") else Vector3(0.6, 1.6, 4.6))
+				c.look_at(at + Vector3(0, 0.9, 0))
+				await snap("%s/dodge_%s%d.png" % [out, got, n])
+				n += 1
+			await get_tree().process_frame
+		await press(Keys.now.dodge, false)
+		for k: String in v[1]:
+			await press(Keys.now[k], false)
+		var moved: Vector3 = main.me.position - from
+		check("%s %s: he goes his way" % [v[0], v[1]], got == v[0] and absf(moved.dot(v[3]) - v[2]) < 0.7 and absf(moved.cross(v[3]).length()) < 0.4, "%s, %.2f m, aside %.2f" % [got, moved.dot(v[3]), moved.cross(v[3]).length()])
+		if not got.begins_with("slip"):
+			check("%s: he goes over his head, and not into the ground" % got, low < 0.75 and deep > -0.05, "head down to %.2f, lowest bone %.2f" % [low, deep])
+		await secs(0.4)
+		check("and he stands again", main._act == "" and main.anim.current_animation == "idle", main.anim.current_animation)
+	if sheet:
+		main.ui.visible = true
+		main.cam.make_current()
+	# three in a row, never four
+	place(39.5, 24.0, 0.0)
+	await secs(0.9)
+	var most := 0
+	var start: Vector3 = main.me.position
+	var t := 0.0
+	await press(Keys.now.forward)
+	d.press(Vector2(0, 1), false)
+	while d.on != "" and t < 4.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		most = maxi(most, d.count)
+		d.press(Vector2(0, 1), false)
+	await press(Keys.now.forward, false)
+	check("three rolls run into one another, and no fourth", most == 3 and t > 1.3 and t < 2.1, "%d in %.2f s, %.1f m" % [most, t, main.me.position.distance_to(start)])
+	d.press(Vector2(0, 1), false)
+	check("then he must catch his breath", d.on == "", "%.2f s" % d.tired)
+	await secs(0.8)
+	d.press(Vector2(1, 0), false)
+	check("and can again", d.on == "slipr", d.on)
+	await secs(0.7)
+	# no blow reaches him meanwhile
+	var hp: float = Net.hp
+	d.press(Vector2(0, -1), false)
+	await secs(0.3)
+	check("no blow reaches him in the middle of it", not d.struck(20, Vector3.ZERO) and Net.hp == hp and d.wind == 0.0)
+	await secs(0.6)
+	check("but it does when he stands", d.struck(20, Vector3.ZERO) and Net.hp < hp, "%.0f of %.0f" % [Net.hp, hp])
+	# the borrowed wind
+	var q: Actor = main.world.actors[228]
+	place(28.5, 24.3, PI)
+	await secs(0.5)
+	d.press(Vector2(0, -1), false)
+	await secs(0.1)
+	check("away at the last moment: the wind is his", not d.struck(20, Vector3.ZERO) and d.wind > 3.0)
+	if sheet:
+		await secs(0.15)
+		await snap("%s/dodge_wind.png" % out)
+	await secs(0.7)
+	place(28.5, 24.3, PI)
+	q.info.hp = q.info.max_hp
+	main.strike()
+	await secs(0.25)
+	if sheet:
+		await snap("%s/dodge_blow.png" % out)
+	await secs(0.5)
+	var strong: int = int(q.info.max_hp) - int(q.info.hp)
+	check("his next blow lets it loose, once", strong > 0 and d.wind == 0.0, str(strong))
+	# a blow broken off by a slip does not land
+	await secs(1.5)
+	place(28.5, 24.3, PI)
+	q.info.hp = q.info.max_hp
+	main.strike()
+	await secs(0.06)
+	d.press(Vector2(0, -1), false)
+	check("he may break off a blow", d.on == "rollback", d.on)
+	await secs(0.9)
+	check("and then it does not land", q.info.hp == q.info.max_hp)
+	# up from a roll with a sweep
+	place(28.5, 27.9, PI)
+	await secs(0.4)
+	d.press(Vector2(0, 1), false)
+	d.after = true
+	await secs(1.4)
+	check("he comes up striking all round", q.info.hp < q.info.max_hp, "%d, z %.1f" % [q.info.hp, main.me.position.z])
+	# the dummy answers
+	for slips in [false, true]:
+		await secs(2.6)
+		place(28.5, 24.3, PI)
+		await secs(0.2)
+		q.info.hp = q.info.max_hp
+		Net.hp = float(Net.session.stats.max_hp)
+		var was := [d.wounds, d.escaped]
+		main.strike()
+		t = 0.0
+		while d.wounds == was[0] and d.escaped == was[1] and t < 3.0:
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+			if slips and t > 1.40 and d.on == "" and d.tired <= 0.0:
+				d.press(Vector2(1, 0), false)
+			if sheet and not slips and is_equal_approx(t, 84.0 / 60.0):
+				await snap("%s/dodge_dummy.png" % out)
+		check("the dummy's answer %s" % ("misses him when he slips away" if slips else "hurts him when he stays"), (d.escaped > was[1]) if slips else (d.wounds > was[0]), "after %.2f s, wind %.1f" % [t, d.wind])
+	await secs(1.0)
+	check("and it stands straight again", q.node.basis.is_equal_approx(Basis()), str(q.node.basis))
 
 
 func bone(n: String) -> Vector3:

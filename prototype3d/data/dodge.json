@@ -1,0 +1,18 @@
+{
+	"chain": 3,
+	"rest_s": 0.6,
+	"link_from": 0.3,
+	"link_at": 0.8,
+	"safe_from": 0.03,
+	"safe_to": 0.72,
+	"last_moment_s": 0.2,
+	"moves": {"slipl": 2.5, "slipr": 2.5, "roll": 3.6, "rollback": 3.1, "dive": 5.0},
+	"wind_s": 4.0,
+	"wind_power": 1.8,
+	"wind_ring": 3.4,
+	"rising_power": 1.25,
+	"rising_reach": 3.0,
+	"hold_s": 0.055,
+	"shake": 0.03,
+	"dummy": {"wait_s": 0.45, "warn_s": 0.6, "reach": 3.0, "hurts": 14, "every_s": 2.4}
+}

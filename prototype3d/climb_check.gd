@@ -119,6 +119,8 @@ func one(i: int) -> void:
 	var act: String = main._act
 	main.strike()
 	check(n + ": no blow on the rope", main._act == act and main.busy())
+	main.dodge.press(Vector2(1, 0), false)
+	check(n + ": no roll on the rope", main.dodge.on == "" and main._act == act, main.dodge.on)
 	key(KEY_W, true)
 	var t := await until(func() -> bool: return c.on.is_empty(), 9.0)
 	key(KEY_W, false)

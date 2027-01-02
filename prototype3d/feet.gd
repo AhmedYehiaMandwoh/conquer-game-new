@@ -4,8 +4,11 @@ extends SkeletonModifier3D
 
 var root: Node3D
 var on := false
+var lies := false        ## he is on the floor: between two stances no part of him may sink into it
+const FLESH := {"foot_l": 0.05, "foot_r": 0.05, "ball_l": 0.02, "ball_r": 0.02, "calf_l": 0.05, "calf_r": 0.05, "thigh_l": 0.08, "thigh_r": 0.08, "hand_l": 0.02, "hand_r": 0.02}
 var spots := [Vector3.ZERO, Vector3.ZERO]  ## ground under each foot, in the world
 var lift := [0.0, 0.0]  ## how far each foot is from that ground
+var sunk := 0.0          ## how deep he would have been, for the check
 var _off := [0.0, 0.0]
 var _nor := [Vector3.UP, Vector3.UP]
 
@@ -37,6 +40,26 @@ func _process_modification_with_delta(dt: float) -> void:
 		_nor[i] = _nor[i].lerp(nor, ease_).normalized()
 		spots[i] = Vector3(f.x, base + _off[i], f.z)
 	if absf(_off[0]) < 0.002 and absf(_off[1]) < 0.002:
+		if lies:
+			for i in 2:                    # a leg that would go through the floor swings back along it
+				var h := gt * s.get_bone_global_pose(bones[i][0]).origin
+				var v := gt * s.get_bone_global_pose(bones[i][2]).origin - h
+				var y := base + 0.07 - h.y
+				if v.y < y and y < 0.0 and v.length() > -y:
+					var back := -Vector3(gt.basis.z.x, 0, gt.basis.z.z).normalized()
+					var to := back * sqrt(v.length_squared() - y * y) + Vector3(0, y, 0)
+					var leg := s.get_bone_global_pose(bones[i][0])
+					var turn := inv.basis.orthonormalized()
+					leg.basis = Basis(Quaternion((turn * v).normalized(), (turn * to).normalized())) * leg.basis
+					s.set_bone_global_pose(bones[i][0], leg)
+			var low := 0.0
+			for n: String in FLESH:
+				low = minf(low, (gt * s.get_bone_global_pose(s.find_bone(n)).origin).y - base - FLESH[n])
+			sunk = low
+			if low < -0.005:
+				var h := s.get_bone_global_pose(s.find_bone("pelvis"))
+				h.origin += inv.basis * Vector3(0, -low, 0)
+				s.set_bone_global_pose(s.find_bone("pelvis"), h)
 		_note(s, gt, bones, base)
 		return
 	var hip := s.find_bone("pelvis")

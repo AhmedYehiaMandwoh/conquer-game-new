@@ -1,9 +1,12 @@
 class_name Hero
 extends Node3D
-## The Monkey King after the approved picture. Everything that may be tuned is in this list.
+## The Monkey King: two bodies on one skeleton, in plain cloth and in full armour, both made in Tripo from Ahmed's pictures.
+## He starts in plain cloth. What he wears on his gear (helmet, armour, boots) is what shows on him, and the level shows in the metal.
+## Everything that may be tuned is in this list.
 
 const LOOK := {
-	"rim": 0.22,             # light along his edge, 0 = none
+	"rim": 0.0,              # light along his edge, 0 = none: on the wide cape it broke into blots
+	"lift": 0.07,            # how much of his own colour stays when he stands in the shade
 	"glow_idle": 0.0,        # the staff's own light at rest
 	"glow_fight": 1.0,       # and while fighting
 	"contact": 0.8,         # darkness of the shadow right under his feet
@@ -21,15 +24,16 @@ static var astray := false      ## the old mistake, wind in the world's directio
 const CHAINS := {"cape": 6, "plume": 2, "tail": 1}
 const JOINTS := {"cape": 7, "plume": 7, "tail": 8}
 
-const FROM := "res://assets/hero2"
-## What he may put on and take off, and the part of his plain cloth each piece takes the place of.
-const WEAR := {
-	"crown": ["Crown", []], "plume": ["Plumes", []], "shoulder": ["Shoulders", ["b_sleeve"]], "chest": ["Chest", ["b_torso"]], "cape": ["Cape", []],
-	"bracer": ["Bracers", ["b_arm"]], "belt": ["Belt", ["b_sash"]], "skirt": ["Skirt", ["b_flap"]], "boot": ["Boots", ["b_shin"]],
-}
+const FROM := "res://assets/hero3"
+## What may show on him: its name, the gear it comes with, and the level that gear must have. He may hide any of it.
+const WEAR := {"helmet": ["Helmet", "helmet", 1], "plume": ["Feathers", "helmet", 3], "armor": ["Armour", "armor", 1], "cape": ["Cape", "armor", 3], "boots": ["Boots", "boots", 1]}
+const FIRST := ["helmet_iron", "armor_padded", "boots_hide"]       ## level 1; names that end in _2 are level 3, all others 2
+const PART_OF := {"a_head": "helmet", "a_plume": "helmet", "a_body": "armor", "a_cowl": "armor", "a_cape": "armor", "a_boot": "boots"}
+## the metal of each level: old iron, steel, and the gold it was made with
+const METAL := [Color(0.62, 0.50, 0.42), Color(0.62, 0.50, 0.42), Color(0.86, 0.93, 1.02), Color(1, 1, 1)]
 const WARDROBE := "user://look.cfg"
 
-const ONCE := ["attack1", "attack2", "attack3", "jab", "sweep", "slam", "raise"]
+const ONCE := ["attack1", "attack2", "attack3", "jab", "sweep", "slam", "raise", "roll", "rollback", "dive", "slipl", "slipr"]
 
 var anim: AnimationPlayer
 var skel: Skeleton3D
@@ -41,6 +45,7 @@ static var _read := false
 var feet: Array[Decal] = []
 var fight := 0.0
 var steps: Feet
+var _gear := {"?": 0}           ## the gear he was last dressed by
 var _last := Vector3.ZERO
 var _pull := Vector3.ZERO
 var speed := 0.0
@@ -57,34 +62,51 @@ func _init() -> void:
 		anim.get_animation(c).loop_mode = Animation.LOOP_NONE if c in ONCE else Animation.LOOP_LINEAR
 	for q: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		for i in q.mesh.get_surface_count():
-			q.set_surface_override_material(i, _stuff(q.mesh.surface_get_material(i).resource_name.trim_prefix("x_")))
+			q.set_surface_override_material(i, _stuff(q.mesh.surface_get_material(i).resource_name.trim_prefix("x_"), PART_OF.get(String(q.name), "")))
 		q.extra_cull_margin = 1.0
 		q.lod_bias = 4.0
 		parts[String(q.name)] = q
 	show_wear()
 
 
-func _stuff(kind: String) -> ShaderMaterial:
-	if mats.has(kind):
-		return mats[kind]
+func _stuff(kind: String, slot := "") -> ShaderMaterial:
+	if mats.has(kind + slot):
+		return mats[kind + slot]
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/hero.gdshader")
 	for t: String in ["albedo", "normal", "rmg"]:
 		m.set_shader_parameter(t, load("%s/%s_%s.png" % [FROM, kind, t]))
 	m.set_shader_parameter("rim", LOOK.rim)
+	m.set_shader_parameter("lift", 0.0 if kind == "staff" else LOOK.lift)
 	m.set_shader_parameter("bump", LOOK.bump)
-	m.set_shader_parameter("cut", kind == "soft")
-	m.set_shader_parameter("cloth", 1.0 if kind == "soft" else 0.0)
-	mats[kind] = m
+	mats[kind + slot] = m
 	return m
 
 
-## Every piece shows or hides, and the plain cloth under it does the opposite. Face, hair and tail always stay.
+## 0 when he has none, then 1 weak, 2 middling, 3 strong.
+static func level(slot: String) -> int:
+	var item: String = Net.own.get("gear", {}).get(slot, "")
+	return 0 if item == "" else 1 if item in FIRST else 3 if item.ends_with("_2") else 2
+
+
+static func shows(piece: String) -> bool:
+	return level(WEAR[piece][1]) >= int(WEAR[piece][2]) and not off.has(piece)
+
+
+## His armour over his plain cloth, piece by piece. Each part of him is there exactly once.
 func show_wear() -> void:
+	_gear = Net.own.get("gear", {}).duplicate()
+	var on := {}
 	for k: String in WEAR:
-		parts["g_" + k].visible = not off.has(k)
-		for under: String in WEAR[k][1]:
-			parts[under].visible = off.has(k)
+		on[k] = shows(k)
+	var cape: bool = on.cape and on.armor
+	var see := {"a_head": on.helmet, "b_head": not on.helmet, "a_plume": on.plume and on.helmet, "a_body": on.armor, "a_cowl": on.armor, "b_body": not on.armor,
+		"a_boot": on.boots, "b_boot": not on.boots, "b_knee": on.armor and not on.boots, "a_cape": cape, "a_tail": cape, "b_tail": not cape}
+	for k: String in see:
+		parts[k].visible = see[k]
+	for slot: String in ["helmet", "armor", "boots"]:
+		mats["hero" + slot].set_shader_parameter("metal_tint", METAL[level(slot)])
+		mats["hero" + slot].set_shader_parameter("gilt", 1.0 if level(slot) == 3 else 0.0)
 
 
 ## Puts a piece on or takes it off, on him and on his picture in the Character window.
@@ -169,6 +191,8 @@ func _feet() -> void:
 
 
 func _process(dt: float) -> void:
+	if Net.own.get("gear", {}) != _gear:
+		show_wear()
 	fight = move_toward(fight, 0.0, dt * 0.35)
 	if mats.has("staff"):
 		mats.staff.set_shader_parameter("glow", lerpf(LOOK.glow_idle, LOOK.glow_fight, smoothstep(0.0, 1.0, fight)))

@@ -158,10 +158,11 @@ func _character() -> void:
 		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS      # the window may redraw before the finger leaves the mouse
 		b.custom_minimum_size = Vector2(0, 32)
 		b.add_theme_font_size_override("font_size", 13)
-		b.modulate.a = 0.4 if Hero.off.has(k) else 1.0
+		b.modulate.a = 1.0 if Hero.shows(k) else 0.4
+		b.disabled = Hero.level(Hero.WEAR[k][1]) < int(Hero.WEAR[k][2])      # he has to have it first
 		b.pressed.connect(func() -> void:
 			Hero.dress(k, Hero.off.has(k))
-			b.modulate.a = 0.4 if Hero.off.has(k) else 1.0)
+			b.modulate.a = 1.0 if Hero.shows(k) else 0.4)
 		rack.add_child(b)
 	w.body.add_child(UiSkin.label("Attributes   %d free points" % int(s.points), 11.5, UiSkin.GOLD))
 	for k: String in ["strength", "agility", "vitality", "spirit"]:

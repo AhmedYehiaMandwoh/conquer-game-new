@@ -56,6 +56,9 @@ var air := 0.0
 var crowns := [[], [], []]  ## the trees at three levels of detail
 var lawns: Array[GeometryInstance3D] = []
 var face := 1.24
+var dodge: Dodge          ## how he gets out of the way of a blow
+var _blow := 0            ## which blow this is: one he breaks off does not land
+var _shake := 0.0
 
 
 func _ready() -> void:
@@ -533,6 +536,9 @@ func _name(text: String, at: Vector3, color: Color) -> Label3D:
 
 
 func _player() -> void:
+	dodge = Dodge.new()
+	dodge.main = self
+	add_child(dodge)
 	me = CharacterBody3D.new()
 	me.collision_layer = 4
 	me.collision_mask = 1
@@ -600,7 +606,7 @@ func _screen() -> void:
 	_prompt = _line(790)
 	_help = _line(868)
 	var help := _help
-	help.text = "%s mouse    %s run    %s jump    %s crouch, twice: lie down    %s talk and trade    Left mouse strikes    Esc: keys and settings" % [Keys.long("mouse"), Keys.long("run"), Keys.long("jump"), Keys.long("crouch"), Keys.long("talk")]
+	help.text = "%s mouse    %s run    %s jump    %s crouch, twice: lie down    %s dodge, roll    %s talk and trade    Left mouse strikes    Esc: keys and settings" % [Keys.long("mouse"), Keys.long("run"), Keys.long("jump"), Keys.long("crouch"), Keys.long("dodge"), Keys.long("talk")]
 	var tw := help.create_tween()
 	tw.tween_interval(16.0)
 	tw.tween_property(help, "modulate:a", 0.0, 1.5)
@@ -641,7 +647,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			if out:
 				_click(e.position)
 			else:
-				strike()
+				if dodge.on != "":
+					dodge.after = true                 # he strikes as he comes up from the roll
+				else:
+					strike()
 		else:
 			_do(Keys.find(-e.button_index))
 	elif e is InputEventKey and e.pressed and not e.echo:
@@ -677,6 +686,7 @@ func _do(what: String) -> void:
 			elif a:
 				Net.send("talk", {"id": a.info.id})
 		"crouch": crouch()
+		"dodge": dodge.press(Vector2(_held("right") - _held("left"), _held("forward") - _held("back")), _held("run") > 0.0)
 		_: hud.act(what)
 
 
@@ -737,8 +747,73 @@ func strike() -> void:
 	_blow_at = now
 	_play("attack%d" % (_combo + 1), [0.5, 0.5, 0.6][_combo])
 	Sound.any("swing", 0.0, -6.0)
+	var mine := _blow
 	await get_tree().create_timer(anim.get_animation(_act).length * [0.5, 0.5, 0.6][_combo]).timeout
+	if mine != _blow:
+		return
 	_hit(Net.reach, 100.0, 1.0)
+
+
+## Out of a roll he comes up with the staff going all round.
+func rising() -> void:
+	if busy() or hero == null:
+		return
+	_play("sweep", 0.5)
+	Sound.any("swing")
+	var mine := _blow
+	await get_tree().create_timer(0.36).timeout
+	if mine == _blow:
+		_ring(dodge.say.rising_reach, Color(1.0, 0.8, 0.4))
+		_hit(dodge.say.rising_reach, 360.0, dodge.say.rising_power)
+
+
+## He is hurt. In the city nobody dies of it; the war map has its own way.
+func wound(n: float) -> void:
+	if "ring" in self:
+		get("ring").hurt(n)
+		shake(1.5)
+		return
+	Net.hp = maxf(1.0, Net.hp - n)
+	_number(me.position + Vector3(0, 2.3, 0), str(roundi(n)), false)
+	Sound.any("hurt", 0.0, -6.0)
+	shake(1.5)
+	Net.refit()
+
+
+func shake(k: float) -> void:
+	_shake = maxf(_shake, k * float(dodge.say.shake))
+
+
+## A blow that lands has weight: for a blink the staff stays in what it struck, and it sparks.
+func _weight(at: Vector3, power: float) -> void:
+	shake(0.5 + power * 0.5)
+	var mine := _blow
+	anim.speed_scale = 0.05
+	get_tree().create_timer(float(dodge.say.hold_s) * minf(1.0 + 0.3 * power, 2.0)).timeout.connect(func() -> void:
+		if mine == _blow and _act != "":
+			anim.speed_scale = 1.0)
+	var p := CPUParticles3D.new()
+	p.amount = 12 + int(6.0 * power)
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.35
+	var m := BoxMesh.new()
+	m.size = Vector3(0.012, 0.11, 0.012)
+	var k := StandardMaterial3D.new()
+	k.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	k.albedo_color = Color(1.0, 0.72, 0.3)
+	m.material = k
+	p.mesh = m
+	p.particle_flag_align_y = true
+	p.direction = (me.position - at).normalized() + Vector3(0, 0.5, 0)
+	p.spread = 60.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 6.5
+	p.scale_amount_min = 0.4
+	p.position = at + Vector3(0, 1.25, 0) + (me.position - at).normalized() * 0.35
+	add_child(p)
+	p.emitting = true
+	p.finished.connect(p.queue_free)
 
 
 ## A skill, after the rules allowed it.
@@ -746,22 +821,29 @@ func perform(name: String, s: Dictionary) -> void:
 	if hero == null:
 		return
 	hero.fight = 1.6
+	var mine := _blow + 1
 	match name:
 		"staff_jab":
 			_play("jab", 0.35)
 			Sound.any("swing")
 			await get_tree().create_timer(0.19).timeout
+			if mine != _blow:
+				return
 			_hit(Net.reach + 0.8, 50.0, s.power)
 		"sweeping_staff":
 			_play("sweep", 0.5)
 			Sound.any("swing")
 			await get_tree().create_timer(0.36).timeout
+			if mine != _blow:
+				return
 			_ring(s.radius, Color(1.0, 0.8, 0.4))
 			_hit(s.radius, 360.0, s.power)
 		"reaping_arc":
 			_play("attack2", 0.5)
 			Sound.any("swing")
 			await get_tree().create_timer(0.3).timeout
+			if mine != _blow:
+				return
 			_hit(Net.reach + 0.5, s.angle, s.power)
 		"pillar_slam", "heaven_pillar":
 			if name == "heaven_pillar":
@@ -795,12 +877,15 @@ func _play(clip: String, _at: float) -> void:
 		set_stance(0)
 	path.clear()
 	_act = clip
+	_blow += 1
 	anim.speed_scale = 1.0
 	anim.play(clip, 0.08)
 
 
 func _hit(far: float, wide: float, power: float) -> void:
 	var at := Vector2(me.position.x, me.position.z)
+	power *= dodge.spend()
+	var felt := false
 	for a: Actor in world.actors.values():
 		if not a.is_monster() or not a.is_alive():
 			continue
@@ -810,16 +895,20 @@ func _hit(far: float, wide: float, power: float) -> void:
 		var b := Net.blow(a, power)
 		world.target_id = int(a.info.id)
 		Sound.any("wood")
+		if not felt:
+			felt = true
+			_weight(a.node.position, power)
 		_number(a.node.position + Vector3(randf_range(-0.3, 0.3), 2.0, 0), str(b[0]), b[1])
 		var away := Vector3(d.y, 0, -d.x).normalized()
 		var tw := a.node.create_tween()
 		if a.is_alive():
-			tw.tween_method(func(v: float) -> void: a.node.basis = Basis(away, v), 0.22, 0.0, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			tw.tween_method(func(v: float) -> void: dodge.pose(a, away, v), 0.22, 0.0, 0.5).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			dodge.answer(a)
 		else:
-			tw.tween_method(func(v: float) -> void: a.node.basis = Basis(away, v), 0.0, 1.5, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			tw.tween_method(func(v: float) -> void: dodge.pose(a, away, v), 0.0, 1.5, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 			tw.tween_interval(float(Net.game.dummy.respawn_s))
 			tw.tween_callback(func() -> void:
-				a.node.basis = Basis()
+				dodge.pose(a, Vector3.ZERO, 0.0, 0.0)
 				a.info.hp = a.info.max_hp)
 
 
@@ -904,6 +993,9 @@ func _physics_process(dt: float) -> void:
 	var speed: float = [RUN if hurry else WALK, SNEAK, CRAWL][stance]
 	var v := me.velocity
 	var flat := Vector3(v.x, 0, v.z).lerp(dir * speed, 1.0 - exp(-dt * (14.0 if me.is_on_floor() else 3.0)))
+	var away := dodge.step(dt)
+	if dodge.on != "":
+		flat = away
 	v = Vector3(flat.x, v.y - GRAVITY * dt, flat.z)
 	if me.is_on_floor():
 		v.y = 0.0
@@ -924,7 +1016,8 @@ func _physics_process(dt: float) -> void:
 	var real := Vector2(me.velocity.x, me.velocity.z).length()
 	if hero:
 		hero.wind(me.get_real_velocity())
-		hero.steps.on = me.is_on_floor() and stance != 2 and _act != "slam"
+		hero.steps.on = me.is_on_floor() and stance != 2 and _act != "slam" and (dodge.on == "" or dodge.on.begins_with("slip"))
+		hero.steps.lies = me.is_on_floor() and _act != "slam" and dodge.on == ""
 	air = 0.0 if me.is_on_floor() else air + dt
 	var mine := world.me()
 	mine.tile = Vector2(me.position.x, me.position.z)
@@ -982,6 +1075,11 @@ func _process(dt: float) -> void:
 	cam.fov = lerpf(58.0, 17.0, k)
 	var q := Basis.looking_at(look).get_rotation_quaternion().slerp(Basis.looking_at(far_look).get_rotation_quaternion(), k)
 	cam.global_transform = Transform3D(Basis(q), eye.lerp(far_eye, k * k))
+	if _shake > 0.0005:
+		var w := Time.get_ticks_msec() / 1000.0
+		cam.rotate_object_local(Vector3.RIGHT, _shake * sin(w * 71.0))
+		cam.rotate_object_local(Vector3.UP, _shake * 0.7 * sin(w * 57.0 + 1.0))
+		_shake *= exp(-dt * 11.0)
 	env.fog_density = lerpf(0.0022, 0.0002, k)
 	if OS.get_cmdline_user_args().is_empty():
 		var mode := Input.MOUSE_MODE_VISIBLE if mouse_out() else Input.MOUSE_MODE_CAPTURED
