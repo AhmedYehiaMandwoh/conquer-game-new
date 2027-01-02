@@ -18,6 +18,7 @@ const SWING := {
 	"plume": {"stiffness": 2.6, "drag": 0.30, "gravity": 0.0, "radius": 0.01},
 	"tail": {"stiffness": 1.7, "drag": 0.34, "gravity": 0.6, "radius": 0.027},
 }
+const BOW := 0.09              ## m more room for his back under the cape when he bends low
 const GUST := 2.2              ## and the most it may ever blow, so the cape never flies flat
 const WIND := 0.65             ## how hard his own speed blows on cape, plumes and tail
 static var astray := false      ## the old mistake, wind in the world's directions: only for the test, which has to notice it
@@ -54,6 +55,8 @@ var fight := 0.0
 var steps: Feet
 var _gear := {"?": 0}           ## the gear he was last dressed by
 var _last := Vector3.ZERO
+var bow := 0.0                  ## how low he bends, 0..1
+var _waist := {}                ## what keeps the cape off his hips and belly, and how thick it is when he stands
 var _pull := Vector3.ZERO
 var speed := 0.0
 
@@ -206,6 +209,8 @@ func _ready() -> void:
 		s.radius = b[1]
 		s.height = b[2]
 		s.set_position_offset(b[3])
+		if b[0] in ["pelvis", "spine_02"]:
+			_waist[s] = b[1]
 	_sheath()
 	stow = Stow.to(self)              # after _sheath: the sabres hang where it put them
 	_feet()
@@ -273,6 +278,9 @@ func _process(dt: float) -> void:
 	if Net.own.get("gear", {}) != _gear:
 		show_wear()
 	fight = move_toward(fight, 0.0, dt * 0.35)
+	bow = smoothstep(0.55, 1.0, Vector3.UP.angle_to(skel.get_bone_global_pose(skel.find_bone("spine_03")).basis * (skel.get_bone_global_rest(skel.find_bone("spine_03")).basis.inverse() * Vector3.UP)))
+	for q: SpringBoneCollisionCapsule3D in _waist:
+		q.radius = _waist[q] + BOW * bow      # bent low, his belt and skirts stand out behind him
 	if not _back.is_empty():
 		var busy := 0.0
 		for q in skel.get_children():

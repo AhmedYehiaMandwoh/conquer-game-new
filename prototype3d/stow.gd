@@ -6,6 +6,9 @@ extends Grip
 const TAKES := 0.55            ## s to put it away or to take it
 const HASTE := 0.14            ## and when he strikes
 const ACROSS := Transform3D(Vector3(0.87, 0.49, 0.0), Vector3(-0.49, 0.87, 0.0), Vector3(0, 0, 1), Vector3(-0.02, 0.02, -0.27))   ## the staff on his back, from the chest
+const ROOM := 0.035            ## from the middle of the weapon to where the cape may come
+const WAIST := 0.2             ## and from his spine
+const BENT := 0.42             ## and when he bends low: the cape hangs away from the weapon then
 const ALONG := 0.36            ## so far up the staff his fist lets go of it
 const SWINGS := ["walk", "run", "sneak"]        ## the arms take turns in these
 const STILL := ["idle", "crouch", "jump"]
@@ -15,6 +18,11 @@ var hero: Hero
 var away := false
 var _sides: Array = []         ## for each weapon: its bone, its hand, and where it hangs, from the chest
 var _tracks := {}
+var _fence: SpringBoneCollisionPlane3D      ## the cape stays between it and his back
+var _give := 0.0
+var _rod: SpringBoneCollisionCapsule3D     ## what keeps the cape off the staff in his hand
+var _thick := 0.0
+var _at := Transform3D.IDENTITY             ## where it stands, from the chest
 var _clip := ""
 var _mix := 1.0
 var _had := {}                  ## the free arm as it was when the clip changed
@@ -41,6 +49,46 @@ func _ready() -> void:
 			var fist := s.get_bone_global_rest(s.find_bone(n)).orthonormalized()
 			hang = Transform3D(Basis.IDENTITY, -chest.origin) * chest * hero._back[_sides.size()].transform * fist
 		_sides.append([n, "_r" if n == "pole" else "_l", hang])
+	if _sides.is_empty():
+		return
+	# it lies along the weapons, a little before the nearest of them; what it lets through is on the side of its Y
+	var along: Vector3 = (_sides[0][2] as Transform3D).basis.y.normalized()
+	var near := -9.0
+	for q: Array in _sides:
+		near = maxf(near, (q[2] as Transform3D).origin.z)
+	var out := (Vector3.BACK - along * along.z).normalized() if _sides.size() == 1 else Vector3.BACK
+	var mid: Vector3 = (_sides[0][2] as Transform3D).origin
+	_at = Transform3D(Basis(Quaternion(Vector3.UP, out)), Vector3(mid.x, mid.y, near) + out * ROOM)
+	_fence = SpringBoneCollisionPlane3D.new()
+	hero.springs.add_child(_fence)
+	_fence.set_bone_name("spine_03")
+	for q in hero.springs.get_children():
+		if q is SpringBoneCollisionCapsule3D and q.bone_name == "pole":
+			_rod = q
+			_thick = q.radius
+	_stand(0.0)
+
+
+## When he bends low his back is round: the fence gives way to it, or it would push the cape into him.
+func _bow() -> void:
+	var s := get_skeleton()
+	var c := s.get_bone_global_pose(_bone("spine_03"))
+	var chest := Transform3D(c.basis.orthonormalized() * s.get_bone_global_rest(_bone("spine_03")).basis.orthonormalized().inverse(), c.origin) * _at
+	var low := INF
+	for n: String in ["pelvis", "spine_01", "spine_02"]:
+		if _bone(n) >= 0:
+			low = minf(low, chest.basis.y.dot(s.get_bone_global_pose(_bone(n)).origin - chest.origin))
+	_give = maxf(0.0, lerpf(WAIST, BENT, hero.bow) - low)
+
+
+## The fence comes up from behind as the weapon arrives, and goes away with it.
+func _stand(k: float) -> void:
+	var bone := Transform3D(get_skeleton().get_bone_global_rest(_bone("spine_03")).basis.orthonormalized().inverse(), Vector3.ZERO)
+	var here := bone * (_at * Transform3D(Basis.IDENTITY, Vector3(0, -2.5 * (1.0 - k) * (1.0 - k) - _give * 1.6, 0)))
+	_fence.set_position_offset(here.origin)
+	if _rod:
+		_rod.radius = lerpf(_thick, 0.02, k)      # on his back the fence does this work, and the wide berth of a swung staff would press the cape into him
+	_fence.set_rotation_offset(here.basis.get_rotation_quaternion())
 
 
 ## The key.
@@ -60,6 +108,8 @@ func _process_modification_with_delta(dt: float) -> void:
 	if blow:
 		away = false
 	w = move_toward(w, 1.0 if away else 0.0, dt / (HASTE if blow else TAKES))
+	_stand(smoothstep(0.45, 1.0, w))
+	_bow()
 	if w <= 0.0:
 		_road.clear()
 		return
