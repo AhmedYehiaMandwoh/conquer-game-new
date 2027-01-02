@@ -31,6 +31,8 @@ func _ready() -> void:
 		await dodge(out)
 	if "--walls" in a:
 		await walls(out)
+	if "--strikes" in a:
+		await load("res://strike_check.gd").new().run(self, out)
 	if "--cape" in a:
 		await cape(out)
 	if "--bench" in a:

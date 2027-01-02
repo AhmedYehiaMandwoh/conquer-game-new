@@ -72,6 +72,7 @@ func _init() -> void:
 	add_child(n)
 	skel = n.find_children("*", "Skeleton3D", true, false)[0]
 	anim = n.find_children("*", "AnimationPlayer", true, false)[0]
+	Blows.give(anim, kind)
 	for c: String in anim.get_animation_list():
 		anim.get_animation(c).loop_mode = Animation.LOOP_NONE if c in ONCE else Animation.LOOP_LINEAR
 	for q: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
@@ -206,6 +207,9 @@ func _ready() -> void:
 		s.set_position_offset(b[3])
 	_sheath()
 	_feet()
+	var fire := Blaze.new()
+	fire.hero = self
+	add_child(fire)
 
 
 ## The two sabres once more, crossed on his back. They are seen only while his hands hold a rope or push water.

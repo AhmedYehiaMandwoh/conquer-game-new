@@ -92,7 +92,7 @@ func _ready() -> void:
 		Sound.music("city", true)
 		if not get_tree().root.has_node("TripCheck"):
 			get_tree().root.add_child.call_deferred(load("res://trip_check.gd").new())
-	elif "--climb" in OS.get_cmdline_user_args() or "--swim" in OS.get_cmdline_user_args():
+	elif ["--climb", "--swim", "--forge"].any(func(k: String) -> bool: return k in OS.get_cmdline_user_args()):
 		get_tree().change_scene_to_file.call_deferred("res://war.tscn")
 	elif OS.get_cmdline_user_args().size() > 0:
 		var t: Node = load("res://check.gd").new()
@@ -770,7 +770,7 @@ func strike() -> void:
 	_play("attack%d" % (_combo + 1), [0.5, 0.5, 0.6][_combo])
 	Sound.any("swing", 0.0, -6.0)
 	var mine := _blow
-	await get_tree().create_timer(anim.get_animation(_act).length * [0.5, 0.5, 0.6][_combo]).timeout
+	await get_tree().create_timer(Blows.lands(hero.kind, _act)).timeout
 	if mine != _blow:
 		return
 	_hit(Net.reach, 100.0, 1.0)
@@ -801,7 +801,7 @@ func rising() -> void:
 	_play("sweep", 0.5)
 	Sound.any("swing")
 	var mine := _blow
-	await get_tree().create_timer(0.36).timeout
+	await get_tree().create_timer(Blows.lands(hero.kind, "sweep")).timeout
 	if mine == _blow:
 		_ring(dodge.say.rising_reach, Color(1.0, 0.8, 0.4))
 		_hit(dodge.say.rising_reach, 360.0, dodge.say.rising_power)
@@ -871,14 +871,14 @@ func perform(name: String, s: Dictionary) -> void:
 		"staff_jab":
 			_play("jab", 0.35)
 			Sound.any("swing")
-			await get_tree().create_timer(0.19).timeout
+			await get_tree().create_timer(Blows.lands(hero.kind, "jab")).timeout
 			if mine != _blow:
 				return
 			_hit(Net.reach + 0.8, 50.0, s.power)
 		"sweeping_staff":
 			_play("sweep", 0.5)
 			Sound.any("swing")
-			await get_tree().create_timer(0.36).timeout
+			await get_tree().create_timer(Blows.lands(hero.kind, "sweep")).timeout
 			if mine != _blow:
 				return
 			_ring(s.radius, Color(1.0, 0.8, 0.4))
@@ -886,7 +886,7 @@ func perform(name: String, s: Dictionary) -> void:
 		"reaping_arc":
 			_play("attack2", 0.5)
 			Sound.any("swing")
-			await get_tree().create_timer(0.3).timeout
+			await get_tree().create_timer(Blows.lands(hero.kind, "attack2")).timeout
 			if mine != _blow:
 				return
 			_hit(Net.reach + 0.5, s.angle, s.power)
@@ -897,7 +897,7 @@ func perform(name: String, s: Dictionary) -> void:
 				hero.grow(1.5)
 			_play("slam", 0.55)
 			Sound.play("leap")
-			await get_tree().create_timer(0.69).timeout
+			await get_tree().create_timer(Blows.lands(hero.kind, "slam")).timeout
 			_ring(s.radius, Color(1.0, 0.75, 0.3))
 			Sound.any("clash")
 			_hit(s.radius, 360.0, s.power)
