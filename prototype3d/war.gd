@@ -30,6 +30,7 @@ var loot: WarLoot
 var drops: WarDrop
 var climb: Climb
 var forge: WarForge
+var ring: WarRing
 var _jam := 0.0
 var _tuft: ArrayMesh
 var _blade: ShaderMaterial
@@ -103,6 +104,10 @@ func _ready() -> void:
 	forge.war = self
 	add_child(forge)
 	forge.build()
+	ring = WarRing.new()
+	ring.war = self
+	add_child(ring)
+	ring.build()
 	_lawn(true)
 	print("WAR ready in %d ms" % (Time.get_ticks_msec() - t0))
 	Sound.hush()
@@ -577,7 +582,7 @@ func _physics_process(dt: float) -> void:
 	var deep := level - me.position.y
 	swims = level > -90.0 and level - high_at(me.position.x, me.position.z) > SWIM and deep > SWIM - 0.25
 	if deep > WADE:
-		if stance:
+		if stance and not ring.down:
 			set_stance(0)
 		# the part of his speed the water leaves him, whether his feet touch the bed or not
 		var part := 0.42 if swims else lerpf(0.9, 0.5, clampf(deep / SWIM, 0.0, 1.0))
@@ -608,7 +613,7 @@ func _process(dt: float) -> void:
 	var e := cam.global_position                     # the eye stays over the grass, uphill too
 	if blend == 0.0 and e.x > 0.0 and e.z > 0.0 and e.x < 250.0 and e.z < 250.0:
 		cam.global_position.y = maxf(e.y, maxf(high_at(e.x, e.z), wet_at(e.x, e.z)) + 0.55)
-	if _prompt.text == "" and not hud.windows.any_open():
+	if _prompt.text == "" and not hud.windows.any_open() and not ring.down:
 		var d := houses.near_door()
 		var line := climb.near()
 		if climb.on:
@@ -626,10 +631,16 @@ func _process(dt: float) -> void:
 
 
 func busy() -> bool:
-	return super() or not climb.on.is_empty()          # both hands are on the rope
+	return super() or not climb.on.is_empty() or ring.down          # both hands are on the rope
+
+
+func _held(action: String) -> float:
+	return 0.0 if ring and ring.down else super(action)        # the fallen do not walk
 
 
 func _do(what: String) -> void:
+	if ring.down and what not in ["mouse", "hide", "map", "chat", "system"]:
+		return
 	if climb.on and what in ["talk", "crouch"]:
 		if what == "talk" and climb.over < 0.0:
 			climb.leave()

@@ -31,8 +31,9 @@
 | صندوق اللاعب الميت، وصندوق الدروب وفانوسه | مرسومين بالكود في نفس الملف | بتاعتنا |
 | الدخان الأحمر وعمود النور | `shaders/war_smoke.gdshader` و`war_beam.gdshader` | بتاعتنا |
 | النار والجمر عند السندان | `shaders/war_flame.gdshader` و`war_coals.gdshader` | بتاعتنا |
+| ستارة الدايرة ولون الشاشة براها | `shaders/war_ring.gdshader` و`war_outside.gdshader` | بتاعتنا |
 | حبال التسلق | مفتولة بالكود في `prototype3d/climb.gd` | بتاعتنا |
-| صوت الباب والإزاز والسندان `door.wav` و`glass.wav` و`anvil.wav` | متولدين بالكود من `prototype3d/tools/war_sounds.py` | بتاعنا |
+| صوت الباب والإزاز والسندان ودقة الجرس `door.wav` و`glass.wav` و`anvil.wav` و`toll.wav` | متولدين بالكود من `prototype3d/tools/war_sounds.py` | بتاعنا |
 | محرك اللعبة | Godot | MIT، لازم نص رخصته يتحط مع اللعبة |
 | أدوات الصنع (مش بتتوزع مع اللعبة) | Blender، MPFB، TripoSG | TripoSG برخصة MIT |
 

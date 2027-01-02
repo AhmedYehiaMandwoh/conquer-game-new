@@ -28,3 +28,11 @@ a = r.normal(size=t.size) * np.exp(-t * 220) * .8 + np.sin(2 * np.pi * 150 * t) 
 for f, k, q in ((1180, .55, 7), (1196, .35, 6), (2490, .5, 9), (3270, .22, 12), (4710, .30, 15), (6930, .16, 24), (9150, .08, 34)):
     a += np.sin(2 * np.pi * f * t + f) * k * np.exp(-t * q)
 save("anvil", a * np.clip((1.3 - t) * 8, 0, 1))
+t = np.arange(int(S * 7.0)) / S                                                        # the Fallen Bell: huge, low, and cracked, so its tones beat and rasp a little
+a = r.normal(size=t.size) * np.exp(-t * 90) * .25 + np.sin(2 * np.pi * 62 * t) * np.exp(-t * 20) * .8
+for f, k, q in ((.5, .55, .45), (1, .9, .62), (1.19, .75, .85), (1.5, .35, 1.1), (2, .8, 1.25), (2.52, .32, 1.9), (2.66, .28, 2.2), (3.01, .36, 2.5), (4.07, .24, 3.6), (5.4, .15, 5.), (6.8, .10, 7.), (8.3, .06, 9.)):
+    f *= 116
+    a += (np.sin(2 * np.pi * f * t + f) + .55 * np.sin(2 * np.pi * (f * 1.0035 + .5) * t)) * k * np.exp(-t * q)
+buzz = np.sign(np.sin(2 * np.pi * 116 * t)) * np.clip(np.sin(2 * np.pi * 58.3 * t), .7, 1)
+a += (buzz - buzz.mean()) * np.exp(-t * 3.5) * .12
+save("toll", a * np.clip(t * 400, 0, 1) * np.clip((7.0 - t) * 1.2, 0, 1))

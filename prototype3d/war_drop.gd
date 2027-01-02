@@ -123,6 +123,10 @@ func place() -> Vector3:
 	for i in 400:
 		var x := _r.randf_range(25.0, 225.0)
 		var z := _r.randf_range(25.0, 225.0)
+		if war.ring.on and war.ring.small > 1.0:             # where the fighters will be
+			var w: Vector2 = war.ring.to + Vector2.from_angle(_r.randf() * TAU) * war.ring.small * sqrt(_r.randf())
+			x = w.x
+			z = w.y
 		if open_ground(x, z):
 			return Vector3(x, war.high_at(x, z), z)
 	return Vector3(190.0, war.high_at(190.0, 131.0), 131.0)

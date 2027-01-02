@@ -32,6 +32,8 @@ func _ready() -> void:
 		await drop_pictures(out)
 	if "--forge" in a:
 		await forge_pictures(out)
+	if "--ring" in a:
+		await ring_pictures(out)
 	if "--coffer" in a:
 		await coffers(out)
 	if "--rooms" in a:
@@ -217,6 +219,8 @@ func walk(only: PackedStringArray) -> void:
 		await drop()
 	if only.is_empty() or "forge" in only:
 		await forge()
+	if only.is_empty() or "ring" in only:
+		await ring()
 	if "probe" in only:                                  # what stands before the door of house 41
 		var q: Array = main.war.homes[41]
 		var at := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
@@ -610,7 +614,8 @@ func loot() -> void:
 			q.shape.height = 2.0
 			q.collision_mask = 1
 			q.transform.origin = p + Vector3(0, 1.35, 0)
-			if space.intersect_shape(q, 1).is_empty():
+			var floor_ := PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.5, 0), p - Vector3(0, 0.6, 0), 1 | 8)   # not over a hole in the floor
+			if space.intersect_shape(q, 1).is_empty() and not space.intersect_ray(floor_).is_empty():
 				spot = p
 				break
 		if spot == Vector3.INF:
@@ -1052,3 +1057,143 @@ func bench() -> void:
 		for i in 120:
 			await get_tree().process_frame
 		print("BENCH %s: %.0f FPS, %.1f M triangles, %d draws" % [p[0], 120e6 / (Time.get_ticks_usec() - t), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+
+
+## So many seconds of the game.
+func secs(t: float) -> void:
+	await get_tree().create_timer(t).timeout
+
+
+func ring() -> void:
+	var g: WarRing = main.ring
+	while not main.loot.done:
+		await get_tree().physics_frame
+	check("it waits for a match", not g.on and g.outside() == 0.0, "")
+	var wrong := []
+	var quick := 0.0
+	var wet := 0
+	for i in 60:                                         # many matches, drawn to their ends
+		g.begin()
+		for k in 5:
+			var s: Array = WarRing.STAGES[k]
+			if g.at.distance_to(g.to) > g.r - g.small + 0.01 or g.at.x - g.r < 0.0 or g.at.y - g.r < 0.0 or g.at.x + g.r > 250.0 or g.at.y + g.r > 250.0:
+				wrong.append([i, k, g.at, g.r, g.to, g.small])
+			quick = maxf(quick, (g.r - g.small + g.at.distance_to(g.to)) / s[1])
+			g.at = g.to
+			g.r = g.small
+			if k < 4:
+				g._start(k + 1)
+		wet += int(main.wet_at(g.at.x, g.at.y) > main.high_at(g.at.x, g.at.y) + 1.0 or main.houses.inside(g.at.x, g.at.y))
+	check("60 matches: each circle lies in the one before", wrong.is_empty(), str(wrong.slice(0, 3)))
+	check("a walking man is quicker than it", quick < 2.2, "at most %.2f m a second" % quick)
+	check("each ends on dry, open ground", wet == 0, "%d in deep water or a house" % wet)
+	g.begin()
+	var full := float(Net.session.stats.max_hp)
+	var far := g.at + (Vector2(125, 125) - g.at).normalized() * (g.r + 12.0)
+	await put(far)
+	await secs(3.0)
+	check("in the first wait it does no harm", g.outside() > 5.0 and Net.hp == full, "%.1f m outside" % g.outside())
+	g.left = WarRing.WARN + 0.5
+	await secs(1.2)
+	check("the bell begins to toll 15 seconds before", g.tolled == 1 and not g.closing, "%.1f s left" % g.left)
+	await secs(6.5)
+	check("three times in all", g.tolled == 3 and g._rings.is_empty(), "")
+	g.left = 0.1
+	await secs(0.3)
+	check("then it closes", g.closing, "")
+	await put(far)
+	Net.hp = full
+	await secs(10.4)
+	check("outside he loses 1 in 100 a second, and nothing heals by itself", absf(full - Net.hp - full * 0.1) < full * 0.021, "%.0f of %.0f left" % [Net.hp, full])
+	var was := Net.hp
+	await put(g.to)
+	check("he comes inside", g.outside() == 0.0, "")
+	was = Net.hp
+	await secs(2.2)
+	check("inside he heals again", Net.hp > was, "%.0f to %.0f" % [was, Net.hp])
+	var r := g.r
+	await secs(2.0)
+	check("it grows smaller", g.r < r and g.r > g.small, "%.1f to %.1f" % [r, g.r])
+	g.left = 0.05
+	await secs(0.3)
+	check("the next stage waits", g.stage == 1 and not g.closing and absf(g.r - 47.5) < 0.01, "%.1f m wide at %s" % [g.r * 2.0, g.at])
+	var lost := []
+	for i in 20:
+		var p: Vector3 = main.drops.place()
+		if g.to.distance_to(Vector2(p.x, p.z)) > g.small:
+			lost.append(p)
+	check("drops come down in the next circle", lost.is_empty(), str(lost))
+	g.circle(4, g.at, 9.0, g.at, 0.0, 0.1)               # the last one closes on him
+	await put(g.at)
+	Net.hp = full
+	Net.refit()
+	await secs(31.0)
+	check("at the end no ground is safe", g.stage == 5 and g.r == 0.0, "")
+	var boxes: int = main.loot.boxes.size()
+	for i in 40:
+		await secs(0.5)
+		if g.down:
+			break
+	check("his life runs out and he falls", g.down and int(main.world.me().info.hp) == 0 and main.stance == 2, "")
+	check("what he had is in a box", main.loot.boxes.size() == boxes + 1, "")
+	var lay: Vector3 = main.me.position
+	main._do("talk")
+	main.strike()
+	await secs(2.5)
+	check("the fallen stay down", main.me.position.distance_to(lay) < 0.3 and main._act == "" and Net.hp == 0.0, "")
+	check("he may go back to the city", main.get("free") == true and not main.hud.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Return to the city" and b.is_visible_in_tree()).is_empty(), "")
+
+
+func ring_pictures(out: String) -> void:
+	var g: WarRing = main.ring
+	while not main.loot.done:
+		await get_tree().process_frame
+	var look := func(from: Vector2, to: Vector2, pitch_: float, far: float) -> void:
+		main.set_down(from.x, from.y, atan2(to.x - from.x, to.y - from.y))
+		main.pitch = pitch_
+		main.want = far
+		main.dist = far
+		main._lawn(true)
+		await secs(0.8)
+	g.begin()
+	g.circle(0, Vector2(150, 96), 70.0, Vector2(160, 82), 47.5, 75.0)
+	await look.call(Vector2(207, 52), Vector2(140, 100), -0.12, 5.0)
+	await snap(out + "/ring_1.png")                      # from the height, the whole of it
+	g.circle(1, Vector2(112, 75), 30.0, Vector2(118, 72), 17.5, 13.0)
+	await look.call(main.spot(100, 69), main.spot(118, 70), 0.02, 5.0)
+	await snap(out + "/ring_2.png")                      # the street, from within
+	g.left = 0.01
+	await secs(1.5)
+	g.left = 33.0
+	await look.call(main.spot(118, 70), main.spot(100, 69), 0.0, 5.0)
+	Net.hp = Net.session.stats.max_hp * 0.6
+	await secs(1.3)
+	await snap(out + "/ring_3.png")                      # outside, running back
+	g.circle(3, Vector2(108, 122), 24.0, Vector2(112, 130), 9.0, 30.0)
+	await look.call(main.spot(18, 46), Vector2(108, 122), -0.08, 5.5)
+	await snap(out + "/ring_4.png")                      # about the bell, over the water
+	g.circle(0, Vector2(150, 96), 70.0, Vector2(160, 82), 47.5, 75.0)
+	await look.call(Vector2(188, 131), Vector2(150, 96), -0.1, 5.0)
+	main.hud.windows.toggle("map")
+	await secs(0.6)
+	await snap(out + "/ring_map.png")
+	main.hud.windows.toggle("map")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	for p: Array in [["no circle", 0.0, Vector2(207, 52), Vector2(140, 100)], ["the circle from the height", 70.0, Vector2(207, 52), Vector2(140, 100)], ["close before it", 30.0, main.spot(100, 69), main.spot(118, 70)], ["outside it", 30.0, main.spot(118, 70), main.spot(100, 69)]]:
+		g.on = p[1] > 0.0
+		g._wall.visible = g.on
+		g.circle(2, Vector2(150, 96) if p[1] == 70.0 else Vector2(112, 75), maxf(p[1], 1.0), Vector2(142, 80), 1.0, 60.0)
+		Net.hp = Net.session.stats.max_hp
+		await look.call(p[2], p[3], -0.05, 5.0)
+		var n := 0
+		var t := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t < 3000:
+			await get_tree().process_frame
+			n += 1
+		print("BENCH %s: %d FPS" % [p[0], n / 3])
+	g.on = true
+	g.circle(2, Vector2(112, 75), 26.0, Vector2(112, 75), 10.0, 60.0)
+	await look.call(main.spot(115, 70), main.spot(100, 69), -0.25, 5.0)
+	g.hurt(9999.0)
+	await secs(2.6)
+	await snap(out + "/ring_fallen.png")

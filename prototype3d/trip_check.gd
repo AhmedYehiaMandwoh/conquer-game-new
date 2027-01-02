@@ -5,12 +5,23 @@ const FILE := "user://trip_test.json"
 
 var bad := 0
 var out := "."
+var hands := 0       ## what a real hand did to this window meanwhile
 
 
 func check(what: String, ok: bool, more := "") -> void:
 	print("CHECK %s: %s %s" % ["ok" if ok else "FAIL", what, more])
 	if not ok:
 		bad += 1
+
+
+## The test marks its own keys and clicks with MINE. All else comes from whoever sits at the computer.
+const MINE := 7
+
+
+func _input(e: InputEvent) -> void:
+	if e.device != MINE and (e is InputEventKey or e is InputEventMouse):
+		hands += 1
+		get_viewport().set_input_as_handled()
 
 
 func here() -> Node:
@@ -31,6 +42,7 @@ func snap(name_: String) -> void:
 func press(key: Key) -> void:
 	for down in [true, false]:
 		var e := InputEventKey.new()
+		e.device = MINE
 		e.physical_keycode = key
 		e.keycode = key
 		e.pressed = down
@@ -41,11 +53,13 @@ func press(key: Key) -> void:
 
 func click(at: Vector2) -> void:
 	var m := InputEventMouseMotion.new()
+	m.device = MINE
 	m.position = at
 	m.global_position = at
 	get_viewport().push_input(m, true)
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
+		e.device = MINE
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.position = at
 		e.global_position = at
@@ -78,6 +92,7 @@ func _ready() -> void:
 		if q.begins_with("--out="):
 			out = q.trim_prefix("--out=")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	get_window().mouse_passthrough = true                 # the real mouse goes through to what lies below
 	await secs(1.0)
 	Net.file = FILE
 	Net.keep = true
@@ -147,6 +162,55 @@ func _ready() -> void:
 	nodes.append(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	video.append(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
 	check("nothing is left behind by a trip", nodes[2] <= nodes[1] + 5 and video[2] < video[1] * 1.05 + 20.0, "nodes %s, picture memory %s MB, fps %s" % [nodes, video, speed])
+	await fallen(mine)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(FILE))
+	print("TRIP a real hand touched the window %d times" % hands)
 	print("TOUR done, %d failed" % bad)
 	get_tree().quit(1 if bad else 0)
+
+
+## The circle takes his life in Bellfall, and the button he is then shown brings him home whole.
+func fallen(mine: String) -> void:
+	if here().map.id != "twin_city":
+		check("he starts the third trip from the city", false)
+		return
+	here().world.request_move(Vector2(44.5, 29.5))
+	for i in 200:
+		await secs(0.05)
+		if here().path.is_empty():
+			break
+	await secs(0.3)
+	await press(KEY_E)
+	await secs(0.5)
+	await arrive(JSON.parse_string(FileAccess.get_file_as_string("res://assets/war/war.json")).id)
+	check("he goes in a third time", here().map.id != "twin_city")
+	if here().map.id == "twin_city":
+		return
+	while not here().loot.done:
+		await get_tree().process_frame
+	here().ring.begin()
+	await secs(0.5)
+	check("the circle is drawn", here().ring.on and here().ring._card.visible)
+	await snap("ring")
+	here().ring.hurt(9999.0)
+	await secs(2.6)
+	check("he has fallen, and the mouse is out", here().ring.down and Net.hp == 0.0 and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	await snap("fallen")
+	var way: Button
+	for b: Button in here().hud.find_children("*", "Button", true, false):
+		if b.text == "Return to the city" and b.is_visible_in_tree():
+			way = b
+	check("he is shown the way home", way != null)
+	if way == null:
+		return
+	await click(way.get_global_rect().get_center())
+	await arrive("twin_city")
+	check("the button brings him home", here().map.id == "twin_city")
+	await secs(0.5)
+	check("alive and whole", Net.hp >= float(Net.session.stats.max_hp) - 0.5, "%.0f of %.0f" % [Net.hp, Net.session.stats.max_hp])
+	check("with all that was his again", JSON.stringify(JSON.parse_string(JSON.stringify(Net.own))) == JSON.stringify(JSON.parse_string(mine)))
+	var was: Vector3 = here().me.position
+	here().world.request_move(Vector2(44.5, 29.5))
+	await secs(1.5)
+	check("and he walks", here().me.position.distance_to(was) > 1.0)
+	await snap("home_again")

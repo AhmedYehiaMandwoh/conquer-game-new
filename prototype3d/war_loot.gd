@@ -372,7 +372,7 @@ func look_about() -> void:
 	near = []
 	var space := get_world_3d().direct_space_state
 	for t: Dictionary in lying.values():
-		if _reached(t.at, space):
+		if (war.ring == null or not war.ring.down) and _reached(t.at, space):
 			near.append(t)
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var x := level_of(a.item)
