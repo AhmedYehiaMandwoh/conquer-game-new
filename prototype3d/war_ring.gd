@@ -308,7 +308,7 @@ func _bite(dt: float) -> void:
 	var full := float(Net.session.stats.max_hp)
 	_sore = maxf(0.0, _sore - dt)
 	var burns := outside() > 0.0 and bites()
-	if (burns or _sore > 0.0) and Net._tick < _tick and Net.hp > _last:      # Net has just healed him: that much is taken back
+	if (burns or _sore > 0.0) and (Net._tick < _tick or dt > 0.4) and Net.hp > _last:      # Net has just healed him: that much is taken back
 		Net.hp -= minf(Net.hp - _last, full * 0.02)
 	if burns:
 		_beat += dt

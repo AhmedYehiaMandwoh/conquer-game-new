@@ -32,6 +32,8 @@ func _ready() -> void:
 		await drop_pictures(out)
 	if "--forge" in a:
 		await forge_pictures(out)
+	if "--falls" in a:
+		await cliff_pictures(out)
 	if "--fall" in a:
 		await fall_pictures(out)
 	if "--bag" in a:
@@ -116,6 +118,12 @@ func walk(only: PackedStringArray) -> void:
 			await put(s.call(a, r + 14.0))
 			check("through the river at %d degrees" % a, await go([s.call(a, r - 7.0)], 30.0), "ends %s, height %.1f" % [here(), main.me.position.y])
 	if only.is_empty() or "swim" in only:
+		var shut := []                                    # out of the water all round the island
+		for k in 36:
+			await put(s.call(k * 10.0, 27.0))
+			if not await go([s.call(k * 10.0, 15.0)], 16.0) and here().distance_to(s.call(k * 10.0, 15.0)) > 2.5:
+				shut.append([k * 10, here(), main.me.position.y])
+		check("he comes out of the water all round the bell", shut.is_empty(), str(shut))
 		for a: float in [40.0, 90.0, 140.0, 290.0]:          # he swims to the island
 			await put(s.call(a, 40.0))
 			var ok: bool = await go([s.call(a, 15.0)], 40.0)
@@ -227,6 +235,8 @@ func walk(only: PackedStringArray) -> void:
 		await forge()
 	if only.is_empty() or "stroke" in only:
 		await stroke()
+	if only.is_empty() or "cliff" in only:
+		await cliff()
 	if only.is_empty() or "fall" in only:
 		await fall()
 	if only.is_empty() or "ring" in only:
@@ -1349,6 +1359,12 @@ func bag_pictures(out: String) -> void:
 	main.hud.windows.toggle("inventory")
 
 
+## His whole life, given by the check and not by Net: while he is sore the ring would take a part of it back as if Net had healed him.
+func well() -> void:
+	Net.hp = float(Net.session.stats.max_hp)
+	main.ring._last = Net.hp
+
+
 ## Falls: what each height costs, that a leap costs nothing, and that water catches him.
 func fall() -> void:
 	var f: WarFall = main.falls
@@ -1358,22 +1374,22 @@ func fall() -> void:
 	var at := Vector2(190.0, 131.0)
 	for q: Array in [[2.0, 0.0, 0.001], [5.0, 0.08, 0.17], [6.8, 0.2, 0.31], [11.0, 0.6, 0.8]]:
 		await put(at)
-		Net.hp = full
+		well()
 		main.me.position.y += 0.1
 		f.rest()
 		main.me.position.y += q[0]
 		f.rest()
 		await secs(2.0)
-		check("a fall of %.1f m" % q[0], f.fell > q[0] - 0.7 and f.fell < q[0] + 0.5 and f.took >= q[1] and f.took <= q[2] and absf(full - Net.hp - full * f.took) < 1.0, "landed as from %.1f m, lost %d in 100" % [f.fell, roundi(f.took * 100.0)])
+		check("a fall of %.1f m" % q[0], f.fell > q[0] - 0.7 and f.fell < q[0] + 0.5 and f.took >= q[1] and f.took <= q[2] and absf(full - Net.hp - full * f.took) < 1.0, "landed as from %.1f m, lost %d in 100, life %.1f for %.1f" % [f.fell, roundi(f.took * 100.0), Net.hp, full - full * f.took])
 		check("then he can go on", main._act == "" and not main.ring.down, "")
 	var healed := 0                                      # wounded at every moment between two of Net's beats
 	for i in 12:
-		Net.hp = full
+		well()
 		main.ring.hurt(50.0)
 		await secs(0.55 + 0.045 * i)
 		healed += int(Net.hp > full - 49.5)
 	check("a wound does not close at once", healed == 0, "%d of 12 did" % healed)
-	Net.hp = full
+	well()
 	f.fell = 0.0
 	await put(at)
 	await secs(0.3)
@@ -1399,7 +1415,7 @@ func fall() -> void:
 		var k: Dictionary = main.war.kinds[q[0]]
 		if k.size[2] < 2 or leapt == 5:
 			continue
-		Net.hp = full
+		well()
 		var xf := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
 		f.highest = 0.0
 		var upper: Array = k.windows.filter(func(v: Dictionary) -> bool: return v.at[1] > 3.0)
@@ -1418,7 +1434,7 @@ func fall() -> void:
 			least = minf(least, f.highest)
 	check("out of an upper window he loses a little, never much", leapt > 2 and WarFall.share(most) < 0.2, "%d houses, as from %.1f to %.1f m, at most %d in 100" % [leapt, least, most, roundi(WarFall.share(most) * 100.0)])
 	await put(at)
-	Net.hp = full
+	well()
 	main.me.position.y += 16.0
 	main.me.velocity = Vector3.ZERO
 	f.rest()
@@ -1448,3 +1464,121 @@ func fall_pictures(out: String) -> void:
 	await snap(out + "/fall_land.png")
 	await secs(1.5)
 	await snap(out + "/fall_after.png")
+
+
+
+## The rocks of the waterfall: he cannot walk into them, nothing lies shut in them, and he can go from everywhere about them.
+func cliff() -> void:
+	var c: WarCliff = main.cliff
+	while not main.loot.done:
+		await get_tree().physics_frame
+	check("three faces of rock stand", c.fronts.size() == 3 and c.stones.size() > 40, "%d stones" % c.stones.size())
+	var ours := {}
+	for b in c.stones:
+		ours[b.get_rid()] = true
+	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var ball := SphereShape3D.new()
+	ball.radius = 0.12
+	q.shape = ball
+	var shut := []
+	for id: int in main.loot.lying:
+		q.transform.origin = main.loot.lying[id].at + Vector3(0, 0.3, 0)
+		for h: Dictionary in space.intersect_shape(q, 8):
+			if ours.has(h.rid):
+				shut.append(main.loot.lying[id].item)
+	check("nothing to take lies shut in the rock", shut.is_empty(), str(shut))
+	var through := 0
+	var stuck := []
+	var tried := 0
+	for f: Dictionary in c.fronts:
+		var from: float = -f.ends[0] + 2.5
+		while from < f.ends[1] - 2.5:
+			var p: Vector3 = f.mid + f.along * from + f.out * 5.5
+			Net.hp = Net.session.stats.max_hp             # the falls before this one must not kill him
+			await put(Vector2(p.x, p.z))
+			main.fast = true
+			main.steer = -f.out
+			for hop in 2:                                   # he runs at it, and leaps at it
+				await secs(0.5)
+				main.hop = true
+			await secs(0.5)
+			main.steer = Vector3.ZERO
+			await secs(0.3)
+			var at: Vector3 = main.me.position
+			if (at - f.mid).dot(f.out) < -0.3 and at.y < main.high_at(at.x, at.z) - 0.6:
+				through += 1
+			main.steer = f.out                                # and away again
+			await secs(0.4)
+			main.hop = true
+			await secs(2.4)
+			main.steer = Vector3.ZERO
+			if Vector2(main.me.position.x - at.x, main.me.position.z - at.z).length() < 1.5:
+				stuck.append("%.0f %.0f" % [at.x, at.z])
+			tried += 1
+			from += 3.0
+	main.fast = false
+	check("he cannot run into the rock", through == 0, "%d of %d" % [through, tried])
+	var deep := []                                        # once he was shut in the stone just here, and nothing could move him
+	for way: Vector3 in [c.fronts[0].out, c.fronts[0].out.rotated(Vector3.UP, 0.8), c.fronts[0].out.rotated(Vector3.UP, -0.8)]:
+		Net.hp = Net.session.stats.max_hp
+		await put(Vector2(184, 21))
+		var jam := Vector3(187.6208, 20.67612, 24.9228)
+		main.me.position = jam
+		main.me.velocity = Vector3.ZERO
+		main.me.reset_physics_interpolation()
+		main.falls.rest()
+		main.steer = way
+		await secs(4.0)
+		main.steer = Vector3.ZERO
+		if main.me.position.distance_to(jam) < 1.5:
+			deep.append(main.me.position)
+	check("shut in the stone, he still comes out", deep.is_empty() and not main.ring.down, str(deep))
+	var wall := StaticBody3D.new()                        # but a thin wall by the water he does not pass, however long he pushes
+	var slab := CollisionShape3D.new()
+	slab.shape = BoxShape3D.new()
+	slab.shape.size = Vector3(8, 12, 0.3)
+	wall.add_child(slab)
+	main.add_child(wall)
+	var out: Vector3 = c.fronts[0].out
+	Net.hp = Net.session.stats.max_hp
+	await put(Vector2(184, 21))
+	var side := Basis.looking_at(out)
+	wall.global_transform = Transform3D(side, main.me.position + out * 0.75)
+	main.steer = out
+	var lifts := 0
+	var was := 0.0
+	for n in 160:
+		await secs(0.05)
+		lifts += int(main._lift > was)
+		was = main._lift
+	main.steer = Vector3.ZERO
+	check("he does not pass a thin wall", lifts > 1 and (main.me.position - wall.position).dot(out) < 0.0, "%d lifts, %.2f m before it" % [lifts, -(main.me.position - wall.position).dot(out)])
+	wall.queue_free()
+	check("he comes away from every place at its foot", stuck.is_empty(), "%d tried, stuck at %s" % [tried, stuck])
+
+func cliff_pictures(out: String) -> void:
+	while not main.loot.done:
+		await get_tree().process_frame
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	main.ui.visible = false
+	for q: Array in [["whole", main.spot(58, 104), main.spot(50, 118), 0.02, 6.0], ["foot", Vector2(164.5, 32.5), Vector2(172, 27), 0.06, 4.5], ["side", Vector2(153.5, 33), Vector2(166, 24), 0.05, 5.0], ["far", Vector2(150, 45), Vector2(178, 27), 0.1, 6.0], ["spray", Vector2(165.5, 28.5), Vector2(172, 27.5), 0.02, 3.2]]:
+		main.set_down(q[1].x, q[1].y, atan2(q[2].x - q[1].x, q[2].y - q[1].y))
+		main.pitch = q[3]
+		main.want = q[4]
+		main.dist = q[4]
+		main._lawn(true)
+		await secs(1.2)
+		await snap(out + "/cliff_%s.png" % q[0])
+		var had := []
+		for on: bool in [false, true, false, true]:           # with the rocks and without, turn about
+			for o: Node3D in main.cliff.parts:
+				o.visible = on
+			await secs(0.3)
+			var n := 0
+			var t := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t < 1500:
+				await get_tree().process_frame
+				n += 1
+			had.append(n * 1000 / 1500)
+		print("BENCH cliff %s: without, with, without, with: %s FPS" % [q[0], had])

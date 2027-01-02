@@ -33,6 +33,12 @@ var forge: WarForge
 var ring: WarRing
 var swim: Swim
 var falls: WarFall
+var cliff: WarCliff
+var _held_up := 0.0             ## how long the bank has kept him, how long he is still lifted, and from where
+var _lift := 0.0
+var _from := Vector3.ZERO
+var _tries := 0
+var _spot := Vector3.ZERO
 var _jam := 0.0
 var _tuft: ArrayMesh
 var _blade: ShaderMaterial
@@ -281,15 +287,10 @@ func _waters() -> void:
 			if i > 1:
 				g.append_array(PackedInt32Array([0, i - 1, i]))
 		_flat(_show(_sheet(d, g), w[0]))
-	var big := _pieces(A + "rock2.glb")              # stones on both shoulders of each fall
-	for q: Array in war.falls:
-		for i: int in [0, 24]:
-			for j in 4:
-				var p: Array = q[i * 9 + j * 2]
-				var c: Array = q[12 * 9 + j * 2]
-				var side := (Vector3(p[0], 0, p[2]) - Vector3(c[0], 0, c[2])).normalized()
-				var size := 1.0 + 0.3 * ((i + j * 7) % 3)
-				_show(big[0][0], big[0][1], Transform3D(Basis(Vector3(0.3, 1, 0.1).normalized(), i * 1.3 + j * 2.1).scaled(Vector3.ONE * size), Vector3(p[0], minf(p[1], high_at(p[0] + side.x, p[2] + side.z) + 0.3) - 0.5, p[2]) + side * 0.5))
+	cliff = WarCliff.new()
+	cliff.war = self
+	add_child(cliff)
+	cliff.build()
 	var s := ShaderMaterial.new()
 	s.shader = load("res://shaders/war_fall.gdshader")
 	s.set_shader_parameter("noise_tex", noise)
@@ -607,6 +608,8 @@ func _physics_process(dt: float) -> void:
 	if level > -90.0 and deep > -0.7 and me.is_on_wall() and _act == "" and (steer != Vector3.ZERO or _held("forward") + _held("back") + _held("left") + _held("right") > 0.0):
 		me.velocity.y = maxf(me.velocity.y, 2.6 + GRAVITY * dt)   # a steep bank: he hauls himself out
 		air = -1.0
+	if (_lift > 0.0 or (level > -90.0 and deep > -0.7) or cliff.holds(me.position)) and _balked(dt):
+		return
 	var was := me.position
 	super(dt)
 	falls.step(dt, level - me.position.y)
@@ -615,6 +618,70 @@ func _physics_process(dt: float) -> void:
 		me.position += Vector3(0, 0.12, 0) + me.get_wall_normal() * 0.06
 	if me.position.y < high_at(me.position.x, me.position.z) - 3.0:    # never lost under the land
 		set_down(me.position.x, me.position.z, yaw)
+
+
+## Sets him on the nearest free place beside what holds him, first the way he wants to go.
+func _out_of(to: Vector3) -> void:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var c: CollisionShape3D = me.find_children("*", "CollisionShape3D", true, false)[0]
+	q.shape = c.shape
+	q.collision_mask = me.collision_mask
+	q.exclude = [me.get_rid()]
+	var space := get_world_3d().direct_space_state
+	for far: float in [0.3, 0.6, 1.0, 1.5, 2.0]:
+		for up: float in [0.1, 0.5, 1.0, 1.6]:
+			for side: float in [0.0, 0.7, -0.7, 1.4, -1.4]:
+				var at := me.position + to.rotated(Vector3.UP, side) * far + Vector3(0, up, 0)
+				if at.y < high_at(at.x, at.z) + 0.05:
+					continue
+				q.transform = Transform3D(Basis(), at + c.position)
+				if space.intersect_shape(q, 1).is_empty():
+					me.position = at
+					me.velocity = Vector3.ZERO
+					me.reset_physics_interpolation()
+					falls.rest()
+					return
+
+
+## Coming out of the water he may be held between two stones, or under a steep lip: after half a second without a step forward
+## he is lifted over it, the way he wants to go, or else to one side. True while it lifts him.
+func _balked(dt: float) -> bool:
+	var to := steer
+	if to == Vector3.ZERO:
+		var ahead := Vector3(sin(yaw), 0, cos(yaw))
+		to = ahead * (_held("forward") - _held("back")) + Vector3(-ahead.z, 0, ahead.x) * (_held("right") - _held("left"))
+	if to.length() < 0.1 or _act != "" or ring.down:
+		_held_up = 0.0
+		_lift = 0.0
+		_from = me.position
+		return false
+	to = Vector3(to.x, 0, to.z).normalized()
+	if _lift <= 0.0:
+		_held_up += dt
+		if me.position.distance_to(_from) > 0.3:
+			_from = me.position
+			_held_up = 0.0
+		elif _held_up > 0.5 and (wet_at(me.position.x, me.position.z) - me.position.y > -0.7 or cliff.away(me.position, to)):
+			_held_up = 0.0
+			_lift = 0.6
+			_tries = _tries + 1 if me.position.distance_to(_spot) < 2.5 else 0
+			_spot = me.position
+		return false
+	_lift -= dt
+	to = to.rotated(Vector3.UP, [0.0, 1.0, -1.0, 1.7, -1.7][_tries % 5])      # held at the same place again: round the thing, by one side or the other
+	me.move_and_collide(Vector3.UP * 3.0 * dt)
+	me.move_and_collide(to * 1.6 * dt)
+	if _lift <= 0.0 and me.position.distance_to(_spot) < 0.02:
+		_out_of(to)                                # the whole lift did not stir him: he is shut in the stone itself
+	me.velocity = to * 1.6
+	_from = me.position
+	falls.rest()
+	air = -1.0
+	face = lerp_angle(face, atan2(to.x, to.z), 1.0 - exp(-dt * 13.0))
+	body.rotation.y = face
+	world.me().tile = Vector2(me.position.x, me.position.z)
+	world.me().yaw = face
+	return true
 
 
 func _process(dt: float) -> void:
