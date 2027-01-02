@@ -41,6 +41,7 @@ static var who := "monkey"     ## the one the player chose
 var kind := ""                  ## and the one this is
 var _back: Array[Node3D] = []   ## his sabres as they hang on his back while his hands are busy
 var anim: AnimationPlayer
+var stow: Stow                 ## his weapon on his back
 var reach: Reach               ## keeps him and his weapon out of walls
 var skel: Skeleton3D
 var springs: SpringBoneSimulator3D
@@ -74,7 +75,7 @@ func _init() -> void:
 	anim = n.find_children("*", "AnimationPlayer", true, false)[0]
 	Blows.give(anim, kind)
 	for c: String in anim.get_animation_list():
-		anim.get_animation(c).loop_mode = Animation.LOOP_NONE if c in ONCE else Animation.LOOP_LINEAR
+		anim.get_animation(c).loop_mode = Animation.LOOP_NONE if c in ONCE or c in Blows.MORE else Animation.LOOP_LINEAR
 	for q: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		for i in q.mesh.get_surface_count():
 			q.set_surface_override_material(i, _stuff(q.mesh.surface_get_material(i).resource_name.trim_prefix("x_"), PART_OF.get(String(q.name), "")))
@@ -206,6 +207,7 @@ func _ready() -> void:
 		s.height = b[2]
 		s.set_position_offset(b[3])
 	_sheath()
+	stow = Stow.to(self)              # after _sheath: the sabres hang where it put them
 	_feet()
 	var fire := Blaze.new()
 	fire.hero = self

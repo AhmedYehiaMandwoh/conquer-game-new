@@ -28,7 +28,7 @@ func setup(h: Hud) -> void:
 	session = h.session
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
-	for w: Array in [["character", "Character", 400], ["inventory", "Inventory", 0], ["skills", "Skills", 560], ["quest", "Quests", 640], ["guild", "Guild", 560], ["party", "Party", 460], ["system", "System", 400], ["shop", "Shop", 500], ["talk", "", 620], ["keys", "Keys", 800], ["map", hud.world.map.name, 0]]:
+	for w: Array in [["character", "Character", 400], ["inventory", "Inventory", 0], ["skills", "Skills", 560], ["quest", "Quests", 640], ["guild", "Guild", 560], ["party", "Party", 460], ["system", "System", 400], ["shop", "Shop", 500], ["talk", "", 480], ["keys", "Keys", 800], ["map", hud.world.map.name, 0]]:
 		var win := Win.make(w[1], w[2])
 		_win[w[0]] = win
 		win.position = START[w[0]]
@@ -295,22 +295,15 @@ func _talk() -> void:
 	var a: Actor = hud.world.actors.get(int(_talker.get("id", 0)))
 	if a == null:
 		return
-	w.retitle(a.info.name + ("   " + a.info.npc.title if a.info.npc.title not in ["", a.info.name] else ""))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 18)
-	w.body.add_child(row)
-	row.add_child(Sprites.portrait(a.model(), 110))
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 10)
-	row.add_child(text)
+	w.retitle("")
+	var text := Says.speak(w, a, [] if a.info.npc.role == "quest" and session.catalog.quests.any(func(q: Dictionary) -> bool: return session.quest_state(q) not in ["done", "locked"]) else _talker.get("lines", []))
 	if a.info.npc.role == "quest":
 		for q: Dictionary in session.catalog.quests:
 			var state := session.quest_state(q)
 			if state in ["done", "locked"]:
 				continue
-			text.add_child(UiSkin.label(q.name, 12.5, UiSkin.GOLD))
-			text.add_child(UiSkin.wrapped(q.done if state == "ready" else q.text, 10.5, 430))
+			text.add_child(UiSkin.label(q.name, 11.5, UiSkin.GOLD))
+			text.add_child(Says.spoken(q.done if state == "ready" else q.text, 340, 11))
 			var prize := HBoxContainer.new()
 			prize.add_child(UiSkin.label("Reward:  %d EXP   %d Gold" % [int(q.xp), int(q.gold)], 10, Color("cbe0a0")))
 			for i: String in q.items if q.items else []:
@@ -324,8 +317,7 @@ func _talk() -> void:
 				"ready": text.add_child(UiSkin.button("Finish", func() -> void: Net.send("quest_finish", {"id": q.id})))
 				"active": text.add_child(UiSkin.label("%s: %d / %d" % [foe, int(session.quests.active[q.id]), int(q.count)], 11, Color("ffb070")))
 			return
-	for l: String in _talker.lines if _talker.get("lines") else []:
-		text.add_child(UiSkin.wrapped(l, 11, 430))
+	text.add_child(UiSkin.button("Farewell", w.shut))
 
 
 # ---------------------------------------------------------------- shop
@@ -334,7 +326,8 @@ func _shop() -> void:
 	w.clear()
 	var keeper: Actor = hud.world.actors.get(shop_id)
 	if keeper:
-		w.retitle("%s   %s" % [keeper.info.name, keeper.info.npc.title])
+		w.retitle("")
+		Says.greet(w, keeper, not w.visible)
 	if _tempers:
 		_temper(w)
 	var scroll := ScrollContainer.new()
@@ -539,7 +532,7 @@ func _system() -> void:
 	var w: Win = _win.system
 	w.clear()
 	for bus: String in Sound.levels:
-		w.body.add_child(UiSkin.label({"Master": "Volume", "Music": "Music", "Effects": "Effects"}[bus], 10.5))
+		w.body.add_child(UiSkin.label({"Master": "Volume", "Music": "Wind, water, birds", "Effects": "Effects"}[bus], 10.5))
 		var s := HSlider.new()
 		s.max_value = 1.0
 		s.step = 0.01

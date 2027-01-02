@@ -6,12 +6,12 @@ signal changed
 const PATH := "user://keys.cfg"
 const FIRST := {"slot_1": KEY_1, "slot_2": KEY_2, "slot_3": KEY_3, "slot_4": KEY_4, "slot_5": KEY_5, "slot_6": KEY_6, "slot_7": KEY_7, "slot_8": KEY_8, "slot_9": KEY_9, "slot_10": KEY_0,
 	"potion_1": KEY_F1, "potion_2": KEY_F2,
-	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "run": KEY_SHIFT, "jump": KEY_SPACE, "crouch": KEY_C, "dodge": KEY_F, "talk": KEY_E, "mouse": KEY_CTRL, "camera": KEY_V,
+	"forward": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "run": KEY_SHIFT, "jump": KEY_SPACE, "crouch": KEY_C, "dodge": KEY_F, "stow": KEY_T, "talk": KEY_E, "mouse": KEY_CTRL, "camera": KEY_V,
 	"character": KEY_U, "skills": KEY_K, "inventory": KEY_I, "quest": KEY_Q, "guild": KEY_G, "party": KEY_P, "map": KEY_M, "chat": KEY_ENTER, "hide": KEY_H}
 const FIGHT := ["slot_1", "slot_2", "slot_3", "slot_4", "slot_5", "slot_6", "slot_7", "slot_8", "slot_9", "slot_10", "potion_1", "potion_2", "talk", "mouse", "camera"]
-const REST := ["forward", "back", "left", "right", "run", "jump", "crouch", "dodge", "character", "skills", "inventory", "quest", "guild", "party", "map", "chat", "hide"]
+const REST := ["forward", "back", "left", "right", "run", "jump", "crouch", "dodge", "stow", "character", "skills", "inventory", "quest", "guild", "party", "map", "chat", "hide"]
 const NAMES := {"slot_1": "Square 1", "slot_2": "Square 2", "slot_3": "Square 3", "slot_4": "Square 4", "slot_5": "Square 5", "slot_6": "Square 6", "slot_7": "Square 7", "slot_8": "Square 8", "slot_9": "Square 9", "slot_10": "Square 10",
-	"potion_1": "Red elixir", "potion_2": "Blue elixir", "forward": "Forward", "back": "Back", "left": "Left", "right": "Right", "run": "Run (hold)", "jump": "Jump", "crouch": "Crouch, twice: lie down", "dodge": "Dodge, roll",
+	"potion_1": "Red elixir", "potion_2": "Blue elixir", "forward": "Forward", "back": "Back", "left": "Left", "right": "Right", "run": "Run (hold)", "jump": "Jump", "crouch": "Crouch, twice: lie down", "dodge": "Dodge, roll", "stow": "Weapon on the back",
 	"talk": "Talk, trade", "mouse": "Show the mouse", "camera": "High camera", "character": "Character", "skills": "Skills", "inventory": "Inventory", "quest": "Quests", "guild": "Guild", "party": "Party", "map": "Map", "chat": "Chat", "hide": "Hide the screen"}
 
 var now := {}  ## action -> physical key, or minus a mouse button

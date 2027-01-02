@@ -124,7 +124,8 @@ func _ready() -> void:
 	ring.build()
 	_lawn(true)
 	print("WAR ready in %d ms" % (Time.get_ticks_msec() - t0))
-	Sound.hush()
+	Sound.birds(false)
+	Air.over(self, true)
 	if "--trip" in OS.get_cmdline_user_args():
 		pass
 	elif "--climb" in OS.get_cmdline_user_args():

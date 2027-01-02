@@ -1,5 +1,5 @@
 extends Node
-## Music and effects. Volumes are remembered between sessions.
+## The effects, and how loud all is. Volumes are remembered between sessions.
 
 const PATH := "user://settings.cfg"
 const VOICES := 20
@@ -10,12 +10,9 @@ var played := {}  ## how often each sound was used, for tests
 
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
-var _music := AudioStreamPlayer.new()
 var _birds := AudioStreamPlayer.new()
-var _track := ""
 var _cache := {}
 var _recent := {}
-var _fade: Tween
 
 
 func _ready() -> void:
@@ -31,18 +28,16 @@ func _ready() -> void:
 		muted = cfg.get_value("sound", "muted", false)
 	_apply()
 	# read in the background, so the first use of a sound never holds up the picture
-	for dir: String in ["music", "sfx"]:
-		for f in ResourceLoader.list_directory("res://assets/audio/" + dir):
-			ResourceLoader.load_threaded_request("res://assets/audio/%s/%s" % [dir, f])
+	for f in ResourceLoader.list_directory("res://assets/audio/sfx"):
+		ResourceLoader.load_threaded_request("res://assets/audio/sfx/" + f)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		p.bus = "Effects"
 		add_child(p)
 		_voices.append(p)
-	for p: AudioStreamPlayer in [_music, _birds]:
-		p.bus = "Music"
-		add_child(p)
-		p.finished.connect(p.play)
+	_birds.bus = "Music"
+	add_child(_birds)
+	_birds.finished.connect(_birds.play)
 
 
 func _apply() -> void:
@@ -108,38 +103,14 @@ func any(what: String, distance := 0.0, gain := 0.0) -> void:
 	play("%s_%d" % [what, randi_range(1, 3)], distance, gain)
 
 
-func music(track: String, birds := false) -> void:
-	if birds != _birds.playing:
-		if birds:
-			_birds.stream = _stream("res://assets/audio/music/birds.ogg")
-			_birds.volume_db = -14.0
-			_birds.play()
-		else:
-			_birds.stop()
-	if track == _track:
-		return
-	_track = track
-	if _fade:
-		_fade.kill()
-	_fade = create_tween()
-	if _music.playing:
-		_fade.tween_property(_music, "volume_db", -50.0, 1.2)
-	_fade.tween_callback(func() -> void:
-		_music.stream = _stream("res://assets/audio/music/%s.ogg" % track)
-		_music.volume_db = -20.0
-		_music.play())
-	_fade.tween_property(_music, "volume_db", 0.0, 1.5)
-
-
-## The music fades away; the birds may stay.
-func hush(birds := true) -> void:
-	music(_track, birds)
-	_track = ""
-	if _fade:
-		_fade.kill()
-	_fade = create_tween()
-	_fade.tween_property(_music, "volume_db", -50.0, 1.2)
-	_fade.tween_callback(_music.stop)
+## Birdsong, in the city. There is no music in this game: the sounds of the place are in air.gd.
+func birds(on: bool) -> void:
+	if on and not _birds.playing:
+		_birds.stream = _stream("res://assets/audio/music/birds.ogg")
+		_birds.volume_db = -14.0
+		_birds.play()
+	elif not on:
+		_birds.stop()
 
 
 ## A short click for every button below a node.

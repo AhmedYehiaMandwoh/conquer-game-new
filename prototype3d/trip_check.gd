@@ -144,7 +144,7 @@ func _ready() -> void:
 		check("he stands in Bellfall", here().map.id != "twin_city" and here().me.position.y > -5.0, "%.1f s" % t)
 		await secs(0.8)
 		await secs(0.8)
-		check("the city's music is gone", not Sound._music.playing)
+		check("the city's birds are gone", not Sound._birds.playing)
 		check("and the match's own numbers", _changed() != "")
 		check("with the match's things only", Net.own.gear == {"weapon": "pole_1"} and int(Net.own.gold) == 0 and Net.session.amount("star_iron") == 0 and Net.session.amount("potion_hp") == 0)
 		if turn == 1:
@@ -174,7 +174,7 @@ func _ready() -> void:
 		if turn == 1:
 			await snap("home")
 		await secs(1.0)
-		check("and the music is back", Sound._music.playing)
+		check("and the birds are back", Sound._birds.playing)
 		check("no way home is offered in the city", not Net.match_on)
 	speed.append(await rate())
 	nodes.append(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))

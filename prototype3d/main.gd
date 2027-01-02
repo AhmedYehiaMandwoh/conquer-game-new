@@ -42,6 +42,7 @@ var path: Array[Vector2] = []  ## tiles to walk, from a click on the large map
 var dummies := {}         ## actor -> its node
 var _pressed_c := -9.0
 var _eye := 2.05
+var _raised := 0.0               ## how far the eye has gone up with him in a great blow
 var _act := ""            ## the blow he is in the middle of
 var _combo := 0
 var _blow_at := -9.0
@@ -89,7 +90,7 @@ func _ready() -> void:
 		yaw = -PI / 2.0
 		face = yaw
 	if "--trip" in OS.get_cmdline_user_args():
-		Sound.music("city", true)
+		Sound.birds(true)
 		if not get_tree().root.has_node("TripCheck"):
 			get_tree().root.add_child.call_deferred(load("res://trip_check.gd").new())
 	elif ["--climb", "--swim", "--forge"].any(func(k: String) -> bool: return k in OS.get_cmdline_user_args()):
@@ -100,7 +101,8 @@ func _ready() -> void:
 		add_child(t)
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		Sound.music("city", true)
+		Sound.birds(true)
+		Air.over(self, false)
 
 
 func _noise(nor: bool) -> ImageTexture:
@@ -510,7 +512,7 @@ func _people() -> void:
 		w[2].seek(fmod(id * 0.7, 2.0))
 		_box(Vector3(p.x, 1, p.y), Vector3(0.7, 2, 0.7), 1)
 		if p.title:
-			_name(p.name, Vector3(p.x, 2.55, p.y), Color("f4d98a"))
+			Says.tag(self, p, Vector3(p.x, 2.55, p.y))
 		var a := Actor.new()
 		a.info = {"id": id, "kind": "npc", "name": p.name, "model": p.model, "npc": p, "level": 1}
 		a.tile = Vector2(p.x, p.y)
@@ -625,8 +627,8 @@ func _screen() -> void:
 	ui.add_child(fps)
 	_prompt = _line(790)
 	_help = _line(868)
+	Says.over(self)
 	var help := _help
-	help.text = "%s mouse    %s run    %s jump    %s crouch, twice: lie down    %s dodge, roll    %s talk and trade    Left mouse strikes    Esc: keys and settings" % [Keys.long("mouse"), Keys.long("run"), Keys.long("jump"), Keys.long("crouch"), Keys.long("dodge"), Keys.long("talk")]
 	var tw := help.create_tween()
 	tw.tween_interval(16.0)
 	tw.tween_property(help, "modulate:a", 0.0, 1.5)
@@ -706,6 +708,9 @@ func _do(what: String) -> void:
 			elif a:
 				Net.send("talk", {"id": a.info.id})
 		"crouch": crouch()
+		"stow":
+			if hero:
+				hero.stow.toggle()
 		"dodge": dodge.press(Vector2(_held("right") - _held("left"), _held("forward") - _held("back")), _held("run") > 0.0)
 		_: hud.act(what)
 
@@ -864,6 +869,9 @@ func perform(name: String, s: Dictionary) -> void:
 	if hero == null:
 		return
 	hero.fight = 1.6
+	if Feats.knows(hero, name):
+		await Feats.run(self, name, s)
+		return
 	var mine := _blow + 1
 	match name:
 		"staff_jab":
@@ -1067,8 +1075,8 @@ func _physics_process(dt: float) -> void:
 	var real := Vector2(me.velocity.x, me.velocity.z).length()
 	if hero:
 		hero.wind(me.get_real_velocity())
-		hero.steps.on = me.is_on_floor() and stance != 2 and _act != "slam" and (dodge.on == "" or dodge.on.begins_with("slip"))
-		hero.steps.lies = me.is_on_floor() and _act != "slam" and dodge.on == ""
+		hero.steps.on = me.is_on_floor() and stance != 2 and _act not in Feats.HIGH and (dodge.on == "" or dodge.on.begins_with("slip"))
+		hero.steps.lies = me.is_on_floor() and _act not in Feats.HIGH and dodge.on == ""
 	air = 0.0 if me.is_on_floor() else air + dt
 	var mine := world.me()
 	mine.tile = Vector2(me.position.x, me.position.z)
@@ -1079,6 +1087,7 @@ func _physics_process(dt: float) -> void:
 	var rate := 1.0
 	if stance == 2:
 		clip = "crawl" if real > 0.2 else "prone"
+		rate = real / CRAWL if real > 0.2 else 1.0
 	elif stance == 1:
 		clip = "sneak" if real > 0.3 else "crouch"
 		rate = real / SNEAK if real > 0.3 else 1.0
@@ -1113,8 +1122,9 @@ func _process(dt: float) -> void:
 	var look := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var side := Vector3(-cos(yaw), 0, sin(yaw))
 	_eye = lerpf(_eye, EYES[stance], 1.0 - exp(-dt * 8.0))
-	var pivot := at + Vector3(0, _eye, 0) + side * minf(0.55, dist * 0.12)
-	var eye := pivot - look * dist
+	_raised = lerpf(_raised, Feats.rise(self), 1.0 - exp(-dt * 9.0))      # a great blow carries him up: the eye goes with him, and back
+	var pivot := at + Vector3(0, _eye + _raised * 0.62, 0) + side * minf(0.55, dist * 0.12)
+	var eye := pivot - look * (dist + _raised * 0.8)
 	var ray := PhysicsRayQueryParameters3D.create(pivot, eye, 2)
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit:

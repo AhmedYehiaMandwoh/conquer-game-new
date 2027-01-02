@@ -36,6 +36,7 @@
 | ستارة الدايرة ولون الشاشة براها | `shaders/war_ring.gdshader` و`war_outside.gdshader` | بتاعتنا |
 | السباحة: الحركة والدواير على المية وصوتها `stroke.wav` و`plunge.wav` | `prototype3d/swim.gd` و`shaders/war_ripple.gdshader` و`prototype3d/tools/swim_sounds.py` | بتاعتنا |
 | ضربات القرد الست ونار العصاية | `assets/hero3/blows.glb` و`shaders/fire.gdshader` و`prototype3d/blaze.gd` و`assets/fire/noise.png`، كلهم من `prototype3d/tools/blows/` | بتاعتنا. طريقة القتال اتدرست من فيديوهات، ومن غير ما ناخد حركة ولا مجسم ولا صورة |
+| المهارات والزحف وتكسير الأرض وصوت الجو | حركات `tools/blows/skills.py` و`crawl.py`، الشقوق والجمر وصوت الخبطة `tools/blows/quake.py`، التراب `shaders/dust.gdshader`، وكل `assets/air` من `tools/air_sounds.py` | بتاعتنا |
 | حبال التسلق | مفتولة بالكود في `prototype3d/climb.gd` | بتاعتنا |
 | صوت الباب والإزاز والسندان ودقة الجرس `door.wav` و`glass.wav` و`anvil.wav` و`toll.wav` | متولدين بالكود من `prototype3d/tools/war_sounds.py` | بتاعنا |
 | محرك اللعبة | Godot | MIT، لازم نص رخصته يتحط مع اللعبة |

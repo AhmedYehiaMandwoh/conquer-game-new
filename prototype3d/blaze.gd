@@ -133,6 +133,8 @@ func _process(dt: float) -> void:
 	for q in hero.skel.get_children():
 		if q is Swim and q.w > 0.3:
 			on = false                                # water puts it out
+	if hero.stow and hero.stow.w > 0.5:
+		on = false                                    # on his back it does not burn
 	for bone: String in _heat:
 		if not _heat[bone].body.visible:
 			on = false                                # it hangs on his back

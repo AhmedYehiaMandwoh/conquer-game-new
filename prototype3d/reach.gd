@@ -5,7 +5,7 @@ extends SkeletonModifier3D
 ## and a staff that meets something solid draws itself in to the fist for that moment, as this staff may, and comes out again behind it.
 
 const HOLD := 0.25             ## s the hips stay over his feet after a blow, until the next clip has blended in
-const LEAST := 0.1
+const LEAST := 0.04
 const LIMBS := {"head": 0.15, "spine_03": 0.22, "pole": 0.21, "pole_l": 0.21, "hand_r": 0.08, "hand_l": 0.08, "lowerarm_r": 0.07, "lowerarm_l": 0.07}   ## what stands out of his body when he strikes, and how thick it is
 
 var main: Node3D

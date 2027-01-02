@@ -33,6 +33,12 @@ func _ready() -> void:
 		await walls(out)
 	if "--strikes" in a:
 		await load("res://strike_check.gd").new().run(self, out)
+	if "--stow" in a:
+		await load("res://stow_check.gd").new().run(self, out)
+	if "--says" in a:
+		await load("res://says_check.gd").new().run(self, out)
+	if "--feats" in a:
+		await load("res://feats_check.gd").new().run(self, out)
 	if "--cape" in a:
 		await cape(out)
 	if "--bench" in a:
@@ -457,7 +463,7 @@ func play(out: String) -> void:
 	check("Ctrl brings the mouse", main.mouse_out())
 	var mp := int(Net.mp)
 	await click(center(hud.bar_slot(0)))
-	check("a click on a square uses the skill", main._act == "jab" and Net.mp < mp, main._act)
+	check("a click on a square uses the skill", main._act == "thrust" and Net.mp < mp, main._act)
 	await secs(0.9)
 	await click(center(hud.menu[2]))
 	check("a click on Inventory opens it", w.is_open("inventory"))
@@ -479,8 +485,8 @@ func play(out: String) -> void:
 	check("a key that was taken is exchanged", Keys.find(KEY_G) == "slot_3" and Keys.find(KEY_3) == "guild")
 	w.close_top()
 	await tap(KEY_F)
-	check("F now casts it", main._act == "raise", main._act)
-	await secs(1.0)
+	check("F now casts it", main._act == "plant", main._act)
+	await secs(1.4)
 	Keys.reset()
 	# stances
 	await tap(KEY_C)
