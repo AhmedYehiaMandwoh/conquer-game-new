@@ -369,7 +369,7 @@ func _lamp(at: Vector3, energy: float, reach: float) -> void:
 func _solid(t: String, at: Vector3) -> void:
 	var f: Array = foot[t].footprint
 	if t.begins_with("tree"):
-		_box(at + Vector3(0, 2, 0), Vector3(0.6, 4, 0.6), 1)
+		_box(at + Vector3(0, 2, 0), Vector3(0.6, 4, 0.6), 1).add_to_group("tree")
 	elif t.begins_with("hall") or t.begins_with("wall"):
 		_box(at + Vector3(0, 4, 0), Vector3(f[0], 12, f[1]), 1)       # nobody walks through
 		var h := 4.9 if t.begins_with("wall") else 5.2
@@ -393,7 +393,7 @@ func _solid(t: String, at: Vector3) -> void:
 		_box(at + Vector3(0, hh / 2, 0), Vector3(f[0] * 0.92, hh, f[1] * 0.85), 1)
 
 
-func _box(at: Vector3, size: Vector3, layer: int) -> void:
+func _box(at: Vector3, size: Vector3, layer: int) -> StaticBody3D:
 	var s := StaticBody3D.new()
 	s.collision_layer = layer
 	s.collision_mask = 0
@@ -403,6 +403,7 @@ func _box(at: Vector3, size: Vector3, layer: int) -> void:
 	s.add_child(c)
 	s.position = at
 	add_child(s)
+	return s
 
 
 func _bounds() -> void:
@@ -525,6 +526,8 @@ func _hero() -> void:
 	body = hero
 	anim = hero.anim
 	me.add_child(body)
+	hero.reach.main = self
+	hero.reach.struck = _struck
 	body.rotation.y = face
 	anim.playback_default_blend_time = 0.18
 	anim.play("idle")
@@ -773,6 +776,24 @@ func strike() -> void:
 	_hit(Net.reach, 100.0, 1.0)
 
 
+## The step he takes with a blow, as a speed. He does not step off an edge with it.
+func _carried(dt: float) -> Vector3:
+	var go := hero.reach.step() / dt
+	if go.length() > 0.2 and me.is_on_floor():
+		var at := me.position + go.normalized() * 0.45 + Vector3(0, 0.6, 0)
+		if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3(0, -1.9, 0), 1)).is_empty():
+			return Vector3.ZERO
+	return go
+
+
+## His weapon met a wall or a tree: chips or sparks, and the sound of it.
+func _struck(at: Vector3, off: Vector3, what: Object) -> void:
+	var tree: bool = what is CollisionObject3D and what.get_child_count() > 0 and what.get_child(0) is CollisionShape3D and (what.get_child(0).shape is CylinderShape3D or what.is_in_group("tree"))
+	Sound.any("wood" if tree else "clash", 0.0, -5.0)
+	shake(0.35)
+	_sparks(at + off * 0.05, off, 10, Color(0.42, 0.29, 0.17) if tree else Color(1.0, 0.72, 0.3))
+
+
 ## Out of a roll he comes up with the staff going all round.
 func rising() -> void:
 	if busy() or hero == null:
@@ -811,8 +832,13 @@ func _weight(at: Vector3, power: float) -> void:
 	get_tree().create_timer(float(dodge.say.hold_s) * minf(1.0 + 0.3 * power, 2.0)).timeout.connect(func() -> void:
 		if mine == _blow and _act != "":
 			anim.speed_scale = 1.0)
+	var back := (me.position - at).normalized()
+	_sparks(at + Vector3(0, 1.25, 0) + back * 0.35, back, 12 + int(6.0 * power), Color(1.0, 0.72, 0.3))
+
+
+func _sparks(at: Vector3, way: Vector3, n: int, tone: Color) -> void:
 	var p := CPUParticles3D.new()
-	p.amount = 12 + int(6.0 * power)
+	p.amount = n
 	p.one_shot = true
 	p.explosiveness = 1.0
 	p.lifetime = 0.35
@@ -820,16 +846,16 @@ func _weight(at: Vector3, power: float) -> void:
 	m.size = Vector3(0.012, 0.11, 0.012)
 	var k := StandardMaterial3D.new()
 	k.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	k.albedo_color = Color(1.0, 0.72, 0.3)
+	k.albedo_color = tone
 	m.material = k
 	p.mesh = m
 	p.particle_flag_align_y = true
-	p.direction = (me.position - at).normalized() + Vector3(0, 0.5, 0)
+	p.direction = way + Vector3(0, 0.5, 0)
 	p.spread = 60.0
 	p.initial_velocity_min = 2.5
 	p.initial_velocity_max = 6.5
 	p.scale_amount_min = 0.4
-	p.position = at + Vector3(0, 1.25, 0) + (me.position - at).normalized() * 0.35
+	p.position = at
 	add_child(p)
 	p.emitting = true
 	p.finished.connect(p.queue_free)
@@ -911,6 +937,10 @@ func _hit(far: float, wide: float, power: float) -> void:
 		var d := a.tile - at
 		if d.length() > far + 0.5 or (wide < 360.0 and rad_to_deg(absf(angle_difference(face, atan2(d.x, d.y)))) > wide / 2.0):
 			continue
+		var chest := me.position + Vector3(0, 1.3, 0)
+		var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest, a.node.global_position + Vector3(0, 1.1, 0), 1))
+		if wall and wall.position.distance_to(a.node.global_position + Vector3(0, 1.1, 0)) > 0.7:
+			continue                                   # no blow goes through a wall
 		var b := Net.blow(a, power)
 		world.target_id = int(a.info.id)
 		Sound.any("wood")
@@ -1015,6 +1045,8 @@ func _physics_process(dt: float) -> void:
 	var away := dodge.step(dt)
 	if dodge.on != "":
 		flat = away
+	elif hero and _act != "":
+		flat = _carried(dt)
 	v = Vector3(flat.x, v.y - GRAVITY * dt, flat.z)
 	if me.is_on_floor():
 		v.y = 0.0
@@ -1029,6 +1061,8 @@ func _physics_process(dt: float) -> void:
 			_sky = false                           # one press, one jump
 	me.velocity = v
 	me.move_and_slide()
+	if hero and _act != "" and hero.reach.push != Vector3.ZERO:
+		me.move_and_collide(hero.reach.push.limit_length(7.0 * dt))      # an arm or his head is in the wall: he stands back from it
 	if dir != Vector3.ZERO:
 		face = lerp_angle(face, atan2(dir.x, dir.z), 1.0 - exp(-dt * 13.0))
 	body.rotation.y = face

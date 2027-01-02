@@ -29,6 +29,8 @@ func _ready() -> void:
 		await hero(out)
 	if "--dodge" in a:
 		await dodge(out)
+	if "--walls" in a:
+		await walls(out)
 	if "--cape" in a:
 		await cape(out)
 	if "--bench" in a:
@@ -38,6 +40,8 @@ func _ready() -> void:
 
 
 func snap(file: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	for i in 4:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -161,6 +165,88 @@ func bench(out: String) -> void:
 	main.face = PI
 	await get_tree().create_timer(0.5).timeout
 	await snap("%s/real_face.png" % out)
+
+
+## Every blow close to a wall and to a tree: nothing of him or of his weapon goes in, and he does not slide back after a blow.
+func walls(out: String) -> void:
+	var c := Camera3D.new()
+	add_child(c)
+	c.fov = 50.0
+	var at := Vector3(37.0, 0.0, 30.0)
+	var s: Skeleton3D = main.hero.skel
+	var r: Reach = main.hero.reach
+	for thing: String in ["open", "wall", "tree"]:
+		var b := StaticBody3D.new()
+		if thing != "open":
+			var h := CollisionShape3D.new()
+			h.shape = BoxShape3D.new() if thing == "wall" else CylinderShape3D.new()
+			if thing == "wall":
+				h.shape.size = Vector3(6, 4, 0.6)
+			else:
+				h.shape.radius = 0.3
+				h.shape.height = 4.0
+			b.add_child(h)
+			var m := MeshInstance3D.new()
+			m.mesh = BoxMesh.new() if thing == "wall" else CylinderMesh.new()
+			if thing == "wall":
+				m.mesh.size = h.shape.size
+			else:
+				m.mesh.top_radius = 0.3
+				m.mesh.bottom_radius = 0.3
+				m.mesh.height = 4.0
+			b.add_child(m)
+			b.position = at + (Vector3(0, 2, 1.1) if thing == "wall" else Vector3(0.25, 2, 1.15))
+			add_child(b)
+		for clip: String in ["attack1", "attack2", "attack3", "jab", "sweep", "slam", "raise"]:
+			place(at.x, at.z, 0.0)
+			await secs(0.5)
+			main._play(clip, 0.5)
+			var deep := 0.0
+			var where := ""
+			var least := 1.0
+			var jump := 0.0
+			var last := Vector3.INF
+			var t := 0.0
+			var gone := 0.0
+			var shot := false
+			while t < 1.7:
+				await r.modification_processed
+				t += get_process_delta_time()
+				var g := s.get_global_transform_interpolated()
+				var p := g * s.get_bone_global_pose(s.find_bone("pelvis")).origin
+				if last != Vector3.INF:
+					jump = maxf(jump, last.z - p.z)          # backwards, in one frame
+				last = p
+				gone = maxf(gone, main.me.position.z - at.z)
+				if thing == "open":
+					continue
+				var spots := {}
+				for n: String in Reach.LIMBS.keys().filter(func(k: String) -> bool: return s.find_bone(k) >= 0):
+					spots[n] = g * s.get_bone_global_pose(s.find_bone(n)).origin
+				for n: String in r.ends:
+					var q := g * s.get_bone_global_pose(s.find_bone(n))
+					for i in 21:
+						spots["%s %d" % [n, i]] = q * Vector3(0, lerpf(r.ends[n][0], r.ends[n][1], i / 20.0), 0)
+					least = minf(least, r.size.get(n, 1.0))
+				for n: String in spots:
+					var l: Vector3 = spots[n] - b.position
+					var d := minf(0.3 - absf(l.z), 3.0 - absf(l.x)) if thing == "wall" else 0.3 - Vector2(l.x, l.z).length()
+					if absf(l.y) < 2.0 and d > deep:
+						deep = d
+						where = n
+				if not shot and least < 0.8 and t > 0.1:
+					shot = true
+					c.position = at + Vector3(-3.4, 1.9, -1.4)
+					c.look_at(at + Vector3(0, 1.1, 0.5))
+					c.make_current()
+					await snap("%s/walls_%s_%s.png" % [out, thing, clip])
+			if thing == "open":
+				check("%s: no sliding back" % clip, jump < 0.06, "%.3f m in a frame, steps %.2f m" % [jump, main.me.position.z - at.z])
+			else:
+				check("%s at a %s: nothing goes in" % [clip, thing], deep < 0.06, "%.3f m %s, staff down to %.2f, steps %.2f" % [deep, where, least, gone])
+		b.queue_free()
+		await secs(0.2)
+	main.cam.make_current()
 
 
 ## The picture of every hero for the screen: face_NAME.png, the background left clear.

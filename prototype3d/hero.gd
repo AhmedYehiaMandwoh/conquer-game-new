@@ -41,6 +41,7 @@ static var who := "monkey"     ## the one the player chose
 var kind := ""                  ## and the one this is
 var _back: Array[Node3D] = []   ## his sabres as they hang on his back while his hands are busy
 var anim: AnimationPlayer
+var reach: Reach               ## keeps him and his weapon out of walls
 var skel: Skeleton3D
 var springs: SpringBoneSimulator3D
 var mats := {}
@@ -169,6 +170,8 @@ static func _remember() -> void:
 
 
 func _ready() -> void:
+	reach = Reach.new()
+	skel.add_child(reach)
 	steps = Feet.new()
 	steps.root = self
 	skel.add_child(steps)
@@ -225,6 +228,7 @@ func _sheath() -> void:
 		for v in box:
 			low = minf(low, v.y)
 			high = maxf(high, v.y)
+		reach.ends["pole" if side == "r" else "pole_l"] = [low, high]
 		var k := 1.0 if side == "r" else -1.0
 		# the tip hangs down along his back, the middle lies between the shoulders
 		var turn := Basis(Vector3.BACK, 0.6 * k) * Basis(Vector3.BACK, PI)
