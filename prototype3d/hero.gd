@@ -26,7 +26,7 @@ const JOINTS := {"cape": 7, "plume": 7, "tail": 8}
 
 ## Who may be played: where he is kept, and which cloth of his swings. All stand on the same bones and have the same moves.
 const WHO := {"monkey": {"name": "Monkey King", "file": "res://assets/hero3/hero.glb", "swings": ["cape", "plume", "tail"]},
-	"trojan": {"name": "Trojan", "file": "res://assets/trojan/trojan.glb", "swings": ["cape"]}}
+	"trojan": {"name": "Trojan", "file": "res://assets/trojan/hero.glb", "swings": ["cape"]}}
 ## What may show on him: its name, the gear it comes with, and the level that gear must have. He may hide any of it.
 const WEAR := {"helmet": ["Helmet", "helmet", 1], "plume": ["Feathers", "helmet", 3], "armor": ["Armour", "armor", 1], "cape": ["Cape", "armor", 3], "boots": ["Boots", "boots", 1]}
 const FIRST := ["helmet_iron", "armor_padded", "boots_hide"]       ## level 1; names that end in _2 are level 3, all others 2
@@ -217,16 +217,20 @@ func _sheath() -> void:
 		var q := MeshInstance3D.new()
 		q.mesh = was.mesh
 		q.set_surface_override_material(0, was.get_surface_override_material(0))
-		var box := was.mesh.get_aabb()
-		var long := box.size.max_axis_index()
+		# on its bone Y runs along the blade to the tip
+		var fist := skel.get_bone_global_rest(skel.find_bone("pole" if side == "r" else "pole_l")).orthonormalized()
+		var box := fist.affine_inverse() * was.mesh.get_faces()
+		var low := INF
+		var high := -INF
+		for v in box:
+			low = minf(low, v.y)
+			high = maxf(high, v.y)
 		var k := 1.0 if side == "r" else -1.0
-		# its length stands up along his back, its middle between the shoulders
-		var up := Vector3.ZERO
-		up[long] = 1.0
-		var turn := Basis(Vector3.BACK, 0.6 * k) * Basis(Quaternion(up, Vector3.DOWN))
+		# the tip hangs down along his back, the middle lies between the shoulders
+		var turn := Basis(Vector3.BACK, 0.6 * k) * Basis(Vector3.BACK, PI)
 		var chest := skel.get_bone_global_rest(skel.find_bone("spine_03"))
 		var at := chest.origin + Vector3(0.0, -0.02, -0.25 - 0.03 * k)
-		q.transform = chest.affine_inverse() * Transform3D(turn, at - turn * box.get_center())
+		q.transform = chest.affine_inverse() * Transform3D(turn, at - turn * Vector3(0.0, (low + high) / 2.0, 0.0)) * fist.affine_inverse()
 		q.visible = false
 		hold.add_child(q)
 		_back.append(q)
@@ -283,9 +287,11 @@ func _process(dt: float) -> void:
 
 ## The staff at k times its length; the fist keeps its place on it.
 func grow(k: float) -> void:
-	var b := skel.find_bone("pole")
-	var was := skel.get_bone_pose_scale(b).y
-	create_tween().tween_method(func(v: float) -> void: skel.set_bone_pose_scale(b, Vector3(lerpf(1.0, v, 0.3), v, lerpf(1.0, v, 0.3))), was, k, 0.35)
+	for n: String in ["pole", "pole_l"]:
+		var b := skel.find_bone(n)
+		if b >= 0:
+			var was := skel.get_bone_pose_scale(b).y
+			create_tween().tween_method(func(v: float) -> void: skel.set_bone_pose_scale(b, Vector3(lerpf(1.0, v, 0.3), v, lerpf(1.0, v, 0.3))), was, k, 0.35)
 
 
 ## The wind of his own running, and a light breath of air when he stands.
