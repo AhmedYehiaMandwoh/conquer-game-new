@@ -24,7 +24,9 @@ static var astray := false      ## the old mistake, wind in the world's directio
 const CHAINS := {"cape": 6, "plume": 2, "tail": 1}
 const JOINTS := {"cape": 7, "plume": 7, "tail": 8}
 
-const FROM := "res://assets/hero3"
+## Who may be played: where he is kept, and which cloth of his swings. All stand on the same bones and have the same moves.
+const WHO := {"monkey": {"name": "Monkey King", "file": "res://assets/hero3/hero.glb", "swings": ["cape", "plume", "tail"]},
+	"trojan": {"name": "Trojan", "file": "res://assets/trojan/trojan.glb", "swings": ["cape"]}}
 ## What may show on him: its name, the gear it comes with, and the level that gear must have. He may hide any of it.
 const WEAR := {"helmet": ["Helmet", "helmet", 1], "plume": ["Feathers", "helmet", 3], "armor": ["Armour", "armor", 1], "cape": ["Cape", "armor", 3], "boots": ["Boots", "boots", 1]}
 const FIRST := ["helmet_iron", "armor_padded", "boots_hide"]       ## level 1; names that end in _2 are level 3, all others 2
@@ -35,6 +37,9 @@ const WARDROBE := "user://look.cfg"
 
 const ONCE := ["attack1", "attack2", "attack3", "jab", "sweep", "slam", "raise", "roll", "rollback", "dive", "slipl", "slipr"]
 
+static var who := "monkey"     ## the one the player chose
+var kind := ""                  ## and the one this is
+var _back: Array[Node3D] = []   ## his sabres as they hang on his back while his hands are busy
 var anim: AnimationPlayer
 var skel: Skeleton3D
 var springs: SpringBoneSimulator3D
@@ -51,10 +56,18 @@ var _pull := Vector3.ZERO
 var speed := 0.0
 
 
+## Those whose model is in this copy of the game.
+static func there() -> Array:
+	return WHO.keys().filter(func(k: String) -> bool: return ResourceLoader.exists(WHO[k].file))
+
+
 func _init() -> void:
 	_remember()
+	if who not in there():
+		who = "monkey"
 	add_to_group("hero")
-	var n: Node3D = load(FROM + "/hero.glb").instantiate()
+	kind = who
+	var n: Node3D = load(WHO[kind].file).instantiate()
 	add_child(n)
 	skel = n.find_children("*", "Skeleton3D", true, false)[0]
 	anim = n.find_children("*", "AnimationPlayer", true, false)[0]
@@ -75,7 +88,7 @@ func _stuff(kind: String, slot := "") -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/hero.gdshader")
 	for t: String in ["albedo", "normal", "rmg"]:
-		m.set_shader_parameter(t, load("%s/%s_%s.png" % [FROM, kind, t]))
+		m.set_shader_parameter(t, load("%s/%s_%s.png" % [String(WHO[self.kind].file).get_base_dir(), kind, t]))
 	m.set_shader_parameter("rim", LOOK.rim)
 	m.set_shader_parameter("lift", 0.0 if kind == "staff" else LOOK.lift)
 	m.set_shader_parameter("bump", LOOK.bump)
@@ -96,6 +109,8 @@ static func shows(piece: String) -> bool:
 ## His armour over his plain cloth, piece by piece. Each part of him is there exactly once.
 func show_wear() -> void:
 	_gear = Net.own.get("gear", {}).duplicate()
+	if kind != "monkey":
+		return                                     # his armour and his body are one piece
 	var on := {}
 	for k: String in WEAR:
 		on[k] = shows(k)
@@ -109,6 +124,11 @@ func show_wear() -> void:
 		mats["hero" + slot].set_shader_parameter("gilt", 1.0 if level(slot) == 3 else 0.0)
 
 
+## His picture in the corner of the screen: as he looks now.
+static func picture() -> String:
+	return "monkey_helmet" if who == "monkey" and shows("helmet") else who
+
+
 ## Puts a piece on or takes it off, on him and on his picture in the Character window.
 static func dress(piece: String, on: bool) -> void:
 	if on:
@@ -118,7 +138,18 @@ static func dress(piece: String, on: bool) -> void:
 	(Engine.get_main_loop() as SceneTree).call_group("hero", "show_wear")
 	if OS.get_cmdline_user_args().is_empty():      # the checks leave the player's own look alone
 		var cfg := ConfigFile.new()
+		cfg.load(WARDROBE)
 		cfg.set_value("look", "off", off.keys())
+		cfg.save(WARDROBE)
+
+
+## Chooses who is played. He changes at once in the city; in a match he stays who he is.
+static func choose(k: String) -> void:
+	who = k
+	if OS.get_cmdline_user_args().is_empty():
+		var cfg := ConfigFile.new()
+		cfg.load(WARDROBE)
+		cfg.set_value("look", "who", k)
 		cfg.save(WARDROBE)
 
 
@@ -126,8 +157,12 @@ static func _remember() -> void:
 	if _read:
 		return
 	_read = true
+	for a in OS.get_cmdline_user_args():           # a check may ask for one of them
+		if a.begins_with("--who="):
+			who = a.trim_prefix("--who=")
 	var cfg := ConfigFile.new()
 	if OS.get_cmdline_user_args().is_empty() and cfg.load(WARDROBE) == OK:
+		who = cfg.get_value("look", "who", who)
 		for k: String in cfg.get_value("look", "off", []):
 			if WEAR.has(k):
 				off[k] = true
@@ -140,31 +175,61 @@ func _ready() -> void:
 	springs = SpringBoneSimulator3D.new()
 	skel.add_child(springs)
 	var i := 0
-	for kind: String in CHAINS:
-		for c in CHAINS[kind]:
-			var stem: String = kind + (str(c) if kind == "cape" else (["l", "r"][c] if kind == "plume" else ""))
+	for cloth: String in WHO[kind].swings:
+		for c in CHAINS[cloth]:
+			var stem: String = cloth + (str(c) if cloth == "cape" else (["l", "r"][c] if cloth == "plume" else ""))
 			springs.setting_count = i + 1
 			springs.set_root_bone_name(i, stem + "_0")
-			springs.set_end_bone_name(i, "%s_%d" % [stem, JOINTS[kind] - 1])
+			springs.set_end_bone_name(i, "%s_%d" % [stem, JOINTS[cloth] - 1])
 			springs.set_extend_end_bone(i, true)
 			springs.set_end_bone_length(i, 0.05)
-			for k: String in SWING[kind]:
-				springs.call("set_" + k, i, SWING[kind][k])
+			for k: String in SWING[cloth]:
+				springs.call("set_" + k, i, SWING[cloth][k])
 			springs.set_gravity_direction(i, Vector3.DOWN)
 			springs.set_center_from(i, SpringBoneSimulator3D.CENTER_FROM_NODE)  # he carries his cloth along; the wind is ours
 			springs.set_center_node(i, springs.get_path_to(skel))
-			springs.set_enable_all_child_collisions(i, kind != "plume")
+			springs.set_enable_all_child_collisions(i, cloth != "plume")
 			i += 1
 	# what the cloth may not pass through
 	for b: Array in [["pelvis", 0.21, 0.42, Vector3(0, 0.02, 0)], ["spine_02", 0.18, 0.38, Vector3.ZERO], ["spine_03", 0.18, 0.36, Vector3.ZERO],
 			["thigh_l", 0.17, 0.46, Vector3(0, 0.2, 0)], ["thigh_r", 0.17, 0.46, Vector3(0, 0.2, 0)], ["calf_l", 0.11, 0.40, Vector3(0, 0.18, 0)], ["calf_r", 0.11, 0.40, Vector3(0, 0.18, 0)], ["pole", 0.11, 2.45, Vector3(0, 0.195, 0)]]:
+		if b[0] == "pole" and kind != "monkey":
+			continue
 		var s := SpringBoneCollisionCapsule3D.new()
 		springs.add_child(s)
 		s.set_bone_name(b[0])
 		s.radius = b[1]
 		s.height = b[2]
 		s.set_position_offset(b[3])
+	_sheath()
 	_feet()
+
+
+## The two sabres once more, crossed on his back. They are seen only while his hands hold a rope or push water.
+func _sheath() -> void:
+	for side: String in ["r", "l"]:
+		if not parts.has("t_sabre_" + side):
+			return
+		var was: MeshInstance3D = parts["t_sabre_" + side]
+		var hold := BoneAttachment3D.new()
+		hold.bone_name = "spine_03"
+		skel.add_child(hold)
+		var q := MeshInstance3D.new()
+		q.mesh = was.mesh
+		q.set_surface_override_material(0, was.get_surface_override_material(0))
+		var box := was.mesh.get_aabb()
+		var long := box.size.max_axis_index()
+		var k := 1.0 if side == "r" else -1.0
+		# its length stands up along his back, its middle between the shoulders
+		var up := Vector3.ZERO
+		up[long] = 1.0
+		var turn := Basis(Vector3.BACK, 0.6 * k) * Basis(Quaternion(up, Vector3.DOWN))
+		var chest := skel.get_bone_global_rest(skel.find_bone("spine_03"))
+		var at := chest.origin + Vector3(0.0, -0.02, -0.25 - 0.03 * k)
+		q.transform = chest.affine_inverse() * Transform3D(turn, at - turn * box.get_center())
+		q.visible = false
+		hold.add_child(q)
+		_back.append(q)
 
 
 ## A soft dark patch glued under each boot: it thins out as the boot leaves the ground.
@@ -194,6 +259,14 @@ func _process(dt: float) -> void:
 	if Net.own.get("gear", {}) != _gear:
 		show_wear()
 	fight = move_toward(fight, 0.0, dt * 0.35)
+	if not _back.is_empty():
+		var busy := 0.0
+		for q in skel.get_children():
+			if q is Grip or q is Swim:
+				busy = maxf(busy, q.w)
+		for i in 2:
+			_back[i].visible = busy > 0.5
+			parts["t_sabre_" + ["r", "l"][i]].visible = busy <= 0.5
 	if mats.has("staff"):
 		mats.staff.set_shader_parameter("glow", lerpf(LOOK.glow_idle, LOOK.glow_fight, smoothstep(0.0, 1.0, fight)))
 	for i in feet.size():

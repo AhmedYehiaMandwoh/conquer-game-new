@@ -519,6 +519,28 @@ func _people() -> void:
 		world.actors[id] = a
 
 
+func _hero() -> void:
+	hero = Hero.new()
+	hero.scale = Vector3.ONE * 1.12
+	body = hero
+	anim = hero.anim
+	me.add_child(body)
+	body.rotation.y = face
+	anim.playback_default_blend_time = 0.18
+	anim.play("idle")
+
+
+## Another hero in his place, where he stands. Not in a match, and not in the middle of a move.
+func change_hero(who: String) -> bool:
+	if hero == null or Net.match_on or busy() or who not in Hero.there():
+		return false
+	if who != hero.kind:
+		Hero.choose(who)
+		hero.queue_free()
+		_hero()
+	return true
+
+
 func _name(text: String, at: Vector3, color: Color) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
@@ -553,18 +575,15 @@ func _player() -> void:
 	me.position = Vector3(22.9, 0, 29.6)
 	add_child(me)
 	if NEW_HERO:
-		hero = Hero.new()
-		hero.scale = Vector3.ONE * 1.12
-		body = hero
-		anim = hero.anim
+		_hero()
 	else:
 		var w := _who("monkey_king_m")
 		body = w[0]
 		anim = w[2]
-	me.add_child(body)
-	body.rotation.y = face
-	anim.playback_default_blend_time = 0.18
-	anim.play("idle")
+		me.add_child(body)
+		body.rotation.y = face
+		anim.playback_default_blend_time = 0.18
+		anim.play("idle")
 	cam = Camera3D.new()
 	cam.far = 500.0
 	cam.near = 0.08

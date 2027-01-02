@@ -148,6 +148,22 @@ func _character() -> void:
 			slot.show_item(worn)
 		sides[i / 3].add_theme_constant_override("separation", 14)
 		sides[i / 3].add_child(slot)
+	if not Net.match_on:
+		w.body.add_child(UiSkin.label("Hero", 11.5, UiSkin.GOLD))
+		var men := HFlowContainer.new()
+		men.name = "Heroes"
+		w.body.add_child(men)
+		for who: String in Hero.there():
+			var b := UiSkin.button(Hero.WHO[who].name, func() -> void: pass)
+			b.name = who
+			b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+			b.custom_minimum_size = Vector2(0, 32)
+			b.add_theme_font_size_override("font_size", 13)
+			b.modulate.a = 1.0 if Hero.who == who else 0.4
+			b.pressed.connect(func() -> void:
+				if hud.world.scene.change_hero(who):
+					Net.bag_changed())
+			men.add_child(b)
 	w.body.add_child(UiSkin.label("Clothes", 11.5, UiSkin.GOLD))
 	var rack := HFlowContainer.new()                 # a click takes a piece off, another puts it back
 	rack.name = "Rack"
@@ -159,7 +175,7 @@ func _character() -> void:
 		b.custom_minimum_size = Vector2(0, 32)
 		b.add_theme_font_size_override("font_size", 13)
 		b.modulate.a = 1.0 if Hero.shows(k) else 0.4
-		b.disabled = Hero.level(Hero.WEAR[k][1]) < int(Hero.WEAR[k][2])      # he has to have it first
+		b.disabled = Hero.who != "monkey" or Hero.level(Hero.WEAR[k][1]) < int(Hero.WEAR[k][2])      # he has to have it first
 		b.pressed.connect(func() -> void:
 			Hero.dress(k, Hero.off.has(k))
 			b.modulate.a = 1.0 if Hero.shows(k) else 0.4)

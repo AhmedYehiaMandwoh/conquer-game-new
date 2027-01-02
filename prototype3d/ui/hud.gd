@@ -118,21 +118,34 @@ func _plate(style: StyleBox) -> Panel:
 
 
 # ---------------------------------------------------------------- top left
+var _face: TextureRect
+
+
+func show_wear() -> void:
+	_face.texture = load("res://assets/ui/face_%s.png" % Hero.picture())
+
+
+## A long name keeps its first five letters here.
+static func brief(n: String) -> String:
+	return n.strip_edges().left(5).strip_edges()
+
+
 func _build_portrait() -> void:
 	var name_plate := _plate(UiSkin.nine("plate", 16))
 	_pin(name_plate, PRESET_TOP_LEFT, 84, 14, 270, 58)
 	var plate := _plate(UiSkin.nine("plate", 16))
 	_pin(plate, PRESET_TOP_LEFT, 84, 50, 322, 86)
-	_put(name_plate, _title, 50, 5)
-	_title.resized.connect(func() -> void: name_plate.size.x = maxf(270.0, _title.size.x + 66.0))
+	_put(name_plate, _title, 60, 5)
+	_title.resized.connect(func() -> void: name_plate.size.x = maxf(270.0, _title.size.x + 76.0))
 	_hp = UiSkin.bar("red")
 	_put(plate, _hp, 48, 8, 268, 26)
 	_mp = UiSkin.bar("blue")
 	_put(plate, _mp, 48, 37, 268, 26)
 	_thin = UiSkin.bar("gold")
 	_put(plate, _thin, 48, 66, 268, 11)
-	var face := Sprites.portrait(world.me().model(), 110)
-	_pin(face, PRESET_TOP_LEFT, 21, 18, 110, 110)
+	_face = Sprites.portrait(Hero.picture(), 110)
+	add_to_group("hero")                                   # it changes with him
+	_pin(_face, PRESET_TOP_LEFT, 21, 18, 110, 110)
 	_pin(UiSkin.picture(UiSkin.tex("ring"), Vector2(150, 150)), PRESET_TOP_LEFT, 1, -2, 150, 150)
 	for b: Array in [[_level, 12, "Level"], [_points, 98, "Free attribute points"]]:
 		var badge := UiSkin.picture(UiSkin.tex("badge"), Vector2(38, 38))
@@ -472,7 +485,8 @@ func _on_changed(what: String) -> void:
 	match what:
 		"stats":
 			var s := session.stats
-			_title.text = "%s   Lv.%d %s" % [world.me().info.name, int(s.level), session.kind.capitalize()]
+			_title.text = "%s   Lv.%d" % [brief(world.me().info.name), int(s.level)]
+			show_wear()
 			UiSkin.fill(_mp, float(s.mp), float(s.max_mp), "MP %d / %d" % [int(s.mp), int(s.max_mp)])
 			UiSkin.fill(_thin, float(s.xp), float(s.next_xp) if float(s.next_xp) > 0.0 else float(s.xp))
 			_level.text = str(int(s.level))

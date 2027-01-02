@@ -23,6 +23,8 @@ func _ready() -> void:
 		await walk()
 	if "--play" in a:
 		await play(out)
+	if "--faces" in a:
+		await faces(out)
 	if "--hero" in a:
 		await hero(out)
 	if "--dodge" in a:
@@ -159,6 +161,47 @@ func bench(out: String) -> void:
 	main.face = PI
 	await get_tree().create_timer(0.5).timeout
 	await snap("%s/real_face.png" % out)
+
+
+## The picture of every hero for the screen: face_NAME.png, the background left clear.
+func faces(out: String) -> void:
+	for v: Array in [["monkey", "monkey", {}], ["monkey_helmet", "monkey", {"helmet": "helmet_monkey_2", "armor": "armor_monkey_2"}], ["trojan", "trojan", {}]]:
+		Hero.who = v[1]
+		Net.own.gear = v[2]
+		var p := SubViewport.new()
+		p.size = Vector2i(512, 512)
+		p.own_world_3d = true
+		p.transparent_bg = true
+		p.msaa_3d = Viewport.MSAA_8X
+		p.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(p)
+		var h := Hero.new()
+		p.add_child(h)
+		h.anim.play("idle")
+		h.rotation.y = -0.30
+		await secs(0.8)
+		var at := (h.skel.global_transform * h.skel.get_bone_global_pose(h.skel.find_bone("head"))).origin + Vector3(0, 0.075, 0)
+		var c := Camera3D.new()
+		c.fov = 16.0
+		p.add_child(c)
+		c.position = at + Vector3(0.0, 0.03, 1.75)
+		c.look_at(at)
+		var e := Environment.new()
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color(0.80, 0.80, 0.9)
+		e.ambient_light_energy = 0.8
+		e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		c.environment = e
+		for q: Array in [[Vector3(-30, 35, 0), 1.9, Color(1, 0.95, 0.86)], [Vector3(-15, -140, 0), 1.3, Color(1.0, 0.72, 0.4)]]:
+			var l := DirectionalLight3D.new()
+			l.rotation_degrees = q[0]
+			l.light_energy = q[1]
+			l.light_color = q[2]
+			p.add_child(l)
+		await secs(0.4)
+		await RenderingServer.frame_post_draw
+		p.get_texture().get_image().save_png("%s/face_%s.png" % [out, v[0]])
+		p.queue_free()
 
 
 ## Him alone, from four sides, running, turning, and with the staff alight.
@@ -451,6 +494,28 @@ func play(out: String) -> void:
 	Net.own.gear = wears
 	Net.bag_changed()
 	check("each piece comes off and goes on alone, the tail stays", wrong == "", wrong)
+	# another hero, and back
+	await secs(0.3)
+	for who: String in Hero.there().filter(func(k: String) -> bool: return k != "monkey") + ["monkey"]:
+		await click(center(w.find_child(who, true, false)))
+		await secs(0.5)
+		var old: int = main.me.find_children("*", "Skeleton3D", true, false).size()
+		check("a click makes him the %s, and there is one of him" % who, main.hero.kind == who and old == 1 and main.anim.current_animation == "idle", "%s, %d" % [main.hero.kind, old])
+		check("his own picture is in the corner", hud._face.texture.resource_path.get_file() == "face_%s.png" % Hero.picture() and hud._face.texture.resource_path.contains(who), hud._face.texture.resource_path)
+		if who == "trojan":
+			await snap("%s/ui_trojan.png" % out)
+	check("name and level, nothing more", hud._title.text == "yayaa   Lv.%d" % int(Net.own.level) and Hud.brief("Ahmed Mandwoh") == "Ahmed", hud._title.text)
+	var bare: Dictionary = Net.own.gear.duplicate()
+	Net.own.gear.helmet = "helmet_monkey_2"
+	Net.bag_changed()
+	await secs(0.3)
+	check("with a helmet his picture wears it", hud._face.texture.resource_path.ends_with("face_monkey_helmet.png"))
+	await snap("%s/ui_face_helmet.png" % out)
+	Net.own.gear = bare
+	Net.bag_changed()
+	await secs(0.3)
+	check("and without it, not", hud._face.texture.resource_path.ends_with("face_monkey.png"))
+	await snap("%s/ui_face.png" % out)
 	w.close_top()
 	# a blow
 	place(28.5, 24.3, PI)
