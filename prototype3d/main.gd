@@ -93,7 +93,7 @@ func _ready() -> void:
 		Sound.birds(true)
 		if not get_tree().root.has_node("TripCheck"):
 			get_tree().root.add_child.call_deferred(load("res://trip_check.gd").new())
-	elif ["--climb", "--swim", "--forge"].any(func(k: String) -> bool: return k in OS.get_cmdline_user_args()):
+	elif ["--climb", "--swim", "--forge", "--court", "--warbench"].any(func(k: String) -> bool: return k in OS.get_cmdline_user_args()):
 		get_tree().change_scene_to_file.call_deferred("res://war.tscn")
 	elif OS.get_cmdline_user_args().size() > 0:
 		var t: Node = load("res://check.gd").new()

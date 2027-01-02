@@ -21,7 +21,7 @@ const GIVES := {"weapon": [{"attack": 4}, {"attack": 16, "crit": 0.03}, {"attack
 const GOURDS := ["gourd_tiger", "gourd_stone", "gourd_wind", "gourd_hawk", "gourd_fury"]
 const WORN := ["weapon", "helmet", "armor", "boots"]
 ## what each level of armour is made of, in place of steel and gold
-const MADE := {1: {"steel": "old", "gold": "leather", "plume": "sack"}, 2: {}, 3: {"steel": "gold", "gold": "red"}}
+const MADE := {1: {"steel": "old", "gold": "leather", "plume": "sack", "red": "sack", "cloth_r": "sack"}, 2: {"gold": "steel", "red": "blued", "cloth_r": "blued", "dark": "blued"}, 3: {"steel": "gold", "gold": "red"}}
 
 var war: Node3D
 var lying := {}              ## id -> {id, item, n, look, node, at}
@@ -53,6 +53,7 @@ func build() -> void:
 			_parts[k].append([q.mesh, q.mesh.surface_get_material(0).resource_name.trim_prefix("x_")])
 		root.free()
 	war.spec["old"] = {"type": "plain", "color": "8a7460", "rough": 0.5, "metal": 0.3}   # the first level: boiled leather and old iron
+	war.spec["blued"] = {"type": "plain", "color": "1f3f86", "rough": 0.45}                  # the second: clean steel and blue
 	war.spec["leather"] = {"type": "plain", "color": "7d4b2a", "rough": 0.6}
 	_screen()
 	_wardrobe()
@@ -152,7 +153,7 @@ func _shape(item: String, n: int, look: String) -> Node3D:
 		for p: Array in _parts[k]:
 			var m := MeshInstance3D.new()
 			m.mesh = p[0]
-			var made: String = MADE[level].get(p[1], p[1]) if level and k in ["helmet", "plate", "boots"] else p[1]
+			var made: String = MADE[level].get(p[1], p[1]) if level and k not in ["quiver", "plume"] else p[1]
 			m.material_override = _mat(item if made == "potion" else made)
 			m.transform = at
 			m.visibility_range_end = 48.0

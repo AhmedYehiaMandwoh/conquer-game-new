@@ -32,6 +32,8 @@ func _ready() -> void:
 		await drop_pictures(out)
 	if "--forge" in a:
 		await forge_pictures(out)
+	if "--court" in a:
+		await court_pictures(out)
 	if "--falls" in a:
 		await cliff_pictures(out)
 	if "--fall" in a:
@@ -46,7 +48,7 @@ func _ready() -> void:
 		await coffers(out)
 	if "--rooms" in a:
 		await pictures(out)
-	if "--bench" in a:
+	if "--bench" in a or "--warbench" in a:
 		await bench()
 	print("TOUR done, %d failed" % bad)
 	get_tree().quit(1 if bad else 0)
@@ -149,17 +151,17 @@ func walk(only: PackedStringArray) -> void:
 		var pit: float = main.me.position.y
 		var out_: bool = await go([Vector2(215.2, 125.6), Vector2(215.4, 122.3), Vector2(222.5, 122)], 15.0)
 		check("out of the casting pit by its steps", out_ and main.me.position.y > 6.5, "floor %.1f, ends %s at %.1f" % [pit, here(), main.me.position.y])
-		for w: Vector2 in [Vector2(4, 30), Vector2(246, 180), Vector2(60, 246), Vector2(140, 4)]:
+		for w: Vector2 in [Vector2(4, 30), Vector2(366, 180), Vector2(60, 246), Vector2(140, 4), Vector2(330, 4), Vector2(300, 246)]:
 			await put(w)
-			var d := (w - Vector2(125, 125)).normalized()
+			var d := Vector2(signf(w.x - main.wide / 2.0), 0) if w.x < 5.0 or w.x > main.wide - 5.0 else Vector2(0, signf(w.y - main.breadth / 2.0))
 			await go([w + d * 20.0], 6.0)
-			check("the edge of the map holds", here().x > -0.1 and here().y > -0.1 and here().x < 250.1 and here().y < 250.1, str(here()))
+			check("the edge of the map holds", here().x > -0.1 and here().y > -0.1 and here().x < main.wide + 0.1 and here().y < main.breadth + 0.1, str(here()))
 	if only.is_empty() or "land" in only:
 		var r := RandomNumberGenerator.new()                 # let down anywhere, can he always go somewhere?
 		r.seed = 4
 		var held := []
 		for i in 60:
-			var p := Vector2(r.randf_range(4, 246), r.randf_range(4, 246))
+			var p := Vector2(r.randf_range(4, main.wide - 4), r.randf_range(4, 246))
 			await put(p)
 			var free := false
 			for k in 4:
@@ -237,6 +239,8 @@ func walk(only: PackedStringArray) -> void:
 		await stroke()
 	if only.is_empty() or "cliff" in only:
 		await cliff()
+	if only.is_empty() or "court" in only:
+		await court()
 	if only.is_empty() or "fall" in only:
 		await fall()
 	if only.is_empty() or "ring" in only:
@@ -381,9 +385,9 @@ func cells(out: String) -> void:
 	await get_tree().physics_frame
 	var skip: Array[RID] = [main.ground.get_rid()]
 	q.exclude = skip
-	for z in 250:
+	for z in main.breadth:
 		var row := ""
-		for x in 250:
+		for x in main.wide:
 			var at := Vector3(x + 0.5, 0, z + 0.5)
 			var land: float = main.high_at(at.x, at.z)
 			var y := land
@@ -396,7 +400,7 @@ func cells(out: String) -> void:
 					if space.intersect_shape(q, 1).is_empty():
 						y = hit.position.y
 						break
-			var level: float = w.wet[z * 251 + x]
+			var level: float = w.wet[z * (main.wide + 1) + x]
 			if level > land:                             # over water one walks on what spans it: a bridge, a boardwalk
 				var r := PhysicsRayQueryParameters3D.create(Vector3(at.x, level + 4.0, at.z), Vector3(at.x, level + 0.05, at.z), 1, skip)
 				var hit := space.intersect_ray(r)
@@ -407,7 +411,7 @@ func cells(out: String) -> void:
 			q.transform.origin = Vector3(at.x, y + 1.05, at.z)
 			row += "0" if space.intersect_shape(q, 1).is_empty() else "1"
 			top.append(roundi(y * 100.0))
-			var l: float = w.wet[z * 251 + x]
+			var l: float = w.wet[z * (main.wide + 1) + x]
 			wet.append(roundi(l * 100.0) if l > land else null)
 		solid.append(row)
 	var houses_ := []
@@ -445,7 +449,7 @@ func cells(out: String) -> void:
 			if far < best[1]:
 				best = [n[0], far]
 		return best
-	var tier := {"The Fallen Bell": 3, "Founders' Yard": 2, "Clay Cuts": 2, "Headspring": 2, "Hollowring Town": 2, "The Ropewalk": 1, "Dyers' Lines": 1, "The Reeds": 1, "Stillwood": 1}
+	var tier := {"The Fallen Bell": 3, "Founders' Yard": 2, "Clay Cuts": 2, "Headspring": 2, "Hollowring Town": 2, "The Ropewalk": 1, "Dyers' Lines": 1, "The Reeds": 1, "Stillwood": 1, "The Chiming Court": 3, "Tuners' Row": 2, "The Goldwood": 1}
 	var add := func(p: Vector3) -> void:
 		q.transform.origin = p + Vector3(0, 1.1, 0)
 		if space.intersect_shape(q, 1).is_empty():
@@ -467,18 +471,20 @@ func cells(out: String) -> void:
 			var x: float = n[1] + cos(b) * far
 			var z: float = n[2] + sin(b) * far
 			if main.wet_at(x, z) < main.high_at(x, z) and not main.houses.inside(x, z):
-				add.call(Vector3(x, main.high_at(x, z) + 0.02, z))
-	var all := {"version": 1, "id": "bellfall", "name": "Bellfall", "width": 250, "height": 250, "top_cm": top, "water_cm": wet, "solid": solid, "houses": houses_, "doors": doors, "windows": windows, "ropes": ropes, "upgrades": up, "loot": loot, "regions": w.names.map(func(n: Array) -> Dictionary: return {"name": n[0], "x": n[1], "y": n[2], "strength": tier[n[0]]})}
+				add.call(Vector3(x, main.floor_at(x, z) + 0.02, z))
+	for p: Vector3 in main.court.nooks():                # on its steps and up on its gallery
+		add.call(p)
+	var all := {"version": 1, "id": "bellfall", "name": "Bellfall", "width": main.wide, "height": main.breadth, "top_cm": top, "water_cm": wet, "solid": solid, "houses": houses_, "doors": doors, "windows": windows, "ropes": ropes, "upgrades": up, "loot": loot, "regions": w.names.map(func(n: Array) -> Dictionary: return {"name": n[0], "x": n[1], "y": n[2], "strength": tier[n[0]]})}
 	var f := FileAccess.open("res://assets/war/server.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(all))
 	f.close()
 	var full := 0
 	for row: String in solid:
 		full += row.count("1")
-	check("the server's file", solid.size() == 250 and top.size() == 62500, "%d solid cells, %d doors, %d windows, %d ropes, %d upgrade places, %d loot points" % [full, doors.size(), windows.size(), ropes.size(), up.size(), loot.size()])
+	check("the server's file", solid.size() == main.breadth and top.size() == main.wide * main.breadth, "%d solid cells, %d doors, %d windows, %d ropes, %d upgrade places, %d loot points" % [full, doors.size(), windows.size(), ropes.size(), up.size(), loot.size()])
 	var bridges_ := 0
 	for b: Array in w.bridges:
-		bridges_ += int(solid[int(b[1])][int(b[0])] == "0" and top[int(b[1]) * 250 + int(b[0])] / 100.0 > main.wet_at(b[0], b[1]) + 0.5)
+		bridges_ += int(solid[int(b[1])][int(b[0])] == "0" and top[int(b[1]) * main.wide + int(b[0])] / 100.0 > main.wet_at(b[0], b[1]) + 0.5)
 	check("its bridges are dry and open", bridges_ == 5, "%d of 5" % bridges_)
 	check("the bell's floor is open and its wall is not", solid[122][108] == "0", "")
 
@@ -503,7 +509,7 @@ func snap(file: String) -> void:
 func places() -> Array:
 	var s := func(a: float, r: float) -> Vector2: return main.spot(a, r)
 	return [["bell", s.call(18, 40), Vector2(108, 122), 0.12, 6.0], ["inside", s.call(18, 3.5), s.call(150, 5), 0.25, 3.4], ["river", s.call(229, 89.5), s.call(250, 80), -0.16, 6.5],
-		["height", Vector2(207, 52), Vector2(116, 116), -0.16, 6.0], ["reeds", s.call(214, 50), s.call(232, 46), -0.1, 5.0], ["falls", s.call(58, 104), s.call(50, 118), 0.02, 6.0], ["street", s.call(118, 70), s.call(100, 69), -0.08, 6.0], ["wood", Vector2(36, 48), Vector2(20, 24), 0.0, 5.0], ["clay", Vector2(176, 181), Vector2(202, 205), -0.2, 6.5]]
+		["height", Vector2(207, 52), Vector2(116, 116), -0.16, 6.0], ["reeds", s.call(214, 50), s.call(232, 46), -0.1, 5.0], ["falls", s.call(58, 104), s.call(50, 118), 0.02, 6.0], ["street", s.call(118, 70), s.call(100, 69), -0.08, 6.0], ["wood", Vector2(36, 48), Vector2(20, 24), 0.0, 5.0], ["clay", Vector2(176, 181), Vector2(202, 205), -0.2, 6.5], ["court", Vector2(278, 126), Vector2(312, 126), -0.1, 6.0], ["row", Vector2(276, 206), Vector2(330, 206), -0.06, 6.0], ["goldwood", Vector2(302, 66), Vector2(306, 40), 0.0, 5.0]]
 
 
 func shots(out: String, a: PackedStringArray) -> void:
@@ -521,7 +527,7 @@ func shots(out: String, a: PackedStringArray) -> void:
 	main.env.fog_density = 0.0003
 	main.sun.directional_shadow_max_distance = 600.0
 	main.cam.fov = 40.0
-	main.cam.look_at_from_position(Vector3(125, 235, 395), Vector3(125, 0, 133))
+	main.cam.look_at_from_position(Vector3(185, 290, 455), Vector3(185, 0, 133))
 	await get_tree().create_timer(0.5).timeout
 	await snap("%s/war_over.png" % out)
 	main.set_process(true)
@@ -987,7 +993,7 @@ func forge() -> void:
 	var f: WarForge = main.forge
 	while not main.loot.done:
 		await get_tree().physics_frame
-	check("three anvils", f.places.size() == 3, "")
+	check("four anvils", f.places.size() == 4, "")
 	for i in 3:
 		await at_anvil(i, 5.0)
 		var s := here()
@@ -1111,7 +1117,7 @@ func ring() -> void:
 		g.begin()
 		for k in 5:
 			var s: Array = WarRing.STAGES[k]
-			if g.at.distance_to(g.to) > g.r - g.small + 0.01 or g.at.x - g.r < 0.0 or g.at.y - g.r < 0.0 or g.at.x + g.r > 250.0 or g.at.y + g.r > 250.0:
+			if g.at.distance_to(g.to) > g.r - g.small + 0.01 or g.at.x - g.r < 0.0 or g.at.y - g.r < 0.0 or g.at.x + g.r > main.wide or g.at.y + g.r > main.breadth:
 				wrong.append([i, k, g.at, g.r, g.to, g.small])
 			quick = maxf(quick, (g.r - g.small + g.at.distance_to(g.to)) / s[1])
 			g.at = g.to
@@ -1124,7 +1130,7 @@ func ring() -> void:
 	check("each ends on dry, open ground", wet == 0, "%d in deep water or a house" % wet)
 	g.begin()
 	var full := float(Net.session.stats.max_hp)
-	var far := g.at + (Vector2(125, 125) - g.at).normalized() * (g.r + 12.0)
+	var far := g.at + (Vector2(main.wide, main.breadth) / 2.0 - g.at).normalized() * (g.r + 12.0)
 	await put(far)
 	await secs(3.0)
 	check("in the first wait it does no harm", g.outside() > 5.0 and Net.hp == full, "%.1f m outside" % g.outside())
@@ -1153,7 +1159,7 @@ func ring() -> void:
 	check("it grows smaller", g.r < r and g.r > g.small, "%.1f to %.1f" % [r, g.r])
 	g.left = 0.05
 	await secs(0.3)
-	check("the next stage waits", g.stage == 1 and not g.closing and absf(g.r - 47.5) < 0.01, "%.1f m wide at %s" % [g.r * 2.0, g.at])
+	check("the next stage waits", g.stage == 1 and not g.closing and absf(g.r - WarRing.STAGES[0][2]) < 0.01, "%.1f m wide at %s" % [g.r * 2.0, g.at])
 	var lost := []
 	for i in 20:
 		var p: Vector3 = main.drops.place()
@@ -1582,3 +1588,90 @@ func cliff_pictures(out: String) -> void:
 				n += 1
 			had.append(n * 1000 / 1500)
 		print("BENCH cliff %s: without, with, without, with: %s FPS" % [q[0], had])
+
+
+## The new land in the east: the ways to the court, into its bowl and up on its gallery, and what rings there.
+func court() -> void:
+	var c: WarCourt = main.court
+	var p := func(deg: float, r: float) -> Vector2:
+		var q := WarCourt.at(deg, r)
+		return Vector2(q.x, q.z)
+	await put(Vector2(238, 124))
+	check("from the Founders' Yard to the court", await go([Vector2(258, 124), Vector2(270, 126), p.call(180, 34)], 20.0), "ends %s at %.1f" % [here(), main.me.position.y])
+	for deg: float in WarCourt.WAYS:
+		await put(p.call(deg, 33.0))
+		var down: bool = await go([p.call(deg, 11.0), p.call(deg + 20.0, 6.0)], 12.0, false)
+		var low: float = main.me.position.y
+		check("down the steps and up again at %d" % deg, down and low < 10.5 and await go([p.call(deg, 11.0), p.call(deg, 33.0)], 12.0, false), "bottom %.2f, top %.2f" % [low, main.me.position.y])
+	await put(p.call(45, 11.0))
+	check("up the seats themselves, leaping", await go([p.call(45, 33.0)], 25.0), "ends at %.1f" % main.me.position.y)
+	for deg: float in WarCourt.STAIRS:
+		await put(p.call(deg, 47.0))
+		check("up to the gallery at %d" % deg, await go([p.call(deg, 44.6), p.call(deg, 30.2)], 12.0, false) and main.me.position.y > WarCourt.HIGH - 0.1, "height %.2f" % main.me.position.y)
+		check("and along it", await go([p.call(deg + 12.0, 30.1), p.call(deg + 22.0, 30.1)], 8.0, false) and main.me.position.y > WarCourt.HIGH - 0.1, "height %.2f" % main.me.position.y)
+	await put(p.call(4, 33.6))
+	check("under the gallery he walks freely", await go([p.call(13, 33.6), p.call(22, 30.1), p.call(32, 28.0), p.call(40, 28.0)], 12.0, false), "ends %s" % here())
+	var heard := 0
+	var moved := 0
+	for q: Dictionary in c.chimes:
+		var out_: Vector3 = (q.at - Vector3(WarCourt.MID.x, q.at.y, WarCourt.MID.y)).normalized()
+		main.set_down(q.at.x + out_.x * 1.5, q.at.z + out_.z * 1.5, atan2(-out_.x, -out_.z))
+		for i in 20:
+			await get_tree().physics_frame
+		main.face = atan2(-out_.x, -out_.z)
+		var was := c.rung
+		main.strike()
+		await get_tree().create_timer(0.7).timeout
+		heard += int(c.rung == was + 1)
+		moved += int(absf(q.swing) > 0.02)
+		await get_tree().create_timer(1.2).timeout
+	check("every stone rings and swings when he strikes it", heard == c.chimes.size() and moved == heard and heard >= 9, "%d rang, %d swung, of %d" % [heard, moved, c.chimes.size()])
+	main.set_down(WarCourt.MID.x + 2.3, WarCourt.MID.y, -PI / 2.0)
+	for i in 20:
+		await get_tree().physics_frame
+	main.face = -PI / 2.0
+	var was := c.rung
+	main.strike()
+	await get_tree().create_timer(0.8).timeout
+	check("the great fork hums", c.rung == was + 1, "")
+	await get_tree().create_timer(1.0).timeout
+	await put(Vector2(312, 168))
+	check("from the court to Tuners' Row", await go([Vector2(310, 188), Vector2(310, 206), Vector2(340, 206)], 25.0), "ends %s" % here())
+	await put(Vector2(312, 84))
+	check("from the court to the Goldwood", await go([Vector2(307, 66), Vector2(304, 46)], 20.0), "ends %s" % here())
+	var bad_ := []                                        # no tree, stone or cart in the houses, on the stone or in each other's way
+	for t: Array in main.war.trees + main.war.rocks:
+		if t[1] > 250.0 and (main.houses.inside(t[1], t[3]) or Vector2(t[1], t[3]).distance_to(WarCourt.MID) < 45.0):
+			bad_.append(t)
+	check("nothing grows through stone or walls", bad_.is_empty(), str(bad_.slice(0, 3)))
+
+
+func court_pictures(out: String) -> void:
+	main.ui.visible = false
+	main.me.visible = true
+	var look := func(name_: String, from: Vector3, to: Vector3, fov := 60.0) -> void:
+		var ahead := from.lerp(to, 0.35) if from.distance_to(to) < 40.0 else from
+		main.set_down(ahead.x, ahead.z, 0.6)
+		main._lawn(true)
+		main.set_process(false)
+		main.cam.fov = fov
+		main.cam.look_at_from_position(from, to)
+		await get_tree().create_timer(0.5).timeout
+		await snap("%s/court_%s.png" % [out, name_])
+		main.set_process(true)
+	var m := Vector3(WarCourt.MID.x, 12, WarCourt.MID.y)
+	await look.call("air", m + Vector3(-52, 42, 50), m + Vector3(0, 2, 0))
+	await look.call("rim", WarCourt.at(200, 34, 18.2), m + Vector3(0, 3, 0), 70.0)
+	await look.call("pit", WarCourt.at(300, 10.5, 12.0), WarCourt.at(120, 20, 19.0), 75.0)
+	await look.call("under", WarCourt.at(262, 30.2, 18.0), WarCourt.at(300, 29.5, 18.6), 70.0)
+	await look.call("gallery", WarCourt.at(68, 30.1, 24.7), WarCourt.at(20, 27, 19.0), 75.0)
+	await look.call("stairs", WarCourt.at(80, 48, 18.2), WarCourt.at(62, 32, 20.0), 70.0)
+	await look.call("rope", WarCourt.at(150, 40, 18.2), WarCourt.at(142.5, 31, 20.0), 65.0)
+	await look.call("way", Vector3(262, 18.0, 123), m + Vector3(0, 6, 0), 65.0)
+	await look.call("row", Vector3(300, 17.8, 205), Vector3(338, 16.5, 207), 65.0)
+	await look.call("row_air", Vector3(270, 42, 240), Vector3(315, 15, 205), 60.0)
+	await look.call("wood", Vector3(300, 17.6, 62), Vector3(308, 18.0, 30), 70.0)
+	await look.call("wood_air", Vector3(262, 52, 88), Vector3(310, 15, 44), 60.0)
+	await look.call("seam", Vector3(236, 30, 150), Vector3(300, 14, 110), 70.0)
+	await look.call("whole", Vector3(185, 240, 400), Vector3(185, 0, 130), 50.0)
+	main.ui.visible = true

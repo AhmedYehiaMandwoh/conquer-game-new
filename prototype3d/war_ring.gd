@@ -5,8 +5,8 @@ extends Node3D
 ## war.gd owns one of these. Until the server decides a match, this clock and these places stand in for it: circle() is what it
 ## will call at each stage, and hurt() at each blow.
 
-const FIRST := 70.0                ## the first circle's radius; the land is 250 m wide
-const STAGES := [[90.0, 45.0, 47.5, 0.01], [60.0, 40.0, 30.0, 0.02], [50.0, 35.0, 17.5, 0.04], [40.0, 30.0, 9.0, 0.07], [30.0, 30.0, 0.0, 0.12]]
+const FIRST := 85.0                ## the first circle's radius; the land is 370 m by 250
+const STAGES := [[90.0, 50.0, 57.5, 0.01], [60.0, 44.0, 36.0, 0.02], [50.0, 36.0, 20.0, 0.04], [40.0, 30.0, 9.5, 0.07], [30.0, 30.0, 0.0, 0.12]]
 									## seconds it waits, seconds it closes, radius after, part of his full life a second
 const WARN := 15.0                 ## the bell tolls so long before it closes
 const TOLLS := 3
@@ -68,10 +68,12 @@ class Mark extends Control:
 		draw_set_transform_matrix(Transform2D((view.to_view(ring.at + Vector2(1, 0)) - o) * far, (view.to_view(ring.at + Vector2(0, 1)) - o) * far, o))
 		draw_mesh(ring._shade, null, Transform2D.IDENTITY, Color(0.42, 0.10, 0.02, 0.42))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
-		var mid := view.to_view(Vector2(125, 125))
+		var w := float(ring.war.wide)
+		var d := float(ring.war.breadth)
+		var mid := view.to_view(Vector2(w, d) / 2.0)
 		for i in 4:                                    # nothing is coloured beyond the land
-			var a := view.to_view([Vector2(0, 0), Vector2(250, 0), Vector2(250, 250), Vector2(0, 250)][i])
-			var b := view.to_view([Vector2(250, 0), Vector2(250, 250), Vector2(0, 250), Vector2(0, 0)][i])
+			var a := view.to_view([Vector2(0, 0), Vector2(w, 0), Vector2(w, d), Vector2(0, d)][i])
+			var b := view.to_view([Vector2(w, 0), Vector2(w, d), Vector2(0, d), Vector2(0, 0)][i])
 			draw_colored_polygon(PackedVector2Array([a, b, mid + (b - mid) * 4.0, mid + (a - mid) * 4.0]), Color("141a12"))
 		if ring.r > 0.3:
 			_round(ring.at, ring.r, WarRing.GOLD, 2.5)
@@ -177,7 +179,7 @@ func _clock_card() -> void:
 func begin() -> void:
 	r = FIRST
 	for i in 200:                                     # anywhere, but wholly on the land
-		at = Vector2(_r.randf_range(r + 6.0, 244.0 - r), _r.randf_range(r + 6.0, 244.0 - r))
+		at = Vector2(_r.randf_range(r + 6.0, war.wide - 6.0 - r), _r.randf_range(r + 6.0, war.breadth - 6.0 - r))
 		if dry(at, r) > 0.7:
 			break
 	on = true
@@ -220,7 +222,7 @@ func next(c: Vector2, far: float, little: float) -> Vector2:
 	var most := -1.0
 	for i in 60:
 		var p := c + Vector2.from_angle(_r.randf() * TAU) * (far - little) * sqrt(_r.randf())
-		if p.x < 12.0 or p.y < 12.0 or p.x > 238.0 or p.y > 238.0:
+		if p.x < 12.0 or p.y < 12.0 or p.x > war.wide - 12.0 or p.y > war.breadth - 12.0:
 			continue
 		var d := dry(p, maxf(little, 3.0))
 		if little < 1.0 and war.houses.inside(p.x, p.y):

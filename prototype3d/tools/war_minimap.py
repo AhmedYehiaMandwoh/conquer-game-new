@@ -4,15 +4,16 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 w = json.load(open("assets/war/war.json"))
 n, s = len(w["lines"]), w["lines"].index(0)
-G = {k: np.array(w[k], float).reshape(n, n)[s - 1:s + 252, s - 1:s + 252] for k in ("land", "earth", "clay", "char", "dry")}
-wet = np.pad(np.array(w["wet"]).reshape(251, 251), 1, mode="edge")
+W, D = w["width"], w["height"]
+G = {k: np.array(w[k], float).reshape(n, len(w["lines_x"]))[s - 1:s + D + 2, s - 1:s + W + 2] for k in ("land", "earth", "clay", "char", "dry")}
+wet = np.pad(np.array(w["wet"]).reshape(D + 1, W + 1), 1, mode="edge")
 S = 3                                                       # drawn at 6000 wide, then made small
-H, W_ = 1000, 2000
+H, W_ = (W + D) * 2, (W + D) * 4
 py, px = np.mgrid[0:H, 0:W_]
 sx, sy = px * 16.0 - 16000, py * 16.0
 x, y = sx / 128 + sy / 64, sy / 64 - sx / 128
-ok = (x >= 0) & (y >= 0) & (x <= 250) & (y <= 250)
-gx, gy = np.clip(x + 1, 0, 251.9), np.clip(y + 1, 0, 251.9)
+ok = (x >= 0) & (y >= 0) & (x <= W) & (y <= D)
+gx, gy = np.clip(x + 1, 0, W + 1.9), np.clip(y + 1, 0, D + 1.9)
 i, j = gx.astype(int), gy.astype(int)
 u, v = gx - i, gy - j
 
@@ -35,7 +36,7 @@ img = mix(img, c("a9603a"), st(at(G["clay"]) + grain * .3, .38, .62))
 img = mix(img, c("4a4034"), st(at(G["char"]), .5, .9) * .6)
 img = img * (light * (1 + grain * .12) * (.92 + land / 90))[..., None]
 lv = np.where(wet > -50, wet, -99)
-water = wet[np.clip(np.round(gy).astype(int), 0, 252), np.clip(np.round(gx).astype(int), 0, 252)]
+water = wet[np.clip(np.round(gy).astype(int), 0, D + 2), np.clip(np.round(gx).astype(int), 0, W + 2)]
 deep = water - land
 img = mix(img, mix(c("5fa09a"), c("1f5c66"), st(deep, 0, 2.2)), (st(deep, 0, .15)))
 img = np.dstack([np.clip(img, 0, 255), ok * 255.0]).astype("uint8")
@@ -66,7 +67,7 @@ for i, q in enumerate(w["homes"]):
     k = w["kinds"][q[0]]["size"]
     box(x_, z_, q[4], k[0] / 2 + .9, k[1] / 2 + .9, (58, 122, 110) if jade else (150, 118, 62) if hay else (62, 84, 120), (78, 148, 132) if jade else (178, 142, 78) if hay else (82, 106, 146))
 box(46, 110, math.pi / 2, 27, 4.4, (62, 84, 120), (82, 106, 146))
-col = {"tree_green": "4c6b2a", "tree_green2": "57772f", "tree_blossom": "d79bb0", "tree_blossom2": "dca6b8"}
+col = {"tree_green": "4c6b2a", "tree_green2": "57772f", "tree_blossom": "d79bb0", "tree_blossom2": "dca6b8", "tree_gold": "d8a02c", "tree_gold2": "cf7a2a"}
 for q in sorted(w["trees"], key=lambda q: q[1] + q[3]):
     if q[0] in col:
         a, b = P(q[1], q[3])
@@ -74,6 +75,27 @@ for q in sorted(w["trees"], key=lambda q: q[1] + q[3]):
         d.ellipse((a - r, b - r * .7 + 3, a + r, b + r * .7 + 3), fill=(38, 50, 24, 255))
         d.ellipse((a - r, b - r * 1.0, a + r, b + r * .6), fill=k + (255,))
         d.ellipse((a - r * .6, b - r * .9, a + r * .3, b), fill=tuple(min(255, int(e * 1.18)) for e in k) + (255,))
+def band(r0, r1, y0, y1, k):
+    """A ring of the Chiming Court, lit from the north-west."""
+    for i in range(72):
+        t0, t1 = math.tau * i / 72, math.tau * (i + 1) / 72
+        e = 1 + .22 * math.cos((t0 + t1) / 2 - 3.9) * (1 if y1 else -1)
+        d.polygon([P(312 + math.cos(t) * r, 126 + math.sin(t) * r) for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1))], fill=tuple(min(255, int(q * e)) for q in k) + (255,))
+
+
+band(0, 35, 0, 1, (150, 143, 130))
+for i in range(5):
+    band(12 + 3 * i, 15 + 3 * i, 0, 0, tuple(int(q * (.66 + .07 * i)) for q in (176, 168, 150)))
+band(0, 12, 0, 0, (128, 120, 106))
+for i in range(24):
+    if i not in (3, 10, 11, 20):
+        q = [P(312 + math.cos(t) * r, 126 - math.sin(t) * r) for r, t in ((28.2, math.tau * i / 24), (32, math.tau * i / 24), (32, math.tau * (i + 1) / 24), (28.2, math.tau * (i + 1) / 24))]
+        d.polygon(q, fill=(206, 198, 180, 255), outline=(92, 40, 30, 255))
+a, b = P(312, 126)
+d.ellipse((a - 30, b - 17, a + 30, b + 17), fill=(60, 44, 24, 255))
+d.line((a - 14, b, a - 14, b - 52), fill=(168, 116, 48, 255), width=10)
+d.line((a + 14, b, a + 14, b - 52), fill=(140, 94, 38, 255), width=10)
+d.line((a - 18, b, a + 18, b), fill=(168, 116, 48, 255), width=10)
 a, b = P(108, 122)
 for r, k in ((84, "3c2c18"), (78, "8a6a34"), (60, "5d7f68"), (40, "9c7a3c"), (14, "3c2c18")):
     d.ellipse((a - r, b - r * .55, a + r, b + r * .55), fill=tuple(int(e) for e in c(k)) + (255,))

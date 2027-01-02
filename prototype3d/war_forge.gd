@@ -1,6 +1,6 @@
 class_name WarForge
 extends Node3D
-## The three places in Bellfall where a weapon is made stronger: an anvil, a fire and a yellow flag. Star Iron goes in, the weapon
+## The four places in Bellfall where a weapon is made stronger: an anvil, a fire and a yellow flag. Star Iron goes in, the weapon
 ## comes out a step better. Steps and numbers are the server's own (forge in content.json); in a match no gold is asked.
 ## war.gd owns one of these. Until the server decides a match, temper() stands in for it.
 

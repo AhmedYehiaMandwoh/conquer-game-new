@@ -101,7 +101,7 @@ func region(at: Vector3) -> String:
 
 ## Open, level, dry ground, with nothing over it that the lantern could catch on.
 func open_ground(x: float, z: float) -> bool:
-	if x < 20.0 or z < 20.0 or x > 230.0 or z > 230.0 or war.houses.inside(x, z):
+	if x < 20.0 or z < 20.0 or x > war.wide - 20.0 or z > war.breadth - 20.0 or war.houses.inside(x, z):
 		return false
 	var space := get_world_3d().direct_space_state
 	var high: float = war.high_at(x, z)

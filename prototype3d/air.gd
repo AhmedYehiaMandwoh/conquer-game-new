@@ -54,7 +54,7 @@ func _process(dt: float) -> void:
 	_water(at)
 	var want := {"wind": 0.5 if storm else 0.3, "water": 0.8 * clampf(1.0 - _near / 12.0, 0.0, 1.0)}
 	if storm:
-		var rim := minf(minf(at.x, 250.0 - at.x), minf(at.z, 250.0 - at.z))      # the sea is beyond the edges of the land
+		var rim := minf(minf(at.x, main.wide - at.x), minf(at.z, main.breadth - at.z))      # the sea is beyond the edges of the land
 		want["sea"] = lerpf(0.12, 0.85, clampf(1.0 - rim / 70.0, 0.0, 1.0))
 		want["storm"] = 0.35 + 0.25 * clampf(at.y / 15.0, 0.0, 1.0)
 		_next -= dt

@@ -23,6 +23,8 @@ func _ready() -> void:
 		await walk()
 	if "--play" in a:
 		await play(out)
+	if "--levels" in a:
+		await levels(out)
 	if "--faces" in a:
 		await faces(out)
 	if "--hero" in a:
@@ -255,6 +257,67 @@ func walls(out: String) -> void:
 		b.queue_free()
 		await secs(0.2)
 	main.cam.make_current()
+
+
+## Both heroes in each level of what they wear, beside each other: levels_NAME.png. And that the levels are told apart.
+func levels(out: String) -> void:
+	var was: Dictionary = Net.own.gear
+	Net.home = {"gear": was}                            # as in a match
+	var names := {"weapon": ["pole_1", "pole_2", "pole_3"], "helmet": ["helmet_iron", "helmet_monkey_1", "helmet_monkey_2"], "armor": ["armor_padded", "armor_monkey_1", "armor_monkey_2"], "boots": ["boots_hide", "boots_monkey_1", "boots_monkey_2"]}
+	for who: String in Hero.there():
+		Hero.who = who
+		var p := SubViewport.new()
+		p.size = Vector2i(1600, 900)
+		p.own_world_3d = true
+		p.msaa_3d = Viewport.MSAA_4X
+		p.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(p)
+		var seen := []
+		var heroes := []
+		for k in 4:
+			Net.own.gear = {"weapon": "pole_1"} if k == 0 else {"weapon": names.weapon[k - 1], "helmet": names.helmet[k - 1], "armor": names.armor[k - 1], "boots": names.boots[k - 1]}
+			var h := Hero.new()
+			p.add_child(h)
+			h.position.x = (k - 1.5) * 1.75
+			h.rotation.y = -0.35
+			h.set_process(false)                         # each keeps what he was dressed in
+			h.anim.play("idle")
+			heroes.append(h)
+			var m: ShaderMaterial = h.mats.get("heroarmor", h.mats.get("trojanarmor"))
+			seen.append([m.get_shader_parameter("metal_tint"), m.get_shader_parameter("dye"), m.get_shader_parameter("dyed"), m.get_shader_parameter("living")])
+			for slot: String in names:
+				if k > 0 and Hero.level(slot) != k:
+					check("the level of %s" % names[slot][k - 1], false, "said %d" % Hero.level(slot))
+		check("%s: three levels, three looks" % who, seen[1] != seen[2] and seen[2] != seen[3] and seen[1] != seen[3])
+		var c := Camera3D.new()
+		c.fov = 30.0
+		p.add_child(c)
+		c.look_at_from_position(Vector3(0, 1.4, 5.9), Vector3(0, 1.25, 0))
+		var e := Environment.new()
+		e.background_mode = Environment.BG_COLOR
+		e.background_color = Color("59626e")
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		e.ambient_light_color = Color(0.8, 0.82, 0.9)
+		e.ambient_light_energy = 0.7
+		e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		c.environment = e
+		for q: Array in [[Vector3(-35, 30, 0), 1.8, Color(1, 0.95, 0.86)], [Vector3(-15, -140, 0), 1.2, Color(1.0, 0.8, 0.6)]]:
+			var l := DirectionalLight3D.new()
+			l.rotation_degrees = q[0]
+			l.light_energy = q[1]
+			l.light_color = q[2]
+			p.add_child(l)
+		await secs(1.2)
+		for side in 2:
+			await RenderingServer.frame_post_draw
+			p.get_texture().get_image().save_png("%s/levels_%s_%d.png" % [out, who, side])
+			for h: Hero in heroes:
+				h.rotation.y = PI - 0.35
+			await secs(0.6)
+		p.queue_free()
+	Hero.who = "monkey"
+	Net.home = {}
+	Net.own.gear = was
 
 
 ## The picture of every hero for the screen: face_NAME.png, the background left clear.

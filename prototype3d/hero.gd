@@ -31,9 +31,15 @@ const WHO := {"monkey": {"name": "Monkey King", "file": "res://assets/hero3/hero
 ## What may show on him: its name, the gear it comes with, and the level that gear must have. He may hide any of it.
 const WEAR := {"helmet": ["Helmet", "helmet", 1], "plume": ["Feathers", "helmet", 3], "armor": ["Armour", "armor", 1], "cape": ["Cape", "armor", 3], "boots": ["Boots", "boots", 1]}
 const FIRST := ["helmet_iron", "armor_padded", "boots_hide"]       ## level 1; names that end in _2 are level 3, all others 2
-const PART_OF := {"a_head": "helmet", "a_plume": "helmet", "a_body": "armor", "a_cowl": "armor", "a_cape": "armor", "a_boot": "boots"}
+const PART_OF := {"a_head": "helmet", "a_plume": "helmet", "a_body": "armor", "a_cowl": "armor", "a_cape": "armor", "a_boot": "boots",
+	"staff": "weapon", "t_sabre_r": "weapon", "t_sabre_l": "weapon", "t_body": "armor", "t_cape": "armor"}
 ## the metal of each level: old iron, steel, and the gold it was made with
-const METAL := [Color(0.62, 0.50, 0.42), Color(0.62, 0.50, 0.42), Color(0.86, 0.93, 1.02), Color(1, 1, 1)]
+## How each level looks: 1 old brown iron and undyed cloth, 2 clean steel and blue cloth, 3 red and gold as it was made, and alive.
+const METAL := [Color(0.62, 0.50, 0.42), Color(0.58, 0.45, 0.36), Color(0.86, 0.95, 1.08), Color(1, 1, 1)]
+const DYE := [Color(0.50, 0.40, 0.29), Color(0.50, 0.40, 0.29), Color(0.13, 0.24, 0.50), Color(1, 1, 1)]
+const WORN := [1.0, 1.0, 0.0, 0.0]
+const LIVING := [Color(0, 0, 0), Color(0, 0, 0), Color(0.03, 0.07, 0.14), Color(0.75, 0.42, 0.10)]
+const BRIGHT := [Color(0, 0, 0), Color(0.5, 0.42, 0.34), Color(0.35, 0.65, 1.3), Color(1.6, 0.95, 0.3)]      ## the flash when it goes on
 const WARDROBE := "user://look.cfg"
 
 const ONCE := ["attack1", "attack2", "attack3", "jab", "sweep", "slam", "raise", "roll", "rollback", "dive", "slipl", "slipr"]
@@ -54,6 +60,7 @@ var feet: Array[Decal] = []
 var fight := 0.0
 var steps: Feet
 var _gear := {"?": 0}           ## the gear he was last dressed by
+var _rank_was := {}             ## slot -> its level when he was last dressed
 var _last := Vector3.ZERO
 var bow := 0.0                  ## how low he bends, 0..1
 var _waist := {}                ## what keeps the cape off his hips and belly, and how thick it is when he stands
@@ -105,6 +112,8 @@ func _stuff(kind: String, slot := "") -> ShaderMaterial:
 ## 0 when he has none, then 1 weak, 2 middling, 3 strong.
 static func level(slot: String) -> int:
 	var item: String = Net.own.get("gear", {}).get(slot, "")
+	if slot == "weapon":                       # theirs are counted from 1: pole_1, pole_2, pole_3
+		return 0 if item == "" else clampi(int(item.get_slice("_", item.get_slice_count("_") - 1)), 1, 3)
 	return 0 if item == "" else 1 if item in FIRST else 3 if item.ends_with("_2") else 2
 
 
@@ -115,8 +124,10 @@ static func shows(piece: String) -> bool:
 ## His armour over his plain cloth, piece by piece. Each part of him is there exactly once.
 func show_wear() -> void:
 	_gear = Net.own.get("gear", {}).duplicate()
+	for slot: String in ["helmet", "armor", "boots", "weapon"]:
+		_rank(slot)
 	if kind != "monkey":
-		return                                     # his armour and his body are one piece
+		return                                     # his armour and his body are one piece: it changes only its metal and its cloth
 	var on := {}
 	for k: String in WEAR:
 		on[k] = shows(k)
@@ -125,9 +136,31 @@ func show_wear() -> void:
 		"a_boot": on.boots, "b_boot": not on.boots, "b_knee": on.armor and not on.boots, "a_cape": cape, "a_tail": cape, "b_tail": not cape}
 	for k: String in see:
 		parts[k].visible = see[k]
-	for slot: String in ["helmet", "armor", "boots"]:
-		mats["hero" + slot].set_shader_parameter("metal_tint", METAL[level(slot)])
-		mats["hero" + slot].set_shader_parameter("gilt", 1.0 if level(slot) == 3 else 0.0)
+
+
+## Dresses one of the four in its level's metal and cloth, and lets it flash when it is better than what was there.
+func _rank(slot: String) -> void:
+	var n := level(slot)
+	if kind != "monkey" and Net.home.is_empty():
+		n = 3                                      # in the city the others stand as they were made; in a match all begin with little
+	elif slot == "weapon" and Net.home.is_empty():
+		n = 3
+	for k: String in mats:
+		if not k.ends_with(slot):
+			continue
+		var m: ShaderMaterial = mats[k]
+		m.set_shader_parameter("metal_tint", METAL[n])
+		m.set_shader_parameter("gilt", 1.0 if n == 3 else 0.0)
+		m.set_shader_parameter("dye", DYE[n])
+		m.set_shader_parameter("dyed", 0.0 if n == 3 or slot == "helmet" else 1.0)      # a helmet has his face in it
+		m.set_shader_parameter("worn", WORN[n])
+		m.set_shader_parameter("crown", 1.0 if slot == "helmet" else 0.0)
+		m.set_shader_parameter("living", LIVING[n])
+		if is_inside_tree() and n > int(_rank_was.get(slot, 9)):
+			var c: Color = BRIGHT[n]
+			var tw := create_tween()
+			tw.tween_method(func(q: float) -> void: m.set_shader_parameter("flash", Color(c.r * q, c.g * q, c.b * q)), 1.0, 0.0, 0.7).set_ease(Tween.EASE_IN)
+	_rank_was[slot] = n
 
 
 ## His picture in the corner of the screen: as he looks now.

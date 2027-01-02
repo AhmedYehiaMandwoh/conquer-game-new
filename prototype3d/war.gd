@@ -10,7 +10,6 @@ const SWIM := 1.5            ## deeper than this carries him
 const CELL := 8.0            ## a patch of grass
 const LAWN := 56.0           ## how far the grass is seen
 const TUFTS := 15            ## on a tile
-const SIDE := 251
 
 
 
@@ -22,7 +21,9 @@ class Field extends World:
 
 var war: Dictionary
 var skip := 0                ## columns of far land before the map's own first one
-var row := 0
+var row := 0                 ## columns of the whole drawing, far land and all
+var wide := 250              ## the land, metres from west to east and from north to south
+var breadth := 250
 var ground: StaticBody3D
 var swims := false
 var houses: WarHouses
@@ -34,6 +35,7 @@ var ring: WarRing
 var swim: Swim
 var falls: WarFall
 var cliff: WarCliff
+var court: WarCourt
 var _held_up := 0.0             ## how long the bank has kept him, how long he is still lifted, and from where
 var _lift := 0.0
 var _from := Vector3.ZERO
@@ -52,10 +54,15 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	war = JSON.parse_string(FileAccess.get_file_as_string(A + "war.json"))
 	spec = JSON.parse_string(FileAccess.get_file_as_string("res://data/materials.json"))
-	spec.merge(JSON.parse_string(FileAccess.get_file_as_string(A + "materials.json")), true)
+	var own: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(A + "materials.json"))
+	for k: String in ["leaf_r", "leaf_r2", "blossom_r"]:       # the drawing knew them only as one flat colour; the city's leaves are leaves
+		own.erase(k)
+	spec.merge(own, true)
 	foot = {}
 	map = {"id": war.id, "name": war.name, "width": war.width, "height": war.height}
-	row = war.lines.size()
+	wide = int(war.width)
+	breadth = int(war.height)
+	row = war.lines_x.size()
 	skip = war.lines.find(0.0)
 	noise = _noise(false)
 	noise_nor = _noise(true)
@@ -77,6 +84,10 @@ func _ready() -> void:
 	houses.war = self
 	add_child(houses)
 	houses.build()
+	court = WarCourt.new()
+	court.war = self
+	add_child(court)
+	court.build()
 	_growth()
 	_edges()
 	_tufts()
@@ -146,7 +157,7 @@ func spot(a: float, r: float) -> Vector2:
 
 
 func set_down(x: float, z: float, turn: float) -> void:
-	me.position = Vector3(x, maxf(high_at(x, z), wet_at(x, z) - 1.4) + 0.05, z)
+	me.position = Vector3(x, maxf(floor_at(x, z), wet_at(x, z) - 1.4) + 0.05, z)
 	me.velocity = Vector3.ZERO
 	me.reset_physics_interpolation()
 	yaw = turn
@@ -154,7 +165,7 @@ func set_down(x: float, z: float, turn: float) -> void:
 
 
 func _grid(a: Array, x: int, y: int) -> float:
-	return a[(clampi(y, 0, 250) + skip) * row + clampi(x, 0, 250) + skip]
+	return a[(clampi(y, 0, breadth) + skip) * row + clampi(x, 0, wide) + skip]
 
 
 func _mixed(a: Array, x: float, z: float) -> float:
@@ -167,9 +178,14 @@ func high_at(x: float, z: float) -> float:
 	return _mixed(war.land, x, z)
 
 
+## What he would stand on there: the land, or the stone of the court that lies on it.
+func floor_at(x: float, z: float) -> float:
+	return maxf(high_at(x, z), court.floor_at(x, z)) if court else high_at(x, z)
+
+
 ## The water's level at a place, or -99 where there is none.
 func wet_at(x: float, z: float) -> float:
-	return war.wet[clampi(roundi(z), 0, 250) * SIDE + clampi(roundi(x), 0, 250)]
+	return war.wet[clampi(roundi(z), 0, breadth) * (wide + 1) + clampi(roundi(x), 0, wide)]
 
 
 ## What his feet sound on: grass, wood or stone.
@@ -186,24 +202,26 @@ func _land() -> void:
 	var c := PackedColorArray()
 	var f := PackedInt32Array()
 	var l: Array = war.lines
+	var lx: Array = war.lines_x
+	var rows := l.size()
 	var h: Array = war.land
-	for j in row:
+	for j in rows:
 		for i in row:
 			var k := j * row + i
-			v.append(Vector3(l[i], h[k], l[j]))
+			v.append(Vector3(lx[i], h[k], l[j]))
 			var i0 := maxi(i - 1, 0)
 			var i1 := mini(i + 1, row - 1)
 			var j0 := maxi(j - 1, 0)
-			var j1 := mini(j + 1, row - 1)
-			n.append(Vector3(-(h[j * row + i1] - h[j * row + i0]) / (l[i1] - l[i0]), 1.0, -(h[j1 * row + i] - h[j0 * row + i]) / (l[j1] - l[j0])).normalized())
+			var j1 := mini(j + 1, rows - 1)
+			n.append(Vector3(-(h[j * row + i1] - h[j * row + i0]) / (lx[i1] - lx[i0]), 1.0, -(h[j1 * row + i] - h[j0 * row + i]) / (l[j1] - l[j0])).normalized())
 			c.append(Color((war.earth[k] + 1.0) / 3.0, (war.clay[k] + 1.0) / 3.0, (war.char[k] + 1.0) / 3.0, (war.dry[k] + 1.0) / 3.0))
 	var near := PackedVector3Array()
-	for j in row - 1:
+	for j in rows - 1:
 		for i in row - 1:
 			var k := j * row + i
 			var q := [k, k + 1, k + row + 1, k, k + row + 1, k + row]
 			f.append_array(PackedInt32Array(q))
-			if i >= skip - 1 and i <= skip + 250 and j >= skip - 1 and j <= skip + 250:
+			if i >= skip - 1 and i <= skip + wide and j >= skip - 1 and j <= skip + breadth:
 				for e: int in q:
 					near.append(v[e])
 	var a := []
@@ -426,6 +444,10 @@ func _growth() -> void:
 	var kinds := {}
 	for t: String in ["tree_green", "tree_green2", "tree_blossom", "tree_blossom2"]:
 		kinds[t] = [_pieces("res://assets/city/%s_lod1.glb" % t), _pieces("res://assets/city/%s_lod2.glb" % t), _pieces(A + t + "_lod3.glb"), _pieces(A + t + "_lod4.glb")]
+	for t: String in ["tree_gold", "tree_gold2"]:          # the same trees in their autumn, each with leaves of its own
+		kinds[t] = []
+		for lod: Array in kinds[t.replace("gold", "green")]:
+			kinds[t].append(lod.map(func(p: Array) -> Array: return [p[0], _gilded(p[1], t)]))
 	for t: String in ["bush", "bush_flowers"]:
 		kinds[t] = [_pieces("res://assets/city/%s.glb" % t)]
 	for q: Array in [["leaf_r", "3d6422", "557f2c", "7a9a40"], ["leaf_r2", "456a25", "61882f", "86a047"]]:   # a graver green than the city's
@@ -452,7 +474,7 @@ func _growth() -> void:
 			_many(kinds[q[0]][3], [q], 110.0, 0.0, false)
 	var woods := _cells(war.woods, 120.0)
 	for k: String in woods:
-		var at := Vector2(woods[k][0][1] - 125.0, woods[k][0][3] - 125.0).length()
+		var at := Vector2(maxf(0.0, absf(woods[k][0][1] - wide / 2.0) - (wide - breadth) / 2.0), woods[k][0][3] - breadth / 2.0).length()
 		_many(kinds[woods[k][0][0]][2 if at < 230.0 else 3], woods[k], 0.0, 0.0, false)
 	var stones := []
 	var shapes := []
@@ -480,8 +502,22 @@ func _growth() -> void:
 		_many(parts, few, 70.0, 260.0, false, 1.9)
 
 
+func _gilded(m: Material, kind: String) -> Material:
+	if m != mats.get("leaf_r") and m != mats.get("leaf_r2"):
+		return m
+	if not mats.has(kind):
+		var leaf: ShaderMaterial = m.duplicate()
+		var c := ["8a5a10", "c98a18", "f0bd3a"] if kind == "tree_gold" else ["8a3c10", "c4641a", "e99a34"]
+		leaf.set_shader_parameter("a", Color(c[0]))
+		leaf.set_shader_parameter("b", Color(c[1]))
+		leaf.set_shader_parameter("c", Color(c[2]))
+		leaf.set_shader_parameter("through", 0.5)
+		mats[kind] = leaf
+	return mats[kind]
+
+
 func _edges() -> void:
-	for b: Array in [[Vector3(125, 25, -0.5), Vector3(252, 80, 1)], [Vector3(125, 25, 250.5), Vector3(252, 80, 1)], [Vector3(-0.5, 25, 125), Vector3(1, 80, 252)], [Vector3(250.5, 25, 125), Vector3(1, 80, 252)]]:
+	for b: Array in [[Vector3(wide / 2.0, 25, -0.5), Vector3(wide + 2, 80, 1)], [Vector3(wide / 2.0, 25, breadth + 0.5), Vector3(wide + 2, 80, 1)], [Vector3(-0.5, 25, breadth / 2.0), Vector3(1, 80, breadth + 2)], [Vector3(wide + 0.5, 25, breadth / 2.0), Vector3(1, 80, breadth + 2)]]:
 		_box(b[0], b[1], 1)
 
 
@@ -521,7 +557,7 @@ func _lawn(all := false) -> void:
 		for y in range(-n, n + 1):
 			for x in range(-n, n + 1):
 				var c := here + Vector2i(x, y)
-				if Vector2(x, y).length() <= n + 0.5 and not _patches.has(c) and c.x >= 0 and c.y >= 0 and c.x < 32 and c.y < 32:
+				if Vector2(x, y).length() <= n + 0.5 and not _patches.has(c) and c.x >= 0 and c.y >= 0 and c.x * CELL < wide and c.y * CELL < breadth:
 					_want.append(c)
 		_want.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - here).length_squared() < (b - here).length_squared())
 		for c: Vector2i in _patches.keys():
@@ -541,7 +577,7 @@ func _patch(c: Vector2i) -> void:
 	for i in int(CELL * CELL * TUFTS):
 		var x := c.x * CELL + r.randf() * CELL
 		var z := c.y * CELL + r.randf() * CELL
-		if x > 250.0 or z > 250.0:
+		if x > wide or z > breadth:
 			continue
 		var e := _mixed(war.earth, x, z)
 		if e > r.randf_range(0.28, 0.5) or _mixed(war.clay, x, z) > 0.3 or _mixed(war.char, x, z) > 0.45:
@@ -691,7 +727,7 @@ func _process(dt: float) -> void:
 		return
 	_lawn()
 	var e := cam.global_position                     # the eye stays over the grass, uphill too
-	if blend == 0.0 and e.x > 0.0 and e.z > 0.0 and e.x < 250.0 and e.z < 250.0:
+	if blend == 0.0 and e.x > 0.0 and e.z > 0.0 and e.x < wide and e.z < breadth:
 		cam.global_position.y = maxf(e.y, maxf(high_at(e.x, e.z), wet_at(e.x, e.z)) + 0.55)
 	if _prompt.text == "" and not hud.windows.any_open() and not ring.down:
 		var d := houses.near_door()
@@ -754,6 +790,7 @@ func strike() -> void:
 		return
 	super()
 	await get_tree().create_timer(0.3).timeout
+	court.struck()
 	var w := houses.window_ahead(2.4)
 	if not w.is_empty():
 		houses.smash(w, (w.at - me.position - Vector3(0, 1.2, 0)).normalized())
